@@ -34,8 +34,24 @@ This repository is tracked with [Baton / Huo](https://github.com/Marcobm1/baton)
     (`claude-code`, `codex`, `gemini`, `antigravity`, `human`, ...), `next` = the
     next concrete step. Change `status` or `priority` only when the owner decides it;
   - tick finished tasks (`- [x]`) and add new ones (`- [ ]`) under "Next";
-    make the first unchecked agent task self-contained with title, indented
-    description, verification, and `Recommended: <agent>, <model>, <effort>`;
+    prefix actions only Marco can take with `(Marco)`. For an ongoing project,
+    make the first unchecked agent task something an agent can complete
+    independently: a short title and a description indented by two spaces,
+    with the work and how to verify it, even if provisional. Set `next` to the
+    same title. Add a line `Recommended: <agent>, <model>, <effort>` to its
+    description (agent: claude-code, codex, gemini, opencode or local) with
+    what fits it best; if it must be done in another repository, add
+    `Repo: <owner/repo>`. Prefix finished titles with YYYY-MM-DD when the
+    completion date is known;
+  - if `## Next` uses task-map groups (`### Group (PFX)`), task IDs (`[AP-01]`),
+    dependencies (`(after: AP-00)`), or two-space indented subtasks (`  - [ ] …`),
+    preserve them (when ticking a task with an ID, place the date after the ID:
+    `- [x] [AP-01] YYYY-MM-DD Title`);
   - update "Blockers" and "Decisions" if they changed;
   - add one line at the top of "Log": `- YYYY-MM-DD (tool): what changed`.
+- Keep it short: `STATUS.md` is a dashboard, not a diary, and every agent reads
+  it before starting. One line per finished task (no description), decision
+  and log entry; put the detail in the repository's docs and link it. Keep the
+  last 8 log lines and move older entries to `docs/history.md`.
+  `baton check STATUS.md` warns over 20 KB or a line over 300 characters.
 - Never put secrets, tokens, passwords or personal data in `STATUS.md`.
