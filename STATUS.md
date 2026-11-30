@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Inventory reusable components and define orchestration boundaries
+next: "Phase 5 (optional): Exportable v0.1.0 release & CLI smoke-test polish"
 updated: 2026-11-30
-updated_by: claude-code
+updated_by: human
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -26,10 +26,6 @@ links:
 
 ## Next
 ### Discovery and design (DS)
-- [ ] [DS-01] Inventory reusable components and define orchestration boundaries
-  Read Town Hall and Huo: queue/runner, task map, permissions, chat workers (CH-07), goal (CH-05), step cards (CH-06), MCP tool server, Docker sandbox (GN-46/65/67), work folders (GN-62/63). Output: inventory with code refs, reuse decisions, gaps.
-  Define the boundary with CH-07 so Huo never has two orchestrators. No implementation.
-  Recommended: claude-code, opus, medium
 - [ ] [DS-02] Specify workflow contracts, task states and evidence (after: DS-01)
   Generic objective/plan/task/result/event/mandate/handoff contracts with typed resources and capabilities (repo and non-repo). State transitions, owner of each transition, handoff offer/accept. Examples: code, document, invalid and cyclic plans.
   Recommended: claude-code, opus, high
@@ -38,6 +34,11 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [DS-04] (Marco) Approve architecture and autonomy boundaries (after: DS-02, DS-03)
   Confirm contracts, mandate scope, handoff protocol, isolation, budgets and pilot tools against the four product requirements. Record decisions before real writes.
+- [ ] [DS-05] Nueva tarea (after: DS-01)
+- [ ] [DS-01] Inventory reusable components and define orchestration boundaries
+  Read Town Hall and Huo: queue/runner, task map, permissions, chat workers (CH-07), goal (CH-05), step cards (CH-06), MCP tool server, Docker sandbox (GN-46/65/67), work folders (GN-62/63). Output: inventory with code refs, reuse decisions, gaps.
+  Define the boundary with CH-07 so Huo never has two orchestrators. No implementation.
+  Recommended: claude-code, opus, medium
 
 ### Offline orchestration core (CO)
 - [ ] [CO-01] Workflow models, validated dependency graph and SQLite journal (after: DS-02)
