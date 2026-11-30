@@ -28,4 +28,5 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27 (antigravity): Bootstrapped `Marcobm1/townhall` with architecture design (`docs/architecture.md`), Phase 1 stdlib-only deliberation engine, Borda consensus picker, SQLite WAL store, Markdown exporter, CLI, CI workflow, and test suite.
 
 ## Archived status log (2026-11-30)
+- 2026-11-27 (antigravity): Recorded the optional "AI Village" free-roam mode in `docs/ideas.md`.
 - 2026-11-27 (antigravity): Bootstrapped the repository: architecture, Phase 1 engine, store, CLI, CI and tests.

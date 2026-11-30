@@ -22,6 +22,28 @@ evidence, transfer leadership and export an auditable report. The initial
 real-write pilot is restricted to a disposable test repository and requires
 explicit approval. The standalone product must not require Huo.
 
+## Approved product requirements (2026-11-30)
+
+The owner confirmed these four decisions after the initial roadmap:
+
+1. Town Hall recommends the initial lead, explains why and waits for human confirmation.
+2. An approved plan grants maximum autonomy within its explicit mandate.
+   In-scope delegation, retries, bounded replanning and execution do not require
+   repeated approvals. Material scope or capability changes, hard budget limits,
+   and mandatory policy gates still require intervention.
+3. AI colleagues can agree on leadership transfers without routine human
+   confirmation; preserve the mandate, budgets, task state and audit trail.
+4. Town Hall is a general-purpose assistant from the start. Repositories are
+   one workspace type, not a prerequisite for an objective, task or result.
+
+Design workflows around a generic objective, typed resources and capabilities,
+rather than repository IDs or git commits. A result can be a document, dataset,
+research report, decision or code change. Evidence and acceptance are
+domain-specific. Reuse GitHub/STATUS.md only when relevant to a tracked project.
+Initially demonstrate a bounded set of representative work types, then add
+optional adapters without changing the core. External APIs, network access,
+personal data and side effects must have their own enforceable grants.
+
 ## What already exists and should be reused
 
 Based on Town Hall's current architecture, status, and Huo's project-detail,
@@ -49,11 +71,11 @@ Human owner
   objective + constraints + approval policy
               |
 Town Hall orchestration core (standalone, stdlib)
-  lead adapter -> validated plan / task DAG
+  lead recommendation -> human confirmation -> approved mandate / task DAG
   workflow store + audit events + budget/policy enforcement
   scheduler -> executor interface -> results / evidence
   reviewer / optional council -> acceptance decision
-  handoff -> another lead using same persisted state
+  agreed handoff -> another lead using same persisted state
               |
        +------+------+
        |             |
@@ -77,6 +99,7 @@ than running a duplicate job. Define responsibility for every transition in DS-0
 | CO — Offline core | Tested state machine, fake runner, DAG, budgets, handoff and demo | CO-06: deterministic demo and unchanged deliberation tests |
 | AI — Real colleagues | Lead/reviewer adapters and evidence-based read-only pilot | AI-03: verified real outputs and safe failure behavior |
 | HU — Huo integration | Policy-aware execution bridge, orchestrator UI, recovery and independent audit | HU-05: explicit human approval and controlled write pilot |
+| GW — General work | Capability-based non-repository adapters and multi-domain pilot | GW-02: validated non-code workflows under an approved mandate |
 | AD — Adaptive collaboration | Capability/quota/ranking recommendations and benchmark | AD-02: measured comparison against baseline |
 | RL — Standalone product | Portable backend, packaging, security and release preparation | RL-04: human decides publication |
 
@@ -87,17 +110,24 @@ Existing deliberation work remains in its own group (GN); no task has been marke
 complete merely for writing this plan, and its optional release is not a
 prerequisite of orchestration.
 
-## Proposed safety defaults to decide at DS-04
+## Proposed implementation of approved autonomy (detail to decide at DS-04)
 
-1. Read-only and demo operations by default. Allow bounded writes only through
-   the policy-aware executor, within explicitly approved repositories/workspaces.
-2. Human approval of the initial plan and each write task for the first pilot.
-   Allow future plan-level grants only after an explicit policy decision.
-   Never assume approval for a merge, deployment, credential access, new repo,
-   external side effect or permission escalation.
-3. Allow the lead to recommend a colleague and propose replanning or handoff
-   within budgets, but persist the mandate and require reapproval for material
-   scope changes. Initial handoffs are explicit and visible.
+1. Read-only and demo operations before a mandate is approved. Allow scoped
+   writes through policy-aware executors, within explicitly authorized resources.
+2. Confirm the recommended initial lead and approve the plan/mandate at the
+   start. The mandate explicitly identifies capabilities, resources, permitted
+   side effects, budget and mandatory gates. In-scope work proceeds without
+   per-task human confirmation; approval is not inferred for actions outside
+   it or actions requiring separate approval by repository or provider rules.
+   The controlled pilot must prove both autonomous execution and refusal of
+   out-of-scope actions; no production auto-merge is implied.
+3. Colleagues may agree on an eligible successor and hand over leadership
+   autonomously inside the mandate. Propose a recorded offer and acceptance,
+   validated eligibility and an atomic change of lead; the old lead loses
+   dispatch authority, running tasks keep their IDs, and budgets/grants never
+   reset. If there is no agreement or eligible successor, pause safely rather
+   than invent consensus. Allow human override and stop; define the exact
+   agreement protocol in DS-02/DS-04.
 4. Unknown quota/cost is not unlimited. Set finite time, turn, task, retry and
    concurrency caps; fail closed if a required policy signal is unavailable.
 5. Provider automation must be supported by actual configuration and terms.
@@ -108,8 +138,10 @@ prerequisite of orchestration.
    Do not route model-authored tasks to unrestricted shell or auto-merge.
 7. No hidden permanent hierarchy or enforced provider-to-role mapping.
 
-These are proposed defaults, not a change to existing Huo permissions. Review
-approval granularity, backend isolation, handoff control and budgets in DS-04.
+These are proposed mechanisms for implementing the approved product decisions,
+not a change to existing Huo permissions. In DS-04 review exact mandate scope,
+backend isolation, handoff agreement protocol, budget defaults and pilot tools.
+Do not reopen the four agreed product requirements unless the owner changes them.
 
 ## Acceptance and measurement
 
@@ -123,7 +155,11 @@ references when applicable. Do not claim success from an agent report alone.
 
 For the read-only pilot, use two supported families in separate lead roles,
 handoff on a harmless bounded problem, and compare quality and evidence.
-For the first write pilot, use an explicitly approved disposable repository.
+For the first write pilot, use an explicitly approved disposable repository;
+prove in-scope work can finish autonomously, an agreed handoff needs no human
+click, and out-of-scope requests are blocked. For the general-work pilot, use
+non-repository research and document/data-analysis tasks with inspectable
+artefacts in an isolated workspace; no real external side effects are required.
 For adaptive selection, compare against a single-agent baseline with the same
 objective and budget; measure correctness/acceptance, elapsed time, cost/quota
 where available, human interventions, failures, retries and audit completeness.
@@ -139,7 +175,7 @@ Record missing measurements as unknown.
 - Recommendations are starting values, not assignments; Huo validates actual
   local availability. Never assume a provider, model or quota is available.
 - When the first read-only pilot works, review the plan with independent
-  colleagues before authorizing real writes. After the write pilot, revisit
+  colleagues before authorizing real writes. After the write and general-work pilots, revisit
   whether adaptive selection and standalone release are worth the effort.
 - Keep STATUS.md compact, archive logs according to AGENTS.md and do not edit
   the generated projects INDEX.md manually.

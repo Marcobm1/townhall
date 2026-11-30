@@ -17,6 +17,30 @@ The human owner defines goals, priorities, autonomy limits and approval rules.
 The point is effective collaboration and learning while building, not
 automation for its own sake.
 
+## Owner product decisions (2026-11-30)
+
+- **Initial lead:** Town Hall recommends a colleague with an explanation;
+  the human confirms the initial lead before the assignment starts.
+- **Autonomy:** once the plan and mandate are approved, maximize autonomy
+  within the authorized objective, capabilities, resources, budgets, and
+  constraints. Do not request approval again for actions already covered.
+  Pause only when a required approval, safety boundary, material scope change,
+  unresolved failure or exhausted limit requires human involvement.
+- **Leadership handoff:** AI colleagues can agree on a new lead themselves
+  within the approved mandate, without routine human confirmation. The
+  handoff is visible and auditable; it never expands permissions or resets
+  budgets. The human can intervene, pause, stop or override the assignment.
+- **Scope from the start:** a general-purpose assistant for coordinating
+  many kinds of work, not just software development or GitHub projects.
+  Support capability-based tools and workspaces, including research,
+  document creation, analysis, planning and software tasks. Initial
+  implementation may use a small representative set of safe adapters;
+  generality is a core design requirement, not a claim that every tool exists.
+
+The exact handoff agreement protocol, approval policy schema, tool interfaces,
+security isolation and default budgets are still design decisions. Existing
+deliberation rules and repository-specific constraints remain in force.
+
 ## 2. Where Town Hall belongs
 
 Huo (the visible brand of Baton) is a personal multifunction platform: projects,
@@ -84,12 +108,14 @@ integration; an unsupported provider or tool must not be used by default.
 ## 5. Proposed collaboration lifecycle
 
 1. Receive an objective, constraints, repository rules and acceptance criteria.
-2. Select a lead for this assignment, with a recorded reason and a clear mandate.
-3. Propose a plan of bounded tasks, dependencies, expected artefacts and approval gates.
+2. Recommend an eligible initial lead with a recorded reason; the human confirms.
+3. Propose a plan of bounded tasks, dependencies, expected artefacts and a mandate
+   for human approval. Execute autonomously within the approved mandate.
 4. Delegate ready tasks to suitable colleagues; isolate concurrent writes and avoid
    duplicate or conflicting work. Keep task IDs and authoritative states.
 5. Observe actual execution results, quotas, failures and dependencies. Replan
-   within limits; pause for the human when necessary.
+   and agree on lead handoffs autonomously within limits; pause only when a
+   boundary or unresolved issue requires human intervention.
 6. Verify results against evidence, run appropriate tests and seek independent
    review where useful. Distinguish an agent's report from verified completion.
 7. Deliver a consolidated result, update project state with the authorized work,
@@ -132,8 +158,9 @@ No implementation dates or changes to the current task order are set here.
 - Prefer portable interfaces, fake adapters for reproducible tests, and documented
   contracts over coupling the core to a single provider.
 - Decide later: coordinator/runner interfaces, standalone execution backend,
-  persistence, permission model, approval and handoff UX, conflict resolution,
-  metrics, integration with Huo and release scope.
+  persistence, capability and mandate representation, handoff agreement protocol,
+  approval UX, conflict resolution, metrics, Huo integration and release scope.
+  These must implement the owner product decisions above.
 
 Related documents: [current architecture](architecture.md),
 [future ideas](ideas.md), [current status](../STATUS.md), [agent rules](../AGENTS.md).

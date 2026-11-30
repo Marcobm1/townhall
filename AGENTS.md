@@ -8,7 +8,11 @@ collaborative orchestrator belongs here, with rotating AI leadership and a
 standalone design embeddable in Huo. This does not authorize implementation or
 relax the current read-only deliberation rules. The executable roadmap is in
 [STATUS.md](STATUS.md); its design and phase gates are explained in
-[docs/orchestration-plan.md](docs/orchestration-plan.md).
+[docs/orchestration-plan.md](docs/orchestration-plan.md). The owner's four
+product requirements are binding for this roadmap: initial lead recommendation
+and human confirmation, maximum in-mandate autonomy, colleague-agreed handoffs,
+and general-purpose work from the start. Do not confuse these requirements with
+permission to bypass existing execution safeguards.
 
 - Talk to the owner (Marco) in Spanish; code, comments, docs and commits in English.
 - Marco builds this to learn: explain the *why* of each step in the conversation
