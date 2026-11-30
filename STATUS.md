@@ -3,7 +3,7 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: "Phase 5 (optional): Exportable v0.1.0 release & CLI smoke-test polish"
+next: Inventory reusable components and define orchestration boundaries
 updated: 2026-11-30
 updated_by: human
 open_source: true
@@ -34,7 +34,6 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [DS-04] (Marco) Approve architecture and autonomy boundaries (after: DS-02, DS-03)
   Confirm contracts, mandate scope, handoff protocol, isolation, budgets and pilot tools against the four product requirements. Record decisions before real writes.
-- [ ] [DS-05] Nueva tarea (after: DS-01)
 - [ ] [DS-01] Inventory reusable components and define orchestration boundaries
   Read Town Hall and Huo: queue/runner, task map, permissions, chat workers (CH-07), goal (CH-05), step cards (CH-06), MCP tool server, Docker sandbox (GN-46/65/67), work folders (GN-62/63). Output: inventory with code refs, reuse decisions, gaps.
   Define the boundary with CH-07 so Huo never has two orchestrators. No implementation.
