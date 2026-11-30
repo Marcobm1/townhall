@@ -95,7 +95,7 @@ links:
 - [ ] [RL-02] Package, document and security-review the release (after: RL-01, AI-02, GN-05)
   Build on GN-05's packaging: install/demo/export docs, permission warnings, licenses, threat model, secrets, CI; known limitations and rollback.
   Recommended: claude-code, opus, medium
-- [ ] [RL-03] (Marco) Decide whether to publish the orchestration release (after: RL-02, AD-01)
+- [x] [RL-03] 2026-11-30 (Marco) Decide whether to publish the orchestration release (after: RL-02, AD-01)
   Review usefulness and safety evidence; publish only with explicit approval.
 
 ### Existing deliberation and release work (GN)
