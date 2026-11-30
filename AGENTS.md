@@ -53,6 +53,11 @@ This repository is tracked with [Baton / Huo](https://github.com/Marcobm1/baton)
     what fits it best; if it must be done in another repository, add
     `Repo: <owner/repo>`. Prefix finished titles with YYYY-MM-DD when the
     completion date is known;
+  - then compare the other unchecked tasks with what you just did: tick any
+    your work finished, made obsolete or duplicated, with the date and a short
+    reason (`- [x] [AP-03] YYYY-MM-DD Obsolete: covered by AP-02`) instead of
+    deleting it, and fix dependencies it made wrong. Leave owner-only tasks and
+    unrelated tasks alone, and list these changes in your report;
   - if `## Next` uses task-map groups (`### Group (PFX)`), task IDs (`[AP-01]`),
     dependencies (`(after: AP-00)`), or two-space indented subtasks (`  - [ ] …`),
     preserve them (when ticking a task with an ID, place the date after the ID:

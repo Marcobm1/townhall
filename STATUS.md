@@ -108,7 +108,7 @@ links:
   and add `townhall doctor` (detected CLIs, versions, workspace git status; runs no model).
   Verify: `ruff check`, `pytest -q`, and a wheel install in a clean venv.
   Recommended: codex, gpt-5.6-astra, medium
-- [ ] [GN-06] (Marco) Update Huo on your PC (`git pull` + `pip install -e .`), test `/townhall` first with **Demo mode**, and then run a real 4-model council on one repo
+- [x] [GN-06] 2026-11-27 (Marco) Update Huo on your PC and run a real council: first real debate in Huo on the PC ([history](docs/history.md))
 
 ## Blockers
 - None.
@@ -127,6 +127,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-11-30 (claude-code): AGENTS.md: the finishing agent also closes tasks its work made done or obsolete (Baton GN-68); map review ticked GN-06.
 - 2026-11-30 (claude-code): Revised the orchestration roadmap (26 to 21 tasks): Huo reuse in DS-01, GW merged into HU, AI-01 earlier, AD/RL trimmed, shorter descriptions.
 - 2026-11-30 (chatgpt): Incorporated the four owner decisions and added two general-work tasks; updated approval, handoff and acceptance criteria.
 - 2026-11-30 (chatgpt): Added the orchestration task DAG, dependencies and verification criteria; preserved existing tasks and priority.
@@ -134,4 +135,3 @@ links:
 - 2026-11-30 (claude-code): AGENTS.md gets Baton's task-map and keep-it-short rules; this file shortened to one line per item, detail in `docs/history.md`.
 - 2026-11-27 (antigravity): Hardened the engine, prompts and CLI adapters after the first live Windows run.
 - 2026-11-27 (antigravity): Phase 4 complete (`Marcobm1/baton` PR #86).
-- 2026-11-27 (antigravity): Phase 3 complete: scheduler, web server, `schedules` table, CLI commands, tests.
