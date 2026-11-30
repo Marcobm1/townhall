@@ -54,6 +54,13 @@ task-map roadmap, security, task-defaults, Town Hall and auto-merge docs:
 - Huo: task queue and dependency-aware map/runner, per-repo task worktrees,
   quota/model discovery and ranking, authentication, task reports, SSE,
   review/merge workflow, local agent chat and approval UI.
+- Huo, added 2026-11-29/30: chat workers (CH-07: a chat agent sends a plan
+  item to a queue task and gets its report back, already a small single-lead
+  orchestrator), goal with a capped auto-continue (CH-05), step-for-you cards
+  (CH-06), an MCP tool server for agents (plan tool only), work folders without
+  a repository (GN-62/63) and the Docker sandbox for agents (GN-46/65/67).
+  DS-01 must decide what the orchestrator reuses from these and where its
+  boundary with CH-07 lies, so Huo never runs two competing orchestrators.
 - GitHub: project rules and STATUS.md as durable project context.
 
 The Huo queue's existing full-permission/auto-merge routes are **not** an
@@ -96,16 +103,36 @@ than running a duplicate job. Define responsibility for every transition in DS-0
 | Group | Deliverable | Exit gate |
 | --- | --- | --- |
 | DS — Discovery and design | Reuse inventory, versioned contracts, threat model and autonomy decisions | DS-04: human approves decisions |
-| CO — Offline core | Tested state machine, fake runner, DAG, budgets, handoff and demo | CO-06: deterministic demo and unchanged deliberation tests |
-| AI — Real colleagues | Lead/reviewer adapters and evidence-based read-only pilot | AI-03: verified real outputs and safe failure behavior |
-| HU — Huo integration | Policy-aware execution bridge, orchestrator UI, recovery and independent audit | HU-05: explicit human approval and controlled write pilot |
-| GW — General work | Capability-based non-repository adapters and multi-domain pilot | GW-02: validated non-code workflows under an approved mandate |
-| AD — Adaptive collaboration | Capability/quota/ranking recommendations and benchmark | AD-02: measured comparison against baseline |
-| RL — Standalone product | Portable backend, packaging, security and release preparation | RL-04: human decides publication |
+| CO — Offline core | Tested state machine, fake runner, DAG, budgets, handoff and demo | CO-05: deterministic demo and unchanged deliberation tests |
+| AI — Real colleagues, read-only | Lead/reviewer adapters and evidence-based read-only pilot | AI-03: verified real outputs and safe failure behavior |
+| HU — Huo execution, repo and non-repo | Policy-aware bridge on Huo's queue and sandbox, orchestrator UI, recovery and independent audit | HU-05: explicit human approval and controlled write pilot in a repo and a work folder |
+| Later (AD, RL) | Adaptive recommendations and benchmark; standalone backend, packaging, security and release | RL-03: human decides publication |
 
 Some offline core work can run in parallel with the policy design, but no real
-execution precedes DS-04. HU-01 can be developed in parallel with real lead
-adapters; HU-02 joins them. RL-01 can start once the core and policy are approved.
+execution precedes DS-04. AI-01 starts once the fake coordinator loop (CO-02)
+works, so real read-only models are tried early. HU-01 can be developed in
+parallel with real lead adapters; HU-02 joins them. RL-01 can start once the
+core and policy are approved.
+
+## Revision 2026-11-30
+
+Codex's first roadmap had 26 tasks. After review, Marco accepted a 21-task
+version with the same product requirements and gates:
+
+- **Reuse what Huo already has.** DS-01 now inventories CH-05/06/07, the MCP
+  tool server, the Docker sandbox and work folders, and fixes the boundary with
+  CH-07. HU-01 builds on the queue, CH-07 workers and the sandbox.
+- **General work inside the Huo phase.** GW-01 and GW-02 were merged into
+  HU-01 and HU-05: the bridge supports repository and work-folder resources
+  from the start, and the controlled pilot covers a disposable repository and
+  a scratch folder. This honours requirement 4 instead of deferring it.
+- **Real read-only models earlier.** AI-01 depends on CO-02 instead of CO-06;
+  read-only calls are low risk and teach early how real models behave.
+- **Fewer, shorter tasks.** CO-01+CO-02 (models and journal), AD-01+AD-02 and
+  RL-02+RL-03 were merged; RL-02 builds on GN-05's packaging instead of
+  repeating it. Descriptions stay at one or two lines, detail stays here.
+- **Effort to match the work.** Mechanical tasks (models, demo, packaging,
+  inventory, pilot) are recommended at medium effort.
 Existing deliberation work remains in its own group (GN); no task has been marked
 complete merely for writing this plan, and its optional release is not a
 prerequisite of orchestration.
@@ -155,11 +182,11 @@ references when applicable. Do not claim success from an agent report alone.
 
 For the read-only pilot, use two supported families in separate lead roles,
 handoff on a harmless bounded problem, and compare quality and evidence.
-For the first write pilot, use an explicitly approved disposable repository;
-prove in-scope work can finish autonomously, an agreed handoff needs no human
-click, and out-of-scope requests are blocked. For the general-work pilot, use
-non-repository research and document/data-analysis tasks with inspectable
-artefacts in an isolated workspace; no real external side effects are required.
+For the first write pilot (HU-05), use an explicitly approved disposable
+repository and a scratch work folder; prove in-scope work can finish
+autonomously, an agreed handoff needs no human click, and out-of-scope requests
+are blocked. The work-folder part uses research and document/data-analysis
+tasks with inspectable artefacts; no real external side effects are required.
 For adaptive selection, compare against a single-agent baseline with the same
 objective and budget; measure correctness/acceptance, elapsed time, cost/quota
 where available, human interventions, failures, retries and audit completeness.
@@ -175,7 +202,7 @@ Record missing measurements as unknown.
 - Recommendations are starting values, not assignments; Huo validates actual
   local availability. Never assume a provider, model or quota is available.
 - When the first read-only pilot works, review the plan with independent
-  colleagues before authorizing real writes. After the write and general-work pilots, revisit
+  colleagues before authorizing real writes. After the write pilot, revisit
   whether adaptive selection and standalone release are worth the effort.
 - Keep STATUS.md compact, archive logs according to AGENTS.md and do not edit
   the generated projects INDEX.md manually.
