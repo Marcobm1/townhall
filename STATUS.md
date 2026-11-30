@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Inventory reusable components and define orchestration boundaries
+next: Specify workflow contracts, task states and evidence
 updated: 2026-11-30
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -26,18 +26,16 @@ links:
 
 ## Next
 ### Discovery and design (DS)
+- [x] [DS-01] 2026-11-30 Inventory reusable components and define orchestration boundaries ([inventory](docs/orchestration-inventory.md))
 - [ ] [DS-02] Specify workflow contracts, task states and evidence (after: DS-01)
-  Generic objective/plan/task/result/event/mandate/handoff contracts with typed resources and capabilities (repo and non-repo). State transitions, owner of each transition, handoff offer/accept. Examples: code, document, invalid and cyclic plans.
+  Use the DS-01 inventory to specify objective, plan, task, result, event, mandate and handoff contracts with typed resources and capabilities. Assign each transition to Town Hall or the host.
+  Verify with code and document examples, a lost enqueue reply, an agreed handoff and rejection of invalid or cyclic plans.
   Recommended: claude-code, opus, high
 - [ ] [DS-03] Design permission, approval and provider policy (after: DS-01)
   Threat model (injection, confused deputy, secrets, races, spending) and enforceable plan-level grants: maximum in-scope autonomy, hard limits, mandatory gates, executor-side enforcement. No live writes.
   Recommended: claude-code, opus, high
 - [ ] [DS-04] (Marco) Approve architecture and autonomy boundaries (after: DS-02, DS-03)
   Confirm contracts, mandate scope, handoff protocol, isolation, budgets and pilot tools against the four product requirements. Record decisions before real writes.
-- [ ] [DS-01] Inventory reusable components and define orchestration boundaries
-  Read Town Hall and Huo: queue/runner, task map, permissions, chat workers (CH-07), goal (CH-05), step cards (CH-06), MCP tool server, Docker sandbox (GN-46/65/67), work folders (GN-62/63). Output: inventory with code refs, reuse decisions, gaps.
-  Define the boundary with CH-07 so Huo never has two orchestrators. No implementation.
-  Recommended: claude-code, opus, medium
 
 ### Offline orchestration core (CO)
 - [ ] [CO-01] Workflow models, validated dependency graph and SQLite journal (after: DS-02)
@@ -114,6 +112,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-11-30 (codex): For managed objectives, Town Hall owns workflow dispatch and acceptance. Huo owns worker execution and reports its outcome ([DS-01](docs/orchestration-inventory.md)).
 - 2026-11-30 (Marco): Accepted the revised orchestration roadmap: reuse Huo's chat workers and sandbox, general work inside the Huo phase, earlier read-only real pilot, 21 tasks ([plan](docs/orchestration-plan.md#revision-2026-11-30)).
 - 2026-11-30 (owner): Recommend and confirm the initial lead, maximize autonomy within an approved mandate, allow colleague-agreed handoffs, and target general-purpose work from the start ([vision](docs/orchestration-vision.md)).
 - 2026-11-30 (chatgpt): Planned the collaborative orchestrator as an offline-first, gated roadmap with Huo and standalone adapters; owner approval gates preserve current permissions ([plan](docs/orchestration-plan.md)).
@@ -127,6 +126,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-11-30 (codex): DS-01 traced Town Hall and Huo components and documented CH-07 ownership, permission gaps and evidence requirements.
 - 2026-11-30 (claude-code): GN-01…GN-04 titles shortened under the map's 200-character limit; detail stays in `docs/history.md`.
 - 2026-11-30 (claude-code): AGENTS.md: the finishing agent also closes tasks its work made done or obsolete (Baton GN-68); map review ticked GN-06.
 - 2026-11-30 (claude-code): Revised the orchestration roadmap (26 to 21 tasks): Huo reuse in DS-01, GW merged into HU, AI-01 earlier, AD/RL trimmed, shorter descriptions.
@@ -134,4 +134,3 @@ links:
 - 2026-11-30 (chatgpt): Added the orchestration task DAG, dependencies and verification criteria; preserved existing tasks and priority.
 - 2026-11-30 (chatgpt): Documented the owner-approved orchestration direction, proposed boundaries and ecosystem roadmap; no implementation or priority change.
 - 2026-11-30 (claude-code): AGENTS.md gets Baton's task-map and keep-it-short rules; this file shortened to one line per item, detail in `docs/history.md`.
-- 2026-11-27 (antigravity): Hardened the engine, prompts and CLI adapters after the first live Windows run.
