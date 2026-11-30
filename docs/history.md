@@ -26,3 +26,6 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27 (antigravity): Completed Phase 2 (`townhall/cli_adapters.py`, `townhall/sandbox.py`, `TownHallEngine` worktree isolation, `townhall run` & `townhall adapters`, `tests/test_cli_adapters.py`, `README.md`, `docs/architecture.md`).
 - 2026-11-27 (antigravity): Recorded optional future "AI Village" free-roam timed mode with persistent memory and cost controls in `docs/ideas.md`.
 - 2026-11-27 (antigravity): Bootstrapped `Marcobm1/townhall` with architecture design (`docs/architecture.md`), Phase 1 stdlib-only deliberation engine, Borda consensus picker, SQLite WAL store, Markdown exporter, CLI, CI workflow, and test suite.
+
+## Archived status log (2026-11-30)
+- 2026-11-27 (antigravity): Bootstrapped the repository: architecture, Phase 1 engine, store, CLI, CI and tests.
