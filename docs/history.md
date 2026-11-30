@@ -20,6 +20,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27: Support both structured `council` debates (with consensus selection of a 4th OpenCode guest model via majority → Borda count → deterministic tie-break) and time-boxed `open_floor` conversations that always conclude with a summary and conclusion when the clock or turn limit expires.
 
 ## Log (full text)
+- 2026-11-27 (antigravity): Phase 4 complete (`Marcobm1/baton` PR #86).
 - 2026-11-27 (antigravity): Hardened `TownHallEngine`, `prompts.py`, and `cli_adapters.py` after first live Windows run: core-model guest-pool dedup, automatic Borda guest fallback, ~22 KB Windows-safe prompt budgeting, immediate subprocess tree cancellation, clean empty temp `cwd`, and Codex `--skip-git-repo-check` (`tests/test_engine.py`, `tests/test_cli_adapters.py`).
 - 2026-11-27 (antigravity): Marked Phase 4 complete after merging `Marcobm1/baton` PR #86 (`8e2ec25`) integrating `/townhall` into Huo.
 - 2026-11-27 (antigravity): Completed Phase 3 (`townhall/scheduler.py`, `townhall/server.py`, `schedules` table in `townhall/store.py`, `townhall serve` & `townhall schedule` CLI commands, `tests/test_scheduler_web.py`, `README.md`, `docs/architecture.md`).
