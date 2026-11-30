@@ -2,7 +2,11 @@
 
 Town Hall is an open-source multi-agent deliberation library and CLI designed to
 run standalone and mount inside [Huo / Baton](https://github.com/Marcobm1/baton).
-Read `README.md` and `docs/architecture.md` first.
+Read `README.md` and `docs/architecture.md` first. For future product direction,
+read [docs/orchestration-vision.md](docs/orchestration-vision.md): the planned
+collaborative orchestrator belongs here, with rotating AI leadership and a
+standalone design embeddable in Huo. This does not authorize implementation or
+relax the current read-only deliberation rules.
 
 - Talk to the owner (Marco) in Spanish; code, comments, docs and commits in English.
 - Marco builds this to learn: explain the *why* of each step in the conversation

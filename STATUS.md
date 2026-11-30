@@ -5,11 +5,12 @@ priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
 next: "Phase 5 (optional): Exportable v0.1.0 release & CLI smoke-test polish"
 updated: 2026-11-30
-updated_by: claude-code
+updated_by: chatgpt
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
   Architecture: docs/architecture.md
+  Orchestration vision: docs/orchestration-vision.md
   History: docs/history.md
   Future ideas: docs/ideas.md
   Huo / Baton: https://github.com/Marcobm1/baton
@@ -38,6 +39,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-11-30 (owner): The future collaborative orchestrator belongs in Town Hall, standalone and integrated in Huo; AI colleagues rotate leadership without a permanent provider hierarchy ([vision](docs/orchestration-vision.md)).
 - 2026-11-27: After the first real Windows debate: no core model in the guest pool, Borda fallback for a failed guest, ~22 KB prompt budget, immediate cancel ([detail](docs/history.md)).
 - 2026-11-27: The standalone web server stays standard-library only, binds to 127.0.0.1, checks CSRF on every POST and escapes all HTML ([detail](docs/history.md)).
 - 2026-11-27: CLI adapters stay standard-library only, and git workspaces run in a detached disposable worktree so no participant can change the owner's tree ([detail](docs/history.md)).
@@ -47,6 +49,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-11-30 (chatgpt): Documented the owner-approved orchestration direction, proposed boundaries and ecosystem roadmap; no implementation or priority change.
 - 2026-11-30 (claude-code): AGENTS.md gets Baton's task-map and keep-it-short rules; this file shortened to one line per item, detail in `docs/history.md`.
 - 2026-11-27 (antigravity): Hardened the engine, prompts and CLI adapters after the first live Windows run.
 - 2026-11-27 (antigravity): Phase 4 complete (`Marcobm1/baton` PR #86).

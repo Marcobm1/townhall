@@ -13,6 +13,14 @@ only) so anyone can run it standalone via CLI/Python, and hosts like
 [Huo / Baton](https://github.com/Marcobm1/baton) can mount it directly into a
 web UI (`/townhall`) with live SSE streaming, Telegram alerts, and task bridges.
 
+## Future direction
+
+Town Hall is also the planned home of a collaborative orchestration module,
+with AI colleagues taking turns leading, delegating and reviewing assignments.
+See the [orchestration vision](docs/orchestration-vision.md) for the agreed
+product direction and proposed roadmap. The module is not implemented yet;
+existing deliberation modes remain read-only.
+
 ## Two deliberation modes
 
 - **`council` (structured debate & project review):**
