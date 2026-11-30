@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Design permission, approval and provider policy
+next: Workflow models, validated dependency graph and SQLite journal
 updated: 2026-11-30
-updated_by: codex
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -28,22 +28,21 @@ links:
 ### Discovery and design (DS)
 - [x] [DS-01] 2026-11-30 Inventory reusable components and define orchestration boundaries ([inventory](docs/orchestration-inventory.md))
 - [x] [DS-02] 2026-11-30 Specify workflow contracts, task states and evidence ([contracts](docs/orchestration-contracts.md)) (after: DS-01)
-- [ ] [DS-03] Design permission, approval and provider policy (after: DS-01)
-  Use the DS-01 inventory and DS-02 contracts to specify plan-level grants, provider eligibility, hard limits, mandatory gates and executor checks. Cover injection, confused deputy, secrets, races and spending.
-  Verify with offline repo and folder cases for allowed work, denied expansion, revocation during enqueue and unavailable provider or cost signals.
-  Recommended: claude-code, opus, high
+- [x] [DS-03] 2026-11-30 Design permission, approval and provider policy ([policy](docs/orchestration-policy.md)) (after: DS-01)
 - [ ] [DS-04] (Marco) Approve architecture and autonomy boundaries (after: DS-02, DS-03)
   Confirm contracts, mandate scope, handoff protocol, isolation, budgets and pilot tools against the four product requirements. Record decisions before real writes.
 
 ### Offline orchestration core (CO)
 - [ ] [CO-01] Workflow models, validated dependency graph and SQLite journal (after: DS-02)
   Stdlib models, stable IDs, DAG validation, durable state, budgets and append-only events. Test non-repo tasks, missing IDs, cycles, crash/restart, migrations and replay.
+  Store mandate revisions and per-unit spent/reserved budgets as [DS-03](docs/orchestration-policy.md) needs.
   Recommended: codex, gpt-6.2-sol, medium
 - [ ] [CO-02] Coordinator loop with fake colleagues (after: CO-01)
   Run a finite DAG: readiness, concurrency limits, cancellation, terminal states, idempotent dispatch. Test failure propagation and independent branches.
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [CO-03] Mandate, budgets, retries and approval gates (after: CO-02, DS-03)
   Approved mandate runs in-scope work without new prompts; time/turn/task/cost/retry limits fail closed. Test denied scope expansion, expired grants, exhausted limits; no real side effects.
+  Port the [DS-03 policy examples](docs/orchestration-policy-examples.md) to unit tests.
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [CO-04] Lead recommendation, agreed handoff and bounded replanning (after: CO-03)
   Recommend initial lead for human confirmation; offer/accept handoff with atomic lead change, no renewed grants or budgets. Test disagreement, stale leader, restart and duplicate dispatch.
@@ -66,6 +65,7 @@ links:
 ### Huo execution, repo and non-repo (HU)
 - [ ] [HU-01] Policy-aware execution bridge on Huo's queue (after: CO-05, DS-04)
   Reuse the queue and CH-07 workers, not a second runner. Writes run in the Docker sandbox for a repo worktree or a work folder; enforce the mandate; never use auto-merge or unrestricted routes. Test grants, dedup, cancellation.
+  Implement DS-03 host checks 3 to 6 (enqueue, start, sandbox, completion) against the host's own mandate copy.
   Repo: Marcobm1/baton
   Recommended: claude-code, opus, high
 - [ ] [HU-02] Connect Town Hall to the host runner and reconcile results (after: HU-01, AI-02)
@@ -110,6 +110,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-11-30 (claude-code): DS-03 proposes default-deny `(operation, resource, scope)` grants, fail-closed provider and cost signals, owner gates for expansion and side effects, host re-checks at enqueue and start ([policy](docs/orchestration-policy.md)).
 - 2026-11-30 (codex): DS-02 proposes a stable key per work attempt, criterion-level evidence for acceptance and an epoch check for agreed lead transfers ([contracts](docs/orchestration-contracts.md)).
 - 2026-11-30 (codex): For managed objectives, Town Hall owns workflow dispatch and acceptance. Huo owns worker execution and reports its outcome ([DS-01](docs/orchestration-inventory.md)).
 - 2026-11-30 (Marco): Accepted the revised orchestration roadmap: reuse Huo's chat workers and sandbox, general work inside the Huo phase, earlier read-only real pilot, 21 tasks ([plan](docs/orchestration-plan.md#revision-2026-11-30)).
@@ -125,6 +126,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-11-30 (claude-code): DS-03 wrote the threat model, grant, limit, eligibility and gate policy, with offline doctests for allowed work, expansion, revocation and missing signals.
 - 2026-11-30 (codex): DS-02 specified workflow and host transitions and checked offline examples for evidence, lost replies, handoff and invalid graphs.
 - 2026-11-30 (codex): DS-01 traced Town Hall and Huo components and documented CH-07 ownership, permission gaps and evidence requirements.
 - 2026-11-30 (claude-code): GN-01…GN-04 titles shortened under the map's 200-character limit; detail stays in `docs/history.md`.
@@ -132,4 +134,3 @@ links:
 - 2026-11-30 (claude-code): Revised the orchestration roadmap (26 to 21 tasks): Huo reuse in DS-01, GW merged into HU, AI-01 earlier, AD/RL trimmed, shorter descriptions.
 - 2026-11-30 (chatgpt): Incorporated the four owner decisions and added two general-work tasks; updated approval, handoff and acceptance criteria.
 - 2026-11-30 (chatgpt): Added the orchestration task DAG, dependencies and verification criteria; preserved existing tasks and priority.
-- 2026-11-30 (chatgpt): Documented the owner-approved orchestration direction, proposed boundaries and ecosystem roadmap; no implementation or priority change.
