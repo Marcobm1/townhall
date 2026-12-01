@@ -20,7 +20,8 @@ from .workflow import (
     require_text,
     validate_plan,
 )
-from .workflow_fake import FakeHost, FakeReviewer
+from .workflow_fake import FakeReviewer
+from .workflow_host import HostReconciliationError, WorkflowHost
 from .workflow_policy import GateDecision, amendment_denial, needs_attempt_gate, write_conflict
 from .workflow_store import (
     AttemptRecord,
@@ -38,9 +39,9 @@ _CLOSED_TASKS = _FAILED_TASKS | {TaskState.ACCEPTED}
 
 
 class WorkflowCoordinator:
-    """Advance the journal until it needs another fake host observation."""
+    """Advance the journal against a FakeHost or versioned HostRunnerAdapter."""
 
-    def __init__(self, host: FakeHost, reviewer: FakeReviewer | None = None, *, actor_id: str = "coordinator"):
+    def __init__(self, host: WorkflowHost, reviewer: FakeReviewer | None = None, *, actor_id: str = "coordinator"):
         require_text(actor_id, "coordinator ID")
         self.host = host
         self.reviewer = reviewer if reviewer is not None else FakeReviewer()
@@ -534,33 +535,52 @@ class WorkflowCoordinator:
     def _reconcile(self, view: WorkflowView, attempt: AttemptRecord) -> bool:
         request = attempt.request
         if request.host_id != self.host.host_id:
-            raise ValueError("the offline coordinator can only reconcile fake host attempts")
-        observation = self.host.lookup(request.key)
-        if observation is None and attempt.job_id is not None:
-            raise ValueError("the fake host lost a bound job")
-        should_cancel = view.state == WorkflowState.STOPPING or request.mandate_revision in view.revoked_revisions
-        if should_cancel and not isinstance(observation, AttemptSettlement):
-            self.host.cancel(request)
-            observation = self.host.lookup(request.key)
-        elif observation is None and view.state == WorkflowState.ACTIVE:
-            self.host.submit(request)
-            observation = self.host.lookup(request.key)
-            if observation is None:
-                # Admission may have raced with Pause or Stop. Reconcile from the new state.
-                return self._load(view.objective.objective_id).sequence != view.sequence
-        if isinstance(observation, AttemptSettlement):
-            if observation.key != request.key:
-                raise ValueError("the host observed a different attempt")
-            return self._record(
-                view, EventKind.ATTEMPT_SETTLED, asdict(observation),
-                observation.reason or f"Fake host outcome: {observation.outcome}.",
-                cause_id=observation.observation_id,
+            raise HostReconciliationError(
+                f"Coordinator host {self.host.host_id!r} cannot reconcile attempt for {request.host_id!r}."
             )
-        if isinstance(observation, str):
-            if observation == attempt.job_id:
+        try:
+            observation = self.host.lookup(request.key)
+            if observation is None and attempt.job_id is not None:
+                raise HostReconciliationError(f"Host {self.host.host_id!r} lost bound job {attempt.job_id!r}.")
+            should_cancel = view.state == WorkflowState.STOPPING or request.mandate_revision in view.revoked_revisions
+            if should_cancel and not isinstance(observation, AttemptSettlement):
+                self.host.cancel(request)
+                observation = self.host.lookup(request.key)
+            elif observation is None and view.state == WorkflowState.ACTIVE:
+                self.host.submit(request)
+                observation = self.host.lookup(request.key)
+                if observation is None:
+                    # Admission may have raced with Pause or Stop. Reconcile from the new state.
+                    return self._load(view.objective.objective_id).sequence != view.sequence
+            if isinstance(observation, AttemptSettlement):
+                if observation.key != request.key:
+                    raise HostReconciliationError("Host settled a different attempt key.")
+                if attempt.job_id is not None and observation.job_id != attempt.job_id:
+                    raise HostReconciliationError(
+                        f"Host settled job {observation.job_id!r} for attempt bound to {attempt.job_id!r}."
+                    )
+                return self._record(
+                    view, EventKind.ATTEMPT_SETTLED, asdict(observation),
+                    observation.reason or f"Host outcome ({self.host.host_id}): {observation.outcome}.",
+                    cause_id=observation.observation_id,
+                )
+            if isinstance(observation, str):
+                if attempt.job_id is not None and observation != attempt.job_id:
+                    raise HostReconciliationError(
+                        f"Host reported job {observation!r} conflicting with bound job {attempt.job_id!r}."
+                    )
+                if observation == attempt.job_id:
+                    return False
+                return self._record(
+                    view, EventKind.ATTEMPT_BOUND, {"key": asdict(request.key), "job_id": observation},
+                    f"Observed bound host job on {self.host.host_id}.",
+                )
+        except HostReconciliationError as exc:
+            if view.state == WorkflowState.ACTIVE:
+                return self._pause(view, f"Host reconciliation error: {exc}")
+            if view.state == WorkflowState.PAUSED:
                 return False
-            return self._record(view, EventKind.ATTEMPT_BOUND, {"key": asdict(request.key), "job_id": observation},
-                                "Observed the fake host job.")
+            raise
         return False
 
     def _stop(self, view: WorkflowView, outstanding: list[AttemptRecord]) -> bool:

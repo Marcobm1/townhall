@@ -318,6 +318,29 @@ commit `2c0a98a`, documented in `baton/docs/orchestration-bridge.md`), pinning
   HTTP `409`. Verified with 18 hermetic tests in `baton/tests/test_workflow_bridge.py`
   and green CI across Linux and Windows (548 passed).
 
+## HU-02 host runner adapter and result reconciliation
+
+`townhall.workflow_host` defines the versioned boundary (`HOST_ADAPTER_VERSION = 1`)
+connecting `WorkflowCoordinator` and `EvidenceReviewerAdapter` (AI-02) to any
+external host runner — including Huo's `PolicyExecutionBridge` (HU-01) via
+`HuoBridgeClient` — without adding any dependency on `baton` or breaking
+standalone operation:
+
+- **`HostObservation` & `HostEvidencePayload`:** strictly enforce protocol
+  version `1`, forbid terminal settlements on `QUEUED`/`RUNNING` states
+  (enqueue is never completion), verify `job_id`, `result_id` and `AttemptKey`
+  consistency, validate git commit SHAs and 64-hex artifact SHA-256 digests,
+  and translate host observations into DS-02 `EvidenceItem`s for `AI-02`
+  reviewers.
+- **`HostRunnerAdapter`:** keeps all authoritative workflow state in
+  `WorkflowJournal` so fresh adapter instances after a crash/restart reconcile
+  lost replies, host crashes, retries and `Stop` cancellations without
+  duplicate dispatch, and re-fetch host evidence for independent review.
+- **`WorkflowCoordinator` generalization:** accepts any `WorkflowHost`
+  (`FakeHost` or `HostRunnerAdapter`), verifies bound `job_id` consistency,
+  pauses an `ACTIVE` workflow fail-closed on `HostReconciliationError`, and
+  refuses silent `CANCELLED` closure on conflicts during `STOPPING`.
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
@@ -360,3 +383,11 @@ resolution, anti-false-success rejection (missing/stale/digest-mismatch/escaped/
 reviewer failure fail-closed verdicts, actor and model-family independence,
 plan review disagreements and the Town Hall council bridge with persisted
 sessions and anti-rubber-stamp checks.
+
+`pytest -q tests/test_workflow_host.py` verifies versioned host observations,
+enqueue-is-never-completion, repo commit/artifact/check and work-folder
+reconciliation into `EvidenceReviewerAdapter`, fail-closed pausing on lost or
+conflicting job/result IDs, restart recovery without duplicate submission,
+`Stop` cancellation and unseen-key fencing, duck-typed `HuoBridgeClient`
+compatibility without importing `baton`, and untouched standalone demo and
+deliberation execution.
