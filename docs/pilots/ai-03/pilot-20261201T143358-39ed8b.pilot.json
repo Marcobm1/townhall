@@ -1,0 +1,609 @@
+{
+  "report": {
+    "calls": [
+      {
+        "duration_seconds": 15.245,
+        "error": "",
+        "error_kind": "",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "participant_id": "codex",
+        "phase": "lead_recommend",
+        "provider": "codex",
+        "rationale": "Codex is a good fit for a focused, read-only cross-document review: the architecture describes Codex as able to enforce read-only tool policies, and STATUS.md recommends Codex for independent audits. The journal also says lead recommendations should be based on eligibility and recorded rationale, without a fixed provider hierarchy.",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "duration_seconds": 16.151,
+        "error": "",
+        "error_kind": "",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "participant_id": "codex",
+        "phase": "lead_plan",
+        "provider": "codex",
+        "rationale": "Plan de lectura en tres tareas, con dependencias expl\u00edcitas y sin capacidades de escritura. Cada revisi\u00f3n se limita a las rutas concedidas; la s\u00edntesis compara las afirmaciones y cita los archivos. Si no hay discrepancias, el informe lo indicar\u00e1.",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "duration_seconds": 5.921,
+        "error": "",
+        "error_kind": "",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "participant_id": "codex",
+        "phase": "lead_handoff_offer",
+        "provider": "codex",
+        "rationale": "An independent model-family perspective can cross-check the planned findings; the read-only mandate and artifact grants remain unchanged.",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "duration_seconds": 4.119,
+        "error": "",
+        "error_kind": "",
+        "model": "sonnet",
+        "ok": true,
+        "participant_id": "claude",
+        "phase": "lead_handoff_decide",
+        "provider": "claude-code",
+        "rationale": "The offer is consistent with the workflow state. The outgoing lead is the current lead (codex, epoch 1), and the plan and mandate revisions match (1 and 1). Checkpoint sequence 5 is followed by the current sequence 6, which is expected because recording the offer advanced it. All three tasks are still pending, with no attempted tasks, so a handoff loses no in-flight work. The grants are read-only (read_artifact on README.md and docs/) and the offer leaves them unchanged. A second model family cross-checking the planned findings is a reasonable purpose. Stale epoch, plan or mandate checks are e",
+        "tokens_in": 2,
+        "tokens_out": 231
+      }
+    ],
+    "confirmed_lead_id": "codex",
+    "failure": "",
+    "failure_stage": "",
+    "final_lead_epoch": 2,
+    "final_lead_id": "claude",
+    "final_state": "cancelled",
+    "handoff_offered": true,
+    "handoff_outcome": "accepted",
+    "objective_id": "pilot-20261201T143358-39ed8b",
+    "owner_override": false,
+    "participants": [
+      {
+        "effort": "low",
+        "id": "claude",
+        "model": "sonnet",
+        "name": "claude",
+        "persona": "",
+        "provider": "claude-code",
+        "role": "member"
+      },
+      {
+        "effort": "low",
+        "id": "codex",
+        "model": "gpt-6-luna",
+        "name": "codex",
+        "persona": "",
+        "provider": "codex",
+        "role": "member"
+      }
+    ],
+    "per_provider": {
+      "claude-code": {
+        "calls": 1,
+        "failures": 0,
+        "seconds": 4.119,
+        "tokens_in": 2,
+        "tokens_out": 231
+      },
+      "codex": {
+        "calls": 3,
+        "failures": 0,
+        "seconds": 37.317,
+        "tokens_in": 0,
+        "tokens_out": 0
+      }
+    },
+    "plan_rationale": "Plan de lectura en tres tareas, con dependencias expl\u00edcitas y sin capacidades de escritura. Cada revisi\u00f3n se limita a las rutas concedidas; la s\u00edntesis compara las afirmaciones y cita los archivos. Si no hay discrepancias, el informe lo indicar\u00e1.",
+    "plan_task_ids": [
+      "read_readme",
+      "read_docs",
+      "compare_claims"
+    ],
+    "recommended_lead_id": "codex",
+    "stage_reached": "handoff_resolved",
+    "succeeded": true,
+    "version": 1,
+    "wall_seconds": 42.77
+  },
+  "trace": {
+    "events": [
+      {
+        "actor_id": "owner",
+        "cause_id": null,
+        "kind": "objective_registered",
+        "payload": {
+          "constraints": [
+            "Read-only: never modify, create or delete files.",
+            "Stay inside the granted read scopes."
+          ],
+          "criteria": [
+            {
+              "criterion_id": "findings",
+              "verify": "Each finding cites the files it compares."
+            }
+          ],
+          "goal": "Review README.md and docs/architecture.md and list up to five statements that disagree with each other or with docs/orchestration-journal.md, citing file paths.",
+          "objective_id": "pilot-20261201T143358-39ed8b",
+          "owner_id": "owner",
+          "resources": [
+            {
+              "key": "townhall",
+              "kind": "repository"
+            }
+          ],
+          "version": 1
+        },
+        "reason": "Owner registered the read-only pilot objective.",
+        "sequence": 1,
+        "timestamp": "2026-12-01T14:33:58.138401+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "lead_recommended",
+        "payload": {
+          "candidates": [
+            "claude",
+            "codex"
+          ],
+          "lead_id": "codex",
+          "objective_id": "pilot-20261201T143358-39ed8b",
+          "reason": "codex recommended codex: Codex is a good fit for a focused, read-only cross-document review: the architecture describes Codex as able to enforce read-only tool policies, and STATUS.md recommends Codex for independent audits. The journal also says lead recommendations should be based on eligibility and recorded rationale, without a fixed provider hierarchy.",
+          "recommendation_id": "pilot-20261201T143358-39ed8b:rec-1",
+          "version": 1
+        },
+        "reason": "codex recommended codex: Codex is a good fit for a focused, read-only cross-document review: the architecture describes Codex as able to enforce read-only tool policies, and STATUS.md recommends Codex for independent audits. The journal also says lead recommendations should be based on eligibility and recorded rationale, without a fixed provider hierarchy.",
+        "sequence": 2,
+        "timestamp": "2026-12-01T14:34:13.731389+00:00"
+      },
+      {
+        "actor_id": "owner",
+        "cause_id": "pilot-20261201T143358-39ed8b:rec-1",
+        "kind": "lead_confirmed",
+        "payload": {
+          "decision_id": "pilot-20261201T143358-39ed8b:confirm-1",
+          "epoch": 1,
+          "lead_id": "codex",
+          "recommendation_id": "pilot-20261201T143358-39ed8b:rec-1"
+        },
+        "reason": "Owner confirmed initial lead codex at epoch 1.",
+        "sequence": 3,
+        "timestamp": "2026-12-01T14:34:13.738645+00:00"
+      },
+      {
+        "actor_id": "codex",
+        "cause_id": null,
+        "kind": "plan_installed",
+        "payload": {
+          "completion": [
+            {
+              "criterion_id": "findings",
+              "outputs": [
+                {
+                  "output_id": "findings",
+                  "task_id": "compare_claims"
+                }
+              ]
+            }
+          ],
+          "lead_epoch": 1,
+          "objective_id": "pilot-20261201T143358-39ed8b",
+          "parent_revision": null,
+          "proposer_id": "codex",
+          "revision": 1,
+          "tasks": [
+            {
+              "capabilities": [
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "README.md"
+                }
+              ],
+              "criteria": [
+                {
+                  "criterion_id": "readme_claims_supported",
+                  "output_id": "readme_claims",
+                  "verify": "Las afirmaciones anotadas proceden de README.md y est\u00e1n identificadas para comparaci\u00f3n."
+                }
+              ],
+              "depends_on": [],
+              "inputs": [
+                {
+                  "path": "README.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                }
+              ],
+              "instruction": "Lee README.md e identifica afirmaciones relevantes para comparar con docs/architecture.md y docs/orchestration-journal.md. Conserva citas de archivo y una referencia breve a cada afirmaci\u00f3n.",
+              "objective_id": "pilot-20261201T143358-39ed8b",
+              "outputs": [
+                {
+                  "artifact": null,
+                  "output_id": "readme_claims"
+                }
+              ],
+              "task_id": "read_readme",
+              "version": 1
+            },
+            {
+              "capabilities": [
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "docs/"
+                }
+              ],
+              "criteria": [
+                {
+                  "criterion_id": "docs_claims_supported",
+                  "output_id": "docs_claims",
+                  "verify": "Las afirmaciones anotadas proceden de los dos archivos indicados y est\u00e1n identificadas para comparaci\u00f3n."
+                }
+              ],
+              "depends_on": [],
+              "inputs": [
+                {
+                  "path": "docs/architecture.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                },
+                {
+                  "path": "docs/orchestration-journal.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                }
+              ],
+              "instruction": "Lee docs/architecture.md y docs/orchestration-journal.md e identifica afirmaciones relevantes para comparar entre esos archivos y con README.md. Conserva citas de archivo y referencias breves.",
+              "objective_id": "pilot-20261201T143358-39ed8b",
+              "outputs": [
+                {
+                  "artifact": null,
+                  "output_id": "docs_claims"
+                }
+              ],
+              "task_id": "read_docs",
+              "version": 1
+            },
+            {
+              "capabilities": [
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "README.md"
+                },
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "docs/"
+                }
+              ],
+              "criteria": [
+                {
+                  "criterion_id": "findings_cite_files",
+                  "output_id": "findings",
+                  "verify": "El resultado lista como m\u00e1ximo cinco discrepancias, cada una compara afirmaciones concretas y cita sus rutas de archivo; si no hay ninguna, lo declara."
+                }
+              ],
+              "depends_on": [
+                "read_readme",
+                "read_docs"
+              ],
+              "inputs": [
+                {
+                  "path": "README.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                },
+                {
+                  "path": "docs/architecture.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                },
+                {
+                  "path": "docs/orchestration-journal.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                }
+              ],
+              "instruction": "Compara las afirmaciones recopiladas en README.md, docs/architecture.md y docs/orchestration-journal.md. Informa hasta cinco discrepancias concretas, indicando en cada una los archivos comparados; si no encuentras discrepancias, dilo expl\u00edcitamente.",
+              "objective_id": "pilot-20261201T143358-39ed8b",
+              "outputs": [
+                {
+                  "artifact": null,
+                  "output_id": "findings"
+                }
+              ],
+              "task_id": "compare_claims",
+              "version": 1
+            }
+          ],
+          "version": 1
+        },
+        "reason": "Lead rationale: Plan de lectura en tres tareas, con dependencias expl\u00edcitas y sin capacidades de escritura. Cada revisi\u00f3n se limita a las rutas concedidas; la s\u00edntesis compara las afirmaciones y cita los archivos. Si no hay discrepancias, el informe lo indicar\u00e1.",
+        "sequence": 4,
+        "timestamp": "2026-12-01T14:34:30.200952+00:00"
+      },
+      {
+        "actor_id": "owner",
+        "cause_id": null,
+        "kind": "mandate_installed",
+        "payload": {
+          "allowed_replanning": false,
+          "approved_by": "owner",
+          "decision_id": "pilot-20261201T143358-39ed8b:mandate-gate-1",
+          "eligible_providers": [
+            {
+              "data_classes": [
+                "public"
+              ],
+              "provider_id": "claude",
+              "role": "lead"
+            },
+            {
+              "data_classes": [
+                "public"
+              ],
+              "provider_id": "codex",
+              "role": "lead"
+            }
+          ],
+          "expires_at": "2026-12-01T15:04:30.205849+00:00",
+          "gate_decision": {
+            "decision_id": "pilot-20261201T143358-39ed8b:mandate-gate-1",
+            "digest": "e22a5a7b16fbfcbd494532d0ac844a156af563bd2c1f678fa542c1532d7485da",
+            "expires_at": "2026-12-01T14:44:30.205849+00:00",
+            "mandate_revision": 1,
+            "objective_id": "pilot-20261201T143358-39ed8b",
+            "owner_id": "owner"
+          },
+          "grants": [
+            {
+              "operation": "read_artifact",
+              "resource": {
+                "key": "townhall",
+                "kind": "repository"
+              },
+              "scope": "README.md"
+            },
+            {
+              "operation": "read_artifact",
+              "resource": {
+                "key": "townhall",
+                "kind": "repository"
+              },
+              "scope": "docs/"
+            }
+          ],
+          "limits": {
+            "cost": {
+              "lead_turns": 10
+            },
+            "max_attempts_per_task": 1,
+            "max_concurrent_attempts": 1,
+            "max_plan_revisions": 2,
+            "max_seconds_per_attempt": 600,
+            "max_tasks": 4,
+            "max_turns_per_attempt": 1
+          },
+          "mandate_id": "pilot-20261201T143358-39ed8b:mandate",
+          "mandatory_gates": [],
+          "objective_id": "pilot-20261201T143358-39ed8b",
+          "plan_revision": 1,
+          "revision": 1,
+          "version": 1
+        },
+        "reason": "Owner approved the mandate.",
+        "sequence": 5,
+        "timestamp": "2026-12-01T14:34:30.209364+00:00"
+      },
+      {
+        "actor_id": "codex",
+        "cause_id": null,
+        "kind": "handoff_offered",
+        "payload": {
+          "checkpoint_sequence": 5,
+          "expected_epoch": 1,
+          "expires_at": "2026-12-01T14:39:36.448204+00:00",
+          "incoming_lead_id": "claude",
+          "mandate_revision": 1,
+          "objective_id": "pilot-20261201T143358-39ed8b",
+          "offer_id": "pilot-20261201T143358-39ed8b:handoff-1",
+          "outgoing_lead_id": "codex",
+          "plan_revision": 1,
+          "reason": "An independent model-family perspective can cross-check the planned findings; the read-only mandate and artifact grants remain unchanged.",
+          "version": 1
+        },
+        "reason": "An independent model-family perspective can cross-check the planned findings; the read-only mandate and artifact grants remain unchanged.",
+        "sequence": 6,
+        "timestamp": "2026-12-01T14:34:36.451954+00:00"
+      },
+      {
+        "actor_id": "claude",
+        "cause_id": "pilot-20261201T143358-39ed8b:handoff-1",
+        "kind": "handoff_resolved",
+        "payload": {
+          "decision": {
+            "accepted": true,
+            "objective_id": "pilot-20261201T143358-39ed8b",
+            "observed_sequence": 6,
+            "offer_id": "pilot-20261201T143358-39ed8b:handoff-1",
+            "reason": "The offer is consistent with the workflow state. The outgoing lead is the current lead (codex, epoch 1), and the plan and mandate revisions match (1 and 1). Checkpoint sequence 5 is followed by the current sequence 6, which is expected because recording the offer advanced it. All three tasks are still pending, with no attempted tasks, so a handoff loses no in-flight work. The grants are read-only (read_artifact on README.md and docs/) and the offer leaves them unchanged. A second model family cross-checking the planned findings is a reasonable purpose. Stale epoch, plan or mandate checks are enforced by Town Hall at commit.",
+            "successor_id": "claude",
+            "version": 1
+          },
+          "new_epoch": 2,
+          "offer_id": "pilot-20261201T143358-39ed8b:handoff-1",
+          "outcome": "accepted",
+          "pause_workflow": false
+        },
+        "reason": "The offer is consistent with the workflow state. The outgoing lead is the current lead (codex, epoch 1), and the plan and mandate revisions match (1 and 1). Checkpoint sequence 5 is followed by the current sequence 6, which is expected because recording the offer advanced it. All three tasks are still pending, with no attempted tasks, so a handoff loses no in-flight work. The grants are read-only (read_artifact on README.md and docs/) and the offer leaves them unchanged. A second model family cross-checking the planned findings is a reasonable purpose. Stale epoch, plan or mandate checks are enforced by Town Hall at commit.",
+        "sequence": 7,
+        "timestamp": "2026-12-01T14:34:40.866730+00:00"
+      },
+      {
+        "actor_id": "owner",
+        "cause_id": null,
+        "kind": "workflow_state_changed",
+        "payload": {
+          "state": "stopping"
+        },
+        "reason": "Owner requested Stop.",
+        "sequence": 8,
+        "timestamp": "2026-12-01T14:34:40.878252+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "task_state_changed",
+        "payload": {
+          "state": "cancelled",
+          "task_id": "read_readme"
+        },
+        "reason": "Withdrawn on Stop.",
+        "sequence": 9,
+        "timestamp": "2026-12-01T14:34:40.886031+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "task_state_changed",
+        "payload": {
+          "state": "cancelled",
+          "task_id": "read_docs"
+        },
+        "reason": "Withdrawn on Stop.",
+        "sequence": 10,
+        "timestamp": "2026-12-01T14:34:40.891811+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "task_state_changed",
+        "payload": {
+          "state": "cancelled",
+          "task_id": "compare_claims"
+        },
+        "reason": "Withdrawn on Stop.",
+        "sequence": 11,
+        "timestamp": "2026-12-01T14:34:40.897611+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "workflow_state_changed",
+        "payload": {
+          "state": "cancelled"
+        },
+        "reason": "Stop reconciled all outstanding attempts.",
+        "sequence": 12,
+        "timestamp": "2026-12-01T14:34:40.903485+00:00"
+      }
+    ],
+    "objective": {
+      "constraints": [
+        "Read-only: never modify, create or delete files.",
+        "Stay inside the granted read scopes."
+      ],
+      "criteria": [
+        {
+          "criterion_id": "findings",
+          "verify": "Each finding cites the files it compares."
+        }
+      ],
+      "goal": "Review README.md and docs/architecture.md and list up to five statements that disagree with each other or with docs/orchestration-journal.md, citing file paths.",
+      "objective_id": "pilot-20261201T143358-39ed8b",
+      "owner_id": "owner",
+      "resources": [
+        {
+          "key": "townhall",
+          "kind": "repository"
+        }
+      ],
+      "version": 1
+    },
+    "summary": {
+      "attempts": [],
+      "budgets": {
+        "lead_turns": {
+          "reserved": 0,
+          "spent": 0
+        }
+      },
+      "events_total": 12,
+      "handoffs": [
+        {
+          "checkpoint_sequence": 5,
+          "closed_reason": "The offer is consistent with the workflow state. The outgoing lead is the current lead (codex, epoch 1), and the plan and mandate revisions match (1 and 1). Checkpoint sequence 5 is followed by the current sequence 6, which is expected because recording the offer advanced it. All three tasks are still pending, with no attempted tasks, so a handoff loses no in-flight work. The grants are read-only (read_artifact on README.md and docs/) and the offer leaves them unchanged. A second model family cross-checking the planned findings is a reasonable purpose. Stale epoch, plan or mandate checks are enforced by Town Hall at commit.",
+          "committed_epoch": 2,
+          "expected_epoch": 1,
+          "incoming_lead_id": "claude",
+          "offer_id": "pilot-20261201T143358-39ed8b:handoff-1",
+          "outcome": "accepted",
+          "outgoing_lead_id": "codex",
+          "reason": "An independent model-family perspective can cross-check the planned findings; the read-only mandate and artifact grants remain unchanged."
+        }
+      ],
+      "lead_epoch": 2,
+      "lead_id": "claude",
+      "lead_recommendation": {
+        "candidates": [
+          "claude",
+          "codex"
+        ],
+        "lead_id": "codex",
+        "objective_id": "pilot-20261201T143358-39ed8b",
+        "reason": "codex recommended codex: Codex is a good fit for a focused, read-only cross-document review: the architecture describes Codex as able to enforce read-only tool policies, and STATUS.md recommends Codex for independent audits. The journal also says lead recommendations should be based on eligibility and recorded rationale, without a fixed provider hierarchy.",
+        "recommendation_id": "pilot-20261201T143358-39ed8b:rec-1",
+        "version": 1
+      },
+      "mandate_revision": 1,
+      "plan_revision": 1,
+      "rejected_proposals": [],
+      "state": "cancelled",
+      "task_states": {
+        "compare_claims": "cancelled",
+        "read_docs": "cancelled",
+        "read_readme": "cancelled"
+      }
+    },
+    "version": 1
+  }
+}

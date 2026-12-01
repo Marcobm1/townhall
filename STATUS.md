@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Read-only pilot with two model families
+next: Orchestration interface in Huo's Town Hall page
 updated: 2026-12-01
-updated_by: antigravity
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -18,17 +18,12 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: AI-03: read-only pilot with Claude Code and Codex; agreed handoffs in both directions without a human click, four prompt/contract bugs fixed ([journal](docs/orchestration-journal.md#ai-03-read-only-pilot-with-two-model-families)).
 - 2026-12-01: HU-02: versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient` with result/evidence reconciliation, restart/Stop safety and standalone preservation ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 - 2026-12-01: HU-01: policy-aware execution bridge on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6 in `Marcobm1/baton` ([PR #170](https://github.com/Marcobm1/baton/pull/170), [journal](docs/orchestration-journal.md#hu-01-policy-aware-execution-bridge-on-huo)).
-- 2026-12-01: AI-02: evidence-based independent reviewer, anti-false-success checks, plan review and Town Hall council bridge with persisted sessions and disagreements ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
-### Real colleagues, read-only (AI)
-- [ ] [AI-03] Read-only pilot with two model families (after: AI-02, CO-05)
-  Harmless research or review: recommend and confirm lead, agreed handoff without a human click. Record evidence, time/cost and provider limits.
-  Recommended: claude-code, opus, medium
-
 ### Huo execution, repo and non-repo (HU)
 - [ ] [HU-03] Orchestration interface in Huo's Town Hall page (after: HU-02)
   Objective and workspace (repo or folder), lead confirmation, mandate approval, live DAG, evidence, handoffs, override and Stop. Test auth, CSRF, XSS, SSE and mobile.
@@ -36,6 +31,7 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [HU-04] Independent audit of permissions and recovery (after: HU-03, AI-03)
   Review both repos; adversarial tests for policy bypass, malicious results, stale approvals, races, restart, duplicates, missing quotas. Record blockers; no write pilot before they close.
+  Include AI-03 findings: read grants do not limit what a colleague reads in its own turn; token/cost reporting gaps.
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [HU-05] (Marco) Approve and run the first controlled write pilot (after: HU-04)
   One disposable repo and one scratch work folder (document/data task). Check autonomous in-scope work, refused expansion, agreed handoff, verified artefacts or diff/tests/PR, cancellation. No production auto-merge.
@@ -57,6 +53,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-12-01 (claude-code): AI-03 pilot refuses non-`read_artifact` or out-of-grant plans before installation, never dispatches tasks, and ends with Stop; handoffs commit on colleague agreement only ([journal](docs/orchestration-journal.md#ai-03-read-only-pilot-with-two-model-families)).
 - 2026-12-01 (antigravity): HU-02 connects `WorkflowCoordinator` via versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient`, pausing on conflicts and separating enqueue from completion ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 - 2026-12-01 (antigravity): HU-01 reuses Huo's single `TaskStore`/`Runner`, CH-07 thread links and hardened Docker sandbox (`tasks.policy_key`, `host_mandates`/`host_attempts`), enforcing DS-03 checks 3–6 and disabling auto-merge (`Marcobm1/baton` PR #170).
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
@@ -64,12 +61,11 @@ links:
 - 2026-12-01 (antigravity): CO-04 tracks active lead/epoch separately from plan revision, supersedes competing offers on epoch change, and records rejected amendments as notes ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 - 2026-12-01 (codex): CO-03 binds owner gates to a digest and records their use in the journal. Fake job deadlines and turns persist across restart ([journal](docs/orchestration-journal.md#co-03-offline-mandate-and-limits)).
 - 2026-12-01 (codex): CO-02 stores fake host admissions in the same SQLite file as the journal to exercise restart, duplicate delivery and Stop offline ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)).
-- 2026-12-01 (codex): CO-01 uses the SQLite event log as the source of truth for workflow state and integer budgets in declared units ([journal](docs/orchestration-journal.md)).
 
 ## Log
+- 2026-12-01 (claude-code): AI-03 added `townhall workflow-pilot` (`workflow_pilot.py`), ran 6 real Claude Code/Codex pilots (2 full handoffs, 4 fail-closed stops), fixed lead prompt shapes/TTL/checkpoint wording, saved evidence in `docs/pilots/ai-03/`.
 - 2026-12-01 (antigravity): HU-02 added `townhall/workflow_host.py` (`HostRunnerAdapter`, `HuoBridgeClient`, versioned `HostObservation`/`HostEvidencePayload`), generalized `WorkflowCoordinator` reconciliation, and verified restart/Stop/evidence/standalone tests.
 - 2026-12-01 (antigravity): HU-01 completed in `Marcobm1/baton` (PR #170, `2c0a98a`): `PolicyExecutionBridge` on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6, dedup, cancellation and CH-07 thread fence.
 - 2026-12-01 (antigravity): AI-02 added EvidenceReviewer, authorized evidence readers, anti-false-success checks and Town Hall council bridge with persisted sessions and recorded disagreements.
 - 2026-12-01 (antigravity): AI-01 added ReadOnlyLeadAdapter reusing read-only CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales.
 - 2026-12-01 (antigravity): CO-05 added deterministic repo and work-folder offline demo, CLI `workflow-demo`, JSON/Markdown trace export and regression tests; deliberation tests unchanged.
-- 2026-12-01 (antigravity): CO-04 added lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning; removed accidental (Marco) on AI-01 and reopened RL-03.

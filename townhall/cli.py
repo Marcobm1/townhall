@@ -17,6 +17,7 @@ from .scheduler import TownHallScheduler
 from .server import create_server
 from .store import TownHallStore, render_markdown
 from .workflow_demo import run_offline_demo
+from .workflow_pilot_cli import add_pilot_parser, run_pilot_command
 
 DEFAULT_GUEST_POOL = [
     "opencode-go/deepseek-v4-pro",
@@ -145,6 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     wf_demo.add_argument("--scenario", choices=["all", "repo", "folder"], default="all")
     wf_demo.add_argument("--output-dir", default="", help="Optional folder to write exported JSON and Markdown traces.")
+    add_pilot_parser(sub)
     return p
 
 
@@ -214,6 +216,8 @@ def main(argv: list[str] | None = None) -> int:
         for name, path in found.items():
             print(f"{name:12s}  {path or 'not found'}")
         return 0
+    if args.cmd == "workflow-pilot":
+        return run_pilot_command(args)
     if args.cmd == "workflow-demo":
         db_opt = Path(args.db) if args.db else None
         out_opt = Path(args.output_dir) if args.output_dir else None
