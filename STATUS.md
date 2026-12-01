@@ -3,7 +3,7 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Offline demo and regression tests
+next: Real read-only lead adapter
 updated: 2026-12-01
 updated_by: antigravity
 open_source: true
@@ -18,17 +18,12 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: CO-05: deterministic offline demo (repo + work folder), CLI `workflow-demo`, JSON/Markdown trace export and regression tests ([journal](docs/orchestration-journal.md#co-05-offline-demo-and-exported-trace)).
 - 2026-12-01: CO-04: initial lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 - 2026-11-27: Resilience and Windows hardening after the first live debate: guest fallback, prompt budget, immediate cancel ([detail](docs/history.md)).
-- 2026-11-27: Phase 4: mounted inside Huo at `/townhall` (`Marcobm1/baton` PR #86).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
-### Offline orchestration core (CO)
-- [ ] [CO-05] Offline demo and regression tests (after: CO-04)
-  Deterministic demo with a repo and a non-repo objective: confirmation, autonomy, denied expansion, handoff, failure and recovery; exported trace. Deliberation tests unchanged; ruff and pytest pass.
-  Recommended: codex, gpt-6.2-sol, medium
-
 ### Real colleagues, read-only (AI)
 - [ ] [AI-01] Real read-only lead adapter (after: CO-02, DS-04)
   Reuse the read-only CLI adapters to let a real model propose plans and handoffs as validated structured output. Test invalid output, unavailable provider and the recorded lead rationale.
@@ -86,9 +81,9 @@ links:
 - 2026-11-30 (Marco): Accepted the revised orchestration roadmap: reuse Huo's chat workers and sandbox, general work inside the Huo phase, earlier read-only real pilot, 21 tasks ([plan](docs/orchestration-plan.md#revision-2026-11-30)).
 
 ## Log
+- 2026-12-01 (antigravity): CO-05 added deterministic repo and work-folder offline demo, CLI `workflow-demo`, JSON/Markdown trace export and regression tests; deliberation tests unchanged.
 - 2026-12-01 (antigravity): CO-04 added lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning; removed accidental (Marco) on AI-01 and reopened RL-03.
 - 2026-12-01 (codex): Synced Baton's STATUS.md size rule (GN-73) and compacted the dashboard; baton check passed without warnings.
 - 2026-12-01 (codex): CO-03 enforced offline mandate scope, approval, retries and budgets, with synthetic DS-03 regression tests.
 - 2026-12-01 (codex): CO-02 added bounded scheduling, fake review and Stop, with offline tests for branch failures, concurrent writers and restart without duplicate jobs.
 - 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
-- 2026-12-01 (codex): CO-01 added validated workflow plans, mandate history and an append-only journal with restart, migration and budget tests.

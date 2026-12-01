@@ -16,6 +16,7 @@ from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent
 from .scheduler import TownHallScheduler
 from .server import create_server
 from .store import TownHallStore, render_markdown
+from .workflow_demo import run_offline_demo
 
 DEFAULT_GUEST_POOL = [
     "opencode-go/deepseek-v4-pro",
@@ -137,6 +138,13 @@ def build_parser() -> argparse.ArgumentParser:
     exp = sub.add_parser("export", help="Export a saved Town Hall session as Markdown.")
     exp.add_argument("session_id", help="Session ID to export.")
     exp.add_argument("-o", "--output", required=True, help="Output Markdown file path.")
+
+    wf_demo = sub.add_parser(
+        "workflow-demo",
+        help="Run the deterministic offline orchestration demo (repo and non-repo objectives).",
+    )
+    wf_demo.add_argument("--scenario", choices=["all", "repo", "folder"], default="all")
+    wf_demo.add_argument("--output-dir", default="", help="Optional folder to write exported JSON and Markdown traces.")
     return p
 
 
@@ -205,6 +213,23 @@ def main(argv: list[str] | None = None) -> int:
         found = discover_adapters()
         for name, path in found.items():
             print(f"{name:12s}  {path or 'not found'}")
+        return 0
+    if args.cmd == "workflow-demo":
+        db_opt = Path(args.db) if args.db else None
+        out_opt = Path(args.output_dir) if args.output_dir else None
+        results = run_offline_demo(db_opt, scenario=args.scenario, output_dir=out_opt)
+        for result in results:
+            summary = result.trace["summary"]
+            print(
+                f"[{result.name}] {result.objective_id}: state={summary['state']} "
+                f"lead={summary['lead_id']}@epoch{summary['lead_epoch']} "
+                f"plan=v{summary['plan_revision']} mandate=m{summary['mandate_revision']} "
+                f"handoffs={len(summary['handoffs'])} rejected={len(summary['rejected_proposals'])} "
+                f"events={summary['events_total']}"
+            )
+            if out_opt is not None:
+                print(f"  trace: {out_opt / (result.objective_id + '.trace.json')}")
+                print(f"  report: {out_opt / (result.objective_id + '.trace.md')}")
         return 0
 
     db_path = Path(args.db) if args.db else default_db_path()

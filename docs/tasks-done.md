@@ -16,6 +16,7 @@ to these IDs; agents do not need to read it.
 - [x] [CO-02] 2026-12-01 Coordinator loop with fake colleagues ([journal](orchestration-journal.md#co-02-offline-coordinator)) (after: CO-01)
 - [x] [CO-03] 2026-12-01 Mandate, budgets, retries and approval gates ([journal](orchestration-journal.md#co-03-offline-mandate-and-limits)) (after: CO-02, DS-03)
 - [x] [CO-04] 2026-12-01 Lead recommendation, agreed handoff and bounded replanning ([journal](orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)) (after: CO-03)
+- [x] [CO-05] 2026-12-01 Offline demo and regression tests ([journal](orchestration-journal.md#co-05-offline-demo-and-exported-trace)) (after: CO-04)
 
 ### Existing deliberation and release work (GN)
 - [x] [GN-01] 2026-11-27 Phase 1: architecture, core engine, Borda guest picker, budgets, SQLite store, CLI and tests ([detail](history.md))
