@@ -3,7 +3,7 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Coordinator loop with fake colleagues
+next: Mandate, budgets, retries and approval gates
 updated: 2026-12-01
 updated_by: codex
 open_source: true
@@ -34,13 +34,10 @@ links:
 
 ### Offline orchestration core (CO)
 - [x] [CO-01] 2026-12-01 Workflow models, validated dependency graph and SQLite journal ([journal](docs/orchestration-journal.md)) (after: DS-02)
-- [ ] [CO-02] Coordinator loop with fake colleagues (after: CO-01)
-  Drive a finite DAG through the [workflow journal](docs/orchestration-journal.md) with fake colleagues. Run only ready tasks, cap concurrency, reconcile cancellation and record terminal states.
-  Verify with offline tests for failure propagation, independent branches, and restart without duplicate dispatch.
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [CO-02] 2026-12-01 Coordinator loop with fake colleagues ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)) (after: CO-01)
 - [ ] [CO-03] Mandate, budgets, retries and approval gates (after: CO-02, DS-03)
-  Approved mandate runs in-scope work without new prompts; time/turn/task/cost/retry limits fail closed. Test denied scope expansion, expired grants, exhausted limits; no real side effects.
-  Port the [DS-03 policy examples](docs/orchestration-policy-examples.md) to unit tests.
+  Extend the [offline coordinator](docs/orchestration-journal.md#co-02-offline-coordinator) with mandate and approval checks, bounded retries, and fail-closed time, turn, task and cost limits. Approved in-scope work runs without extra prompts.
+  Port the [DS-03 policy examples](docs/orchestration-policy-examples.md) to offline tests. Verify allowed work, denied scope expansion, expiry, limit exhaustion and retry accounting without real side effects.
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [CO-04] Lead recommendation, agreed handoff and bounded replanning (after: CO-03)
   Recommend initial lead for human confirmation; offer/accept handoff with atomic lead change, no renewed grants or budgets. Test disagreement, stale leader, restart and duplicate dispatch.
@@ -104,6 +101,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-12-01 (codex): CO-02 stores fake host admissions in the same SQLite file as the journal to exercise restart, duplicate delivery and Stop offline ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)).
 - 2026-12-01 (codex): CO-01 uses the SQLite event log as the source of truth for workflow state and integer budgets in declared units ([journal](docs/orchestration-journal.md)).
 - 2026-11-30 (claude-code): DS-03 proposes default-deny `(operation, resource, scope)` grants, fail-closed provider and cost signals, owner gates for expansion and side effects, host re-checks at enqueue and start ([policy](docs/orchestration-policy.md)).
 - 2026-11-30 (codex): DS-02 proposes a stable key per work attempt, criterion-level evidence for acceptance and an epoch check for agreed lead transfers ([contracts](docs/orchestration-contracts.md)).
@@ -121,6 +119,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-12-01 (codex): CO-02 added bounded scheduling, fake review and Stop, with offline tests for branch failures, concurrent writers and restart without duplicate jobs.
 - 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
 - 2026-12-01 (codex): CO-01 added validated workflow plans, mandate history and an append-only journal with restart, migration and budget tests.
 - 2026-11-30 (claude-code): DS-03 wrote the threat model, grant, limit, eligibility and gate policy, with offline doctests for allowed work, expansion, revocation and missing signals.
@@ -128,4 +127,3 @@ links:
 - 2026-11-30 (codex): DS-01 traced Town Hall and Huo components and documented CH-07 ownership, permission gaps and evidence requirements.
 - 2026-11-30 (claude-code): GN-01…GN-04 titles shortened under the map's 200-character limit; detail stays in `docs/history.md`.
 - 2026-11-30 (claude-code): AGENTS.md: the finishing agent also closes tasks its work made done or obsolete (Baton GN-68); map review ticked GN-06.
-- 2026-11-30 (claude-code): Revised the orchestration roadmap (26 to 21 tasks): Huo reuse in DS-01, GW merged into HU, AI-01 earlier, AD/RL trimmed, shorter descriptions.
