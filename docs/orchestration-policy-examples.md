@@ -2,8 +2,10 @@
 
 Run `python -m doctest docs/orchestration-policy-examples.md` from the
 repository root. These single-threaded examples check the decisions in the
-[v1 policy](orchestration-policy.md) with synthetic data. Real concurrency,
-restarts and sandbox confinement are tested in HU-01 and HU-04.
+[v1 policy](orchestration-policy.md) with synthetic data.
+[CO-03's pytest cases](../tests/test_workflow_policy.py) exercise the same
+rules through the offline coordinator and durable fake host. The real host
+registry, queue and sandbox are in scope for HU-01 and HU-04.
 
 ## Allowed work and denied expansion
 

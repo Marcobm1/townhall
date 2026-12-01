@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from .workflow import (
     VERSION,
@@ -27,6 +27,13 @@ from .workflow import (
     require_version,
     validate_amounts,
     validate_plan,
+)
+from .workflow_policy import (
+    GateDecision,
+    mandate_denial,
+    needs_attempt_gate,
+    requires_mandate_gate,
+    write_conflict,
 )
 
 _MIGRATIONS = (
@@ -63,6 +70,8 @@ class EventKind(StrEnum):
     OBJECTIVE_REGISTERED = "objective_registered"
     PLAN_INSTALLED = "plan_installed"
     MANDATE_INSTALLED = "mandate_installed"
+    MANDATE_REVOKED = "mandate_revoked"
+    ATTEMPT_APPROVED = "attempt_approved"
     WORKFLOW_STATE_CHANGED = "workflow_state_changed"
     TASK_STATE_CHANGED = "task_state_changed"
     ATTEMPT_RESERVED = "attempt_reserved"
@@ -73,6 +82,10 @@ class EventKind(StrEnum):
 
 class JournalConflict(ValueError):
     """The objective has advanced, or the event ID is bound to another change."""
+
+
+class MandateUnavailable(ValueError):
+    """The mandate stopped permitting work before the reservation committed."""
 
 
 @dataclass(frozen=True)
@@ -106,12 +119,15 @@ class AttemptSettlement:
     job_id: str | None = None
     result_id: str | None = None
     version: int = VERSION
+    reason: str = ""
 
     def __post_init__(self) -> None:
         require_version(self.version)
         outcome = HostOutcome(self.outcome)
         object.__setattr__(self, "outcome", outcome)
         require_text(self.observation_id, "observation ID")
+        if not isinstance(self.reason, str):
+            raise ValueError("observation reason must be text")
         if self.usage is not None:
             validate_amounts(self.usage)
         if outcome == HostOutcome.REFUSED:
@@ -127,6 +143,13 @@ class AttemptRecord:
     request: AttemptRequest
     job_id: str | None = None
     settlement: AttemptSettlement | None = None
+    gate: GateDecision | None = None
+
+
+@dataclass(frozen=True)
+class AttemptApproval:
+    request: AttemptRequest
+    decision: GateDecision
 
 
 @dataclass
@@ -143,6 +166,11 @@ class WorkflowView:
     task_states: dict[str, TaskState] = field(default_factory=dict)
     attempts: dict[AttemptKey, AttemptRecord] = field(default_factory=dict)
     budgets: dict[str, BudgetBalance] = field(default_factory=dict)
+    revoked_revisions: set[int] = field(default_factory=set)
+    used_decisions: set[str] = field(default_factory=set)
+    pending_gate: AttemptRequest | None = None
+    approved_attempt: AttemptApproval | None = None
+    policy_hold: bool = False
 
     @property
     def plan(self) -> Plan | None:
@@ -151,6 +179,30 @@ class WorkflowView:
     @property
     def mandate(self) -> Mandate | None:
         return self.mandates.get(self.mandate_revision)
+
+    @property
+    def mandate_revoked(self) -> bool:
+        return self.mandate_revision in self.revoked_revisions
+
+    def mandate_denial(self, now: datetime, mandate: Mandate | None = None) -> str | None:
+        task_ids = {task.task_id for plan in self.plans.values() for task in plan.tasks}
+        return mandate_denial(self.plan, mandate or self.mandate, now, task_ids,
+                              revoked=mandate is None and self.mandate_revoked)
+
+    def _owner_decision(
+        self, decision: GateDecision, record: Mandate | AttemptRequest, event: JournalEvent, revision: int,
+    ) -> None:
+        if decision.owner_id != self.objective.owner_id or event.actor_id != self.objective.owner_id:
+            raise ValueError("an authenticated workflow owner decision is required")
+        if (
+            decision.objective_id != self.objective.objective_id
+            or decision.mandate_revision != revision
+            or not decision.matches(record, datetime.fromisoformat(event.timestamp))
+        ):
+            raise ValueError("decision is expired or does not match the exact request")
+        if decision.decision_id in self.used_decisions:
+            raise ValueError("decision already used")
+        self.used_decisions.add(decision.decision_id)
 
     def _active_task(self, task_id: str) -> Task:
         require_text(task_id, "task ID")
@@ -189,6 +241,8 @@ class WorkflowView:
             raise ValueError("mandate references an unknown resource")
         self.mandates[mandate.revision] = mandate
         self.mandate_revision = mandate.revision
+        self.pending_gate = None
+        self.approved_attempt = None
         for unit in mandate.limits.cost:
             self.budgets.setdefault(unit, BudgetBalance())
 
@@ -215,7 +269,12 @@ class WorkflowView:
             if balance.spent + balance.reserved + amount > limits[unit]:
                 raise ValueError(f"insufficient budget in {unit!r}")
             self.budgets[unit] = replace(balance, reserved=balance.reserved + amount)
-        self.attempts[key] = AttemptRecord(request)
+        approval = self.approved_attempt
+        gate = None
+        if approval is not None and approval.request == request:
+            gate = approval.decision
+            self.approved_attempt = None
+        self.attempts[key] = AttemptRecord(request, gate=gate)
         self.task_states[key.task_id] = TaskState.DISPATCHING
 
     def _unsettled(self, key: AttemptKey) -> AttemptRecord:
@@ -274,9 +333,37 @@ class WorkflowView:
             case EventKind.PLAN_INSTALLED:
                 self._install_plan(Plan.from_dict(data))
             case EventKind.MANDATE_INSTALLED:
-                self._install_mandate(Mandate.from_dict(data))
+                mandate = Mandate.from_dict({key: value for key, value in data.items() if key != "gate_decision"})
+                if "gate_decision" in data:
+                    decision = GateDecision(**data["gate_decision"])
+                    if decision.decision_id != mandate.decision_id:
+                        raise ValueError("mandate must reference the gate decision ID")
+                    self._owner_decision(decision, mandate, event, self.mandate_revision or mandate.revision)
+                    self.policy_hold = False
+                    if self.state == WorkflowState.PAUSED:
+                        self.state = WorkflowState.ACTIVE
+                self._install_mandate(mandate)
+            case EventKind.MANDATE_REVOKED:
+                if self.mandate is None or data["revision"] != self.mandate_revision:
+                    raise ValueError("revocation must target the active mandate")
+                if event.actor_id != self.objective.owner_id:
+                    raise ValueError("only the workflow owner can revoke a mandate")
+                self.revoked_revisions.add(self.mandate_revision)
+                self.pending_gate = None
+                self.approved_attempt = None
+                if self.state == WorkflowState.ACTIVE:
+                    self.state = WorkflowState.PAUSED
+            case EventKind.ATTEMPT_APPROVED:
+                if self.state != WorkflowState.PAUSED or self.pending_gate is None:
+                    raise ValueError("no attempt is waiting for approval")
+                decision = GateDecision(**data)
+                self._owner_decision(decision, self.pending_gate, event, self.mandate_revision)
+                self.approved_attempt = AttemptApproval(self.pending_gate, decision)
+                self.pending_gate = None
+                self.state = WorkflowState.ACTIVE
             case EventKind.WORKFLOW_STATE_CHANGED:
                 self.state = WorkflowState(data["state"])
+                self.pending_gate = AttemptRequest.from_dict(data["pending_gate"]) if "pending_gate" in data else None
             case EventKind.TASK_STATE_CHANGED:
                 self._change_task_state(data["task_id"], data["state"])
             case EventKind.ATTEMPT_RESERVED:
@@ -284,7 +371,14 @@ class WorkflowView:
             case EventKind.ATTEMPT_BOUND:
                 self._bind(AttemptKey(**data["key"]), data["job_id"])
             case EventKind.ATTEMPT_SETTLED:
-                self._settle(AttemptSettlement(**(data | {"key": AttemptKey(**data["key"])})))
+                settlement = AttemptSettlement(**(data | {"key": AttemptKey(**data["key"])}))
+                self._settle(settlement)
+                if settlement.reason and settlement.outcome == HostOutcome.POLICY_VIOLATION:
+                    self.policy_hold = True
+                    if self.state == WorkflowState.ACTIVE:
+                        self.state = WorkflowState.PAUSED
+                if settlement.reason and settlement.outcome == HostOutcome.REFUSED and self.state == WorkflowState.ACTIVE:
+                    self.state = WorkflowState.PAUSED
             case EventKind.NOTE:
                 pass
             case _:
@@ -324,8 +418,9 @@ def _event_from_row(row: sqlite3.Row) -> JournalEvent:
 class WorkflowJournal:
     """Versioned append-only journal that can share a TownHallStore database."""
 
-    def __init__(self, db_path: Path | str):
+    def __init__(self, db_path: Path | str, *, clock: Callable[[], datetime] | None = None):
         self.db_path = Path(db_path)
+        self.clock = clock if clock is not None else lambda: datetime.now(UTC)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as conn, conn:
             conn.execute("PRAGMA journal_mode=WAL")
@@ -417,12 +512,13 @@ class WorkflowJournal:
             if current_sequence != expected_sequence:
                 raise JournalConflict(f"expected sequence {expected_sequence}, found {current_sequence}")
             event = JournalEvent(
-                objective_id, current_sequence + 1, event_id, actor_id, datetime.now(UTC).isoformat(),
+                objective_id, current_sequence + 1, event_id, actor_id, self.clock().isoformat(),
                 kind, json.loads(encoded), cause_id, reason,
             )
             if view is None:
                 replay((event,))
             else:
+                self._check_new_event(view, event)
                 view._apply(event)
             conn.execute(
                 """INSERT INTO workflow_events
@@ -432,3 +528,46 @@ class WorkflowJournal:
                  event.kind, encoded, event.cause_id, event.reason, event.version),
             )
             return event
+
+    @staticmethod
+    def _check_new_event(view: WorkflowView, event: JournalEvent) -> None:
+        """Check new writes without invalidating previous offline journals."""
+        now = datetime.fromisoformat(event.timestamp)
+        if event.kind == EventKind.MANDATE_INSTALLED:
+            if event.actor_id != view.objective.owner_id:
+                raise ValueError("only the authenticated workflow owner can install a mandate")
+            data = event.payload
+            proposed = Mandate.from_dict({key: value for key, value in data.items() if key != "gate_decision"})
+            if "gate_decision" not in data and (
+                view.policy_hold or view.mandate_revoked or requires_mandate_gate(view.mandate, proposed)
+            ):
+                raise ValueError("an exact owner gate decision is required")
+        elif event.kind == EventKind.ATTEMPT_APPROVED:
+            denial = view.mandate_denial(now)
+            if denial or view.policy_hold:
+                raise ValueError(denial or "workflow has an unresolved policy violation")
+            if view.pending_gate is not None and (
+                view.pending_gate.plan_revision != view.plan_revision
+                or view.pending_gate.mandate_revision != view.mandate_revision
+                or view.pending_gate.lead_epoch != view.plan.lead_epoch
+            ):
+                raise ValueError("the attempt waiting for approval is stale")
+        elif event.kind == EventKind.ATTEMPT_RESERVED:
+            request = AttemptRequest.from_dict(event.payload)
+            denial = view.mandate_denial(now)
+            if denial or view.policy_hold:
+                raise MandateUnavailable(denial or "workflow has an unresolved policy violation")
+            task = view._active_task(request.key.task_id)
+            limits = view.mandate.limits
+            if request.lead_epoch != view.plan.lead_epoch:
+                raise ValueError("attempt must reference the active lead epoch")
+            if request.key.number > limits.max_attempts_per_task:
+                raise ValueError("attempt limit exceeded")
+            outstanding = [attempt for attempt in view.attempts.values() if attempt.settlement is None]
+            if len(outstanding) >= limits.max_concurrent_attempts:
+                raise ValueError("concurrency limit reached")
+            if any(write_conflict(task, view._active_task(attempt.request.key.task_id)) for attempt in outstanding):
+                raise ValueError("overlapping write scope is already reserved")
+            if needs_attempt_gate(view.mandate, task):
+                if view.approved_attempt is None or not view.approved_attempt.decision.matches(request, now):
+                    raise MandateUnavailable("an exact owner attempt decision is required")
