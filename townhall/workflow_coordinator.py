@@ -1,8 +1,8 @@
-"""Drive an admitted workflow using the durable offline simulator."""
+"""Drive an admitted workflow against a versioned host or the offline simulator."""
 
 from dataclasses import asdict
 from datetime import datetime
-from typing import Iterable
+from typing import Iterable, Protocol
 
 from .workflow import (
     AttemptKey,
@@ -14,6 +14,7 @@ from .workflow import (
     Mandate,
     Plan,
     ProviderEligibility,
+    Task,
     TaskState,
     WorkflowState,
     new_id,
@@ -38,10 +39,14 @@ _FAILED_TASKS = {TaskState.FAILED, TaskState.BLOCKED, TaskState.CANCELLED}
 _CLOSED_TASKS = _FAILED_TASKS | {TaskState.ACCEPTED}
 
 
+class TaskReviewer(Protocol):
+    def accepts(self, task: Task, result: AttemptSettlement) -> bool: ...
+
+
 class WorkflowCoordinator:
     """Advance the journal against a FakeHost or versioned HostRunnerAdapter."""
 
-    def __init__(self, host: WorkflowHost, reviewer: FakeReviewer | None = None, *, actor_id: str = "coordinator"):
+    def __init__(self, host: WorkflowHost, reviewer: TaskReviewer | None = None, *, actor_id: str = "coordinator"):
         require_text(actor_id, "coordinator ID")
         self.host = host
         self.reviewer = reviewer if reviewer is not None else FakeReviewer()
@@ -649,7 +654,7 @@ class WorkflowCoordinator:
                 accepted = self.reviewer.accepts(task, result)
                 return self._set_task(
                     view, task_id, TaskState.ACCEPTED if accepted else TaskState.UNSUCCESSFUL,
-                    "Accepted by fake reviewer." if accepted else "Rejected by fake reviewer.",
+                    "Accepted by reviewer." if accepted else "Rejected by reviewer.",
                     cause_id=result.result_id,
                 )
             if state not in (TaskState.PENDING, TaskState.READY):
@@ -687,7 +692,7 @@ class WorkflowCoordinator:
                 if approval is None or not approval.decision.matches(request, now):
                     return self._pause(view, "Exact owner approval required for this attempt.", request=request)
             return self._record(view, EventKind.ATTEMPT_RESERVED, asdict(request),
-                                "Reserved worst-case cost and a fake worker slot.")
+                                "Reserved worst-case cost and a worker slot.")
 
         if outstanding or any(state not in _CLOSED_TASKS for state in view.task_states.values()):
             return False
@@ -696,5 +701,5 @@ class WorkflowCoordinator:
             if any(view.task_states[ref.task_id] != TaskState.ACCEPTED for ref in binding.outputs)
         ]
         state = WorkflowState.FAILED if unmet else WorkflowState.COMPLETED
-        reason = "Unmet objective criteria: " + ", ".join(unmet) if unmet else "All required outputs passed fake review."
+        reason = "Unmet objective criteria: " + ", ".join(unmet) if unmet else "All required outputs passed review."
         return self._record(view, EventKind.WORKFLOW_STATE_CHANGED, {"state": state}, reason)
