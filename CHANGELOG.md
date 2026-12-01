@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The local web UI rejects requests with a non-loopback `Host` header when bound to loopback, which blocks DNS rebinding.
+- `townhall serve` warns when bound to a non-loopback address, and `townhall run` warns when the workspace is not isolated in a disposable worktree.
+- Add the [release guide](docs/release.md) (install, demo, export, permissions, threat model, secrets, licenses, limitations, rollback) and `SECURITY.md`.
+
 ## 0.1.0 — 2026-12-01
 
 - Run a structured council with a consensus-selected guest, or a time-limited open discussion. Save the transcript, summary and action plan in SQLite and export them to Markdown.

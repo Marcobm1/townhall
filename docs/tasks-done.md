@@ -37,3 +37,4 @@ to these IDs; agents do not need to read it.
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)
+- [x] [RL-02] 2026-12-01 Package, document and security-review the release ([release guide](release.md)) (after: RL-01, AI-02, GN-05)

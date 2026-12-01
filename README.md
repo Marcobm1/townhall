@@ -79,7 +79,10 @@ python -m build
 ```
 
 The build produces a source archive and an installable wheel in `dist/`.
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
+See [CHANGELOG.md](CHANGELOG.md) for release notes, and the
+[release guide](docs/release.md) for installation, permission warnings, the
+threat model, known limitations and rollback. Report vulnerabilities as
+described in [SECURITY.md](SECURITY.md).
 
 See [docs/architecture.md](docs/architecture.md) for the design, security model
 (read-only + disposable worktrees), and roadmap (Phases 1–4).

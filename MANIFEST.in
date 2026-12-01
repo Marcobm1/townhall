@@ -1,1 +1,3 @@
 include CHANGELOG.md
+include SECURITY.md
+include docs/release.md
