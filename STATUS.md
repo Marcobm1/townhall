@@ -5,7 +5,7 @@ priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
 next: Lead recommendation, agreed handoff and bounded replanning
 updated: 2026-12-01
-updated_by: human
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -21,21 +21,10 @@ links:
 - 2026-11-27: Resilience and Windows hardening after the first live debate: guest fallback, prompt budget, immediate cancel ([detail](docs/history.md)).
 - 2026-11-27: Phase 4: mounted inside Huo at `/townhall` (`Marcobm1/baton` PR #86).
 - 2026-11-27: Phase 3: schedules and the standalone web UI with SSE (`townhall serve`, `townhall schedule`).
-- 2026-11-27: Phase 2: read-only CLI adapters and the disposable worktree guard.
-- 2026-11-27: Phase 1: architecture, core engine, Borda guest picker, SQLite store and CLI ([architecture](docs/architecture.md)).
+- Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
-### Discovery and design (DS)
-- [x] [DS-01] 2026-11-30 Inventory reusable components and define orchestration boundaries ([inventory](docs/orchestration-inventory.md))
-- [x] [DS-02] 2026-11-30 Specify workflow contracts, task states and evidence ([contracts](docs/orchestration-contracts.md)) (after: DS-01)
-- [x] [DS-03] 2026-11-30 Design permission, approval and provider policy ([policy](docs/orchestration-policy.md)) (after: DS-01)
-- [x] [DS-04] 2026-12-01 (Marco) Approve architecture and autonomy boundaries (after: DS-02, DS-03)
-  Confirm contracts, mandate scope, handoff protocol, isolation, budgets and pilot tools against the four product requirements. Record decisions before real writes.
-
 ### Offline orchestration core (CO)
-- [x] [CO-01] 2026-12-01 Workflow models, validated dependency graph and SQLite journal ([journal](docs/orchestration-journal.md)) (after: DS-02)
-- [x] [CO-02] 2026-12-01 Coordinator loop with fake colleagues ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)) (after: CO-01)
-- [x] [CO-03] 2026-12-01 Mandate, budgets, retries and approval gates ([journal](docs/orchestration-journal.md#co-03-offline-mandate-and-limits)) (after: CO-02, DS-03)
 - [ ] [CO-04] Lead recommendation, agreed handoff and bounded replanning (after: CO-03)
   Build on the [offline policy](docs/orchestration-journal.md#co-03-offline-mandate-and-limits). Recommend an eligible initial lead for owner confirmation, commit agreed handoffs by epoch, and admit only bounded in-mandate amendments.
   Test disagreement, stale lead proposals, preserved grants and balances, restart and duplicate dispatch.
@@ -84,16 +73,6 @@ links:
 - [ ] [RL-02] Package, document and security-review the release (after: RL-01, AI-02, GN-05)
   Build on GN-05's packaging: install/demo/export docs, permission warnings, licenses, threat model, secrets, CI; known limitations and rollback.
   Recommended: claude-code, opus, medium
-- [x] [RL-03] 2026-11-30 (Marco) Decide whether to publish the orchestration release (after: RL-02, AD-01)
-  Review usefulness and safety evidence; publish only with explicit approval.
-
-### Existing deliberation and release work (GN)
-- [x] [GN-01] 2026-11-27 Phase 1: architecture, core engine, Borda guest picker, budgets, SQLite store, CLI and tests ([detail](docs/history.md))
-- [x] [GN-02] 2026-11-27 Phase 2: read-only CLI adapters and the disposable worktree guard ([detail](docs/history.md))
-- [x] [GN-03] 2026-11-27 Phase 3: standalone web UI with SSE, CSRF and escaping, and the schedule runner ([detail](docs/history.md))
-- [x] [GN-04] 2026-11-27 Phase 4: `/townhall` inside Huo (`Marcobm1/baton` PR #86) ([detail](docs/history.md))
-- [x] [GN-05] 2026-12-01 Exportable v0.1.0 source and wheel distributions and model-free CLI diagnostics ([changelog](CHANGELOG.md))
-- [x] [GN-06] 2026-11-27 (Marco) Update Huo on your PC and run a real council: first real debate in Huo on the PC ([history](docs/history.md))
 
 ## Blockers
 - None.
@@ -107,22 +86,11 @@ links:
 - 2026-11-30 (codex): For managed objectives, Town Hall owns workflow dispatch and acceptance. Huo owns worker execution and reports its outcome ([DS-01](docs/orchestration-inventory.md)).
 - 2026-11-30 (Marco): Accepted the revised orchestration roadmap: reuse Huo's chat workers and sandbox, general work inside the Huo phase, earlier read-only real pilot, 21 tasks ([plan](docs/orchestration-plan.md#revision-2026-11-30)).
 - 2026-11-30 (owner): Recommend and confirm the initial lead, maximize autonomy within an approved mandate, allow colleague-agreed handoffs, and target general-purpose work from the start ([vision](docs/orchestration-vision.md)).
-- 2026-11-30 (chatgpt): Planned the collaborative orchestrator as an offline-first, gated roadmap with Huo and standalone adapters; owner approval gates preserve current permissions ([plan](docs/orchestration-plan.md)).
-- 2026-11-30 (owner): The future collaborative orchestrator belongs in Town Hall, standalone and integrated in Huo; AI colleagues rotate leadership without a permanent provider hierarchy ([vision](docs/orchestration-vision.md)).
-- 2026-11-27: After the first real Windows debate: no core model in the guest pool, Borda fallback for a failed guest, ~22 KB prompt budget, immediate cancel ([detail](docs/history.md)).
-- 2026-11-27: The standalone web server stays standard-library only, binds to 127.0.0.1, checks CSRF on every POST and escapes all HTML ([detail](docs/history.md)).
-- 2026-11-27: CLI adapters stay standard-library only, and git workspaces run in a detached disposable worktree so no participant can change the owner's tree ([detail](docs/history.md)).
-- 2026-11-27 (Marco): Build Town Hall as a standalone open-source Python library (`Marcobm1/townhall`) first, then mount it inside Huo (`/townhall`).
-- 2026-11-27: Keep the `townhall/` core standard-library only (zero runtime dependencies) so it embeds cleanly into Huo or any other host without version conflicts.
-- 2026-11-27: Default to 1 cross-critique round in `council` mode (configurable to 2) to balance quality against 5-hour quota windows, with a blind parallel Round 1 to avoid anchoring/sycophancy and a user-chosen moderator for the final synthesis.
-- 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-12-01 (codex): Synced Baton's STATUS.md size rule (GN-73) and compacted the dashboard; baton check passed without warnings.
 - 2026-12-01 (codex): CO-03 enforced offline mandate scope, approval, retries and budgets, with synthetic DS-03 regression tests.
 - 2026-12-01 (codex): CO-02 added bounded scheduling, fake review and Stop, with offline tests for branch failures, concurrent writers and restart without duplicate jobs.
 - 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
 - 2026-12-01 (codex): CO-01 added validated workflow plans, mandate history and an append-only journal with restart, migration and budget tests.
 - 2026-11-30 (claude-code): DS-03 wrote the threat model, grant, limit, eligibility and gate policy, with offline doctests for allowed work, expansion, revocation and missing signals.
-- 2026-11-30 (codex): DS-02 specified workflow and host transitions and checked offline examples for evidence, lost replies, handoff and invalid graphs.
-- 2026-11-30 (codex): DS-01 traced Town Hall and Huo components and documented CH-07 ownership, permission gaps and evidence requirements.
-- 2026-11-30 (claude-code): GN-01…GN-04 titles shortened under the map's 200-character limit; detail stays in `docs/history.md`.

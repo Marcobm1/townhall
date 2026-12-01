@@ -66,7 +66,13 @@ This repository is tracked with [Baton / Huo](https://github.com/Marcobm1/baton)
   - add one line at the top of "Log": `- YYYY-MM-DD (tool): what changed`.
 - Keep it short: `STATUS.md` is a dashboard, not a diary, and every agent reads
   it before starting. One line per finished task (no description), decision
-  and log entry; put the detail in the repository's docs and link it. Keep the
-  last 8 log lines and move older entries to `docs/history.md`.
-  `baton check STATUS.md` warns over 20 KB or a line over 300 characters.
+  and log entry; put the detail in the repository's docs and link it. What
+  only grows leaves the file: keep the last 3 "Done recently" lines, the last
+  6 log lines and at most 8 decisions (those that shape daily work, newest
+  first). When `baton check STATUS.md` warns, run `baton status compact`: it
+  moves finished tasks to `docs/tasks-done.md`, older decisions to
+  `docs/decisions.md` and older lines to `docs/history.md`. `(after: …)` may
+  name an archived task: Baton reads the archive, agents need not.
+  `baton check` warns over 10 KB, per section past its cap, and for a line
+  over 300 characters.
 - Never put secrets, tokens, passwords or personal data in `STATUS.md`.
