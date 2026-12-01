@@ -25,3 +25,6 @@ to these IDs; agents do not need to read it.
 - [x] [GN-04] 2026-11-27 Phase 4: `/townhall` inside Huo (`Marcobm1/baton` PR #86) ([detail](history.md))
 - [x] [GN-05] 2026-12-01 Exportable v0.1.0 source and wheel distributions and model-free CLI diagnostics ([changelog](../CHANGELOG.md))
 - [x] [GN-06] 2026-11-27 (Marco) Update Huo on your PC and run a real council: first real debate in Huo on the PC ([history](history.md))
+
+### Real colleagues, read-only (AI)
+- [x] [AI-01] 2026-12-01 Real read-only lead adapter ([journal](orchestration-journal.md#ai-01-read-only-lead-adapter)) (after: CO-02, DS-04)

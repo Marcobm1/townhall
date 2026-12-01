@@ -241,6 +241,30 @@ versioned JSON and Markdown audit traces (`--output-dir` in the CLI) covering
 objective metadata, budgets, final task states, handoffs, rejected proposals,
 attempts and the full event timeline.
 
+## AI-01 read-only lead adapter
+
+`townhall.workflow_lead.ReadOnlyLeadAdapter` reuses the existing read-only
+`ParticipantAdapter` registry (`cli_adapters.py` + `disposable_worktree`) so a
+real model can propose:
+
+- an initial lead recommendation among eligible candidates
+  (`recommend_initial_lead()`),
+- a validated initial plan (`propose_plan()`) or bounded in-mandate amendment
+  (`propose_amendment()`),
+- a handoff offer or retain decision (`propose_handoff()`), and
+- a successor acceptance or decline (`decide_handoff()`).
+
+Every untrusted input is fenced inside `<<<UNTRUSTED_DATA ...>>>` markers and
+clipped to `MAX_COMBINED_PROMPT_CHARS`. Authoritative workflow fields
+(`objective_id`, `proposer_id`, `revision`, `lead_epoch`, `offer_id`,
+`successor_id`, `observed_sequence`) are bound from trusted state rather than
+model prose, and explicit mismatches raise `LeadOutputError`. Missing or
+failing providers raise `LeadProviderUnavailableError`. Edit-capable CLI
+providers without a native read-only flag (`gemini`) fail closed if
+`disposable_worktree` cannot isolate the workspace (for example on a plain
+`work_folder`). Each proposal carries a required nonempty `rationale` recorded
+in the SQLite journal via `WorkflowCoordinator`.
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
@@ -270,3 +294,10 @@ reservation fencing and bounded in-mandate replanning rejections.
 non-repo demo runs, exported JSON/Markdown traces via CLI, replay equivalence,
 and coexistence with `TownHallStore` deliberation sessions in the same SQLite
 file without modifying any existing deliberation tests.
+
+`pytest -q tests/test_workflow_lead.py` verifies structured recommendations,
+plans, amendments and handoff proposals/reviews with recorded journal
+rationales, fail-closed rejection of invalid JSON/DAG/spoofed outputs,
+unavailable providers, unisolated edit-capable workspace refusal, untrusted
+data fencing and end-to-end `ClaudeCLIAdapter` invocation in a disposable
+git worktree with sanitized environment variables.
