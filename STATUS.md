@@ -97,11 +97,7 @@ links:
 - [x] [GN-02] 2026-11-27 Phase 2: read-only CLI adapters and the disposable worktree guard ([detail](docs/history.md))
 - [x] [GN-03] 2026-11-27 Phase 3: standalone web UI with SSE, CSRF and escaping, and the schedule runner ([detail](docs/history.md))
 - [x] [GN-04] 2026-11-27 Phase 4: `/townhall` inside Huo (`Marcobm1/baton` PR #86) ([detail](docs/history.md))
-- [ ] [GN-05] Phase 5 (optional): Exportable v0.1.0 release & CLI smoke-test polish
-  Add a `CHANGELOG.md`, check that `python -m build` makes a clean sdist and wheel with zero runtime dependencies,
-  and add `townhall doctor` (detected CLIs, versions, workspace git status; runs no model).
-  Verify: `ruff check`, `pytest -q`, and a wheel install in a clean venv.
-  Recommended: codex, gpt-5.6-astra, medium
+- [x] [GN-05] 2026-12-01 Exportable v0.1.0 source and wheel distributions and model-free CLI diagnostics ([changelog](CHANGELOG.md))
 - [x] [GN-06] 2026-11-27 (Marco) Update Huo on your PC and run a real council: first real debate in Huo on the PC ([history](docs/history.md))
 
 ## Blockers
@@ -125,6 +121,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
 - 2026-12-01 (codex): CO-01 added validated workflow plans, mandate history and an append-only journal with restart, migration and budget tests.
 - 2026-11-30 (claude-code): DS-03 wrote the threat model, grant, limit, eligibility and gate policy, with offline doctests for allowed work, expansion, revocation and missing signals.
 - 2026-11-30 (codex): DS-02 specified workflow and host transitions and checked offline examples for evidence, lost replies, handoff and invalid graphs.
@@ -132,4 +129,3 @@ links:
 - 2026-11-30 (claude-code): GN-01…GN-04 titles shortened under the map's 200-character limit; detail stays in `docs/history.md`.
 - 2026-11-30 (claude-code): AGENTS.md: the finishing agent also closes tasks its work made done or obsolete (Baton GN-68); map review ticked GN-06.
 - 2026-11-30 (claude-code): Revised the orchestration roadmap (26 to 21 tasks): Huo reuse in DS-01, GW merged into HU, AI-01 earlier, AD/RL trimmed, shorter descriptions.
-- 2026-11-30 (chatgpt): Incorporated the four owner decisions and added two general-work tasks; updated approval, handoff and acceptance criteria.
