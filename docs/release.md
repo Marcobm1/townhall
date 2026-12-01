@@ -68,7 +68,7 @@ and git repositories are also copied into a disposable detached worktree.
 | Claude Code | `--permission-mode plan`, `--allowedTools Read,Glob,Grep` | Reads anything under the workspace |
 | Codex | `-s read-only` sandbox | Reads anything under the workspace |
 | OpenCode | deny-first `townhall-ro` agent (read/glob/grep only), `OPENCODE_PERMISSION` stripped | Depends on OpenCode honouring its rules |
-| Gemini `agy` | no `--dangerously-skip-permissions` | **Can edit files**; only the disposable worktree protects you |
+| Gemini `agy` | no `--dangerously-skip-permissions` | **Can edit files**. A disposable worktree limits ordinary edits to a throwaway checkout. |
 
 What the CLI does to warn you:
 
@@ -107,7 +107,7 @@ environment, saved transcripts, and model quota.
 | Cross-site requests to the local web UI | Per-server CSRF token on every POST, HTML escaping, CSP and `nosniff` | `tests/test_scheduler_web.py` |
 | DNS rebinding against the local web UI | Loopback server answers only loopback `Host` names (421 otherwise) | `test_loopback_server_rejects_foreign_host_header` |
 | Runaway sessions burn quota | Session time budget, per-turn timeout, turn cap, Stop; process tree killed on timeout | `tests/test_engine.py` |
-| Malicious or replayed host results | Versioned host protocol, idempotent attempts, refusal of stale requests | `tests/test_workflow_host.py`, `tests/test_workflow_standalone.py` |
+| Malicious or replayed host results | Versioned host protocol, attempt identity checks, and idempotent delivery. Huo still needs independent evidence review on its normal service path. | `tests/test_workflow_host.py`, `tests/test_workflow_standalone.py`, [HU-04 audit](hu-04-audit.md) |
 | Supply chain | Zero runtime dependencies; dev tools pinned to exact versions; CI actions pinned by SHA | `pyproject.toml`, `.github/workflows/ci.yml` |
 
 **Out of scope:** a compromised local account, a malicious CLI binary on
@@ -162,12 +162,15 @@ Before tagging a release:
 
 ## 9. Known limitations
 
-- **No write pilot yet.** Orchestration executes only the standalone copy worker
-  or Huo's bridge. A controlled write pilot (HU-05) waits for the independent
-  audit (HU-04).
+- **Write pilot blocked.** Keep Huo orchestration writes disabled. The
+  [HU-04 audit](hu-04-audit.md) records blockers in authorization, restart
+  recovery, containment, evidence review and accounting. HU-05 requires
+  closing and rechecking those findings, then explicit owner approval.
 - **Read grants do not limit a colleague's own turn.** In AI-03, read scopes are
   checked on the plan, but the CLI can still read anything in the workspace
-  during its turn.
+  during its turn. A disposable worktree is a separate checkout with the
+  original repository's committed contents. It does not impose a process
+  filesystem boundary.
 - **Token and cost reporting is partial.** Some CLIs do not report usage, so
   budgets count turns and time more reliably than tokens.
 - **Non-repository folders are not isolated.** Only git repositories with a
