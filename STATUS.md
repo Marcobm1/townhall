@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Workflow models, validated dependency graph and SQLite journal
+next: Coordinator loop with fake colleagues
 updated: 2026-12-01
-updated_by: human
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -33,12 +33,10 @@ links:
   Confirm contracts, mandate scope, handoff protocol, isolation, budgets and pilot tools against the four product requirements. Record decisions before real writes.
 
 ### Offline orchestration core (CO)
-- [ ] [CO-01] Workflow models, validated dependency graph and SQLite journal (after: DS-02)
-  Stdlib models, stable IDs, DAG validation, durable state, budgets and append-only events. Test non-repo tasks, missing IDs, cycles, crash/restart, migrations and replay.
-  Store mandate revisions and per-unit spent/reserved budgets as [DS-03](docs/orchestration-policy.md) needs.
-  Recommended: codex, gpt-6.2-sol, medium
+- [x] [CO-01] 2026-12-01 Workflow models, validated dependency graph and SQLite journal ([journal](docs/orchestration-journal.md)) (after: DS-02)
 - [ ] [CO-02] Coordinator loop with fake colleagues (after: CO-01)
-  Run a finite DAG: readiness, concurrency limits, cancellation, terminal states, idempotent dispatch. Test failure propagation and independent branches.
+  Drive a finite DAG through the [workflow journal](docs/orchestration-journal.md) with fake colleagues. Run only ready tasks, cap concurrency, reconcile cancellation and record terminal states.
+  Verify with offline tests for failure propagation, independent branches, and restart without duplicate dispatch.
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [CO-03] Mandate, budgets, retries and approval gates (after: CO-02, DS-03)
   Approved mandate runs in-scope work without new prompts; time/turn/task/cost/retry limits fail closed. Test denied scope expansion, expired grants, exhausted limits; no real side effects.
@@ -110,6 +108,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-12-01 (codex): CO-01 uses the SQLite event log as the source of truth for workflow state and integer budgets in declared units ([journal](docs/orchestration-journal.md)).
 - 2026-11-30 (claude-code): DS-03 proposes default-deny `(operation, resource, scope)` grants, fail-closed provider and cost signals, owner gates for expansion and side effects, host re-checks at enqueue and start ([policy](docs/orchestration-policy.md)).
 - 2026-11-30 (codex): DS-02 proposes a stable key per work attempt, criterion-level evidence for acceptance and an epoch check for agreed lead transfers ([contracts](docs/orchestration-contracts.md)).
 - 2026-11-30 (codex): For managed objectives, Town Hall owns workflow dispatch and acceptance. Huo owns worker execution and reports its outcome ([DS-01](docs/orchestration-inventory.md)).
@@ -126,6 +125,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-12-01 (codex): CO-01 added validated workflow plans, mandate history and an append-only journal with restart, migration and budget tests.
 - 2026-11-30 (claude-code): DS-03 wrote the threat model, grant, limit, eligibility and gate policy, with offline doctests for allowed work, expansion, revocation and missing signals.
 - 2026-11-30 (codex): DS-02 specified workflow and host transitions and checked offline examples for evidence, lost replies, handoff and invalid graphs.
 - 2026-11-30 (codex): DS-01 traced Town Hall and Huo components and documented CH-07 ownership, permission gaps and evidence requirements.
@@ -133,4 +133,3 @@ links:
 - 2026-11-30 (claude-code): AGENTS.md: the finishing agent also closes tasks its work made done or obsolete (Baton GN-68); map review ticked GN-06.
 - 2026-11-30 (claude-code): Revised the orchestration roadmap (26 to 21 tasks): Huo reuse in DS-01, GW merged into HU, AI-01 earlier, AD/RL trimmed, shorter descriptions.
 - 2026-11-30 (chatgpt): Incorporated the four owner decisions and added two general-work tasks; updated approval, handoff and acceptance criteria.
-- 2026-11-30 (chatgpt): Added the orchestration task DAG, dependencies and verification criteria; preserved existing tasks and priority.
