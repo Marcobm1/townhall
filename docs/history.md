@@ -38,3 +38,14 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27 (antigravity): Hardened the engine, prompts and CLI adapters after the first live Windows run.
 - 2026-11-27 (antigravity): Recorded the optional "AI Village" free-roam mode in `docs/ideas.md`.
 - 2026-11-27 (antigravity): Bootstrapped the repository: architecture, Phase 1 engine, store, CLI, CI and tests.
+
+## Archived from STATUS.md on 2026-12-01 (baton status compact)
+
+### Done recently
+- 2026-11-27: Phase 2: read-only CLI adapters and the disposable worktree guard.
+- 2026-11-27: Phase 1: architecture, core engine, Borda guest picker, SQLite store and CLI ([architecture](architecture.md)).
+
+### Log
+- 2026-11-30 (codex): DS-02 specified workflow and host transitions and checked offline examples for evidence, lost replies, handoff and invalid graphs.
+- 2026-11-30 (codex): DS-01 traced Town Hall and Huo components and documented CH-07 ownership, permission gaps and evidence requirements.
+- 2026-11-30 (claude-code): GN-01…GN-04 titles shortened under the map's 200-character limit; detail stays in `docs/history.md`.
