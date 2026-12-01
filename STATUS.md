@@ -5,7 +5,7 @@ priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
 next: Mandate, budgets, retries and approval gates
 updated: 2026-12-01
-updated_by: codex
+updated_by: human
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -47,7 +47,7 @@ links:
   Recommended: codex, gpt-6.2-sol, medium
 
 ### Real colleagues, read-only (AI)
-- [ ] [AI-01] Real read-only lead adapter (after: CO-02, DS-04)
+- [ ] [AI-01] (Marco) Real read-only lead adapter (after: CO-02, DS-04)
   Reuse the read-only CLI adapters to let a real model propose plans and handoffs as validated structured output. Test invalid output, unavailable provider and the recorded lead rationale.
   Recommended: claude-code, opus, high
 - [ ] [AI-02] Evidence-based reviews and council bridge (after: AI-01, CO-04)
