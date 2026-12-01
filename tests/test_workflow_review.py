@@ -130,7 +130,7 @@ def test_evidence_reviewer_accepts_verified_file_evidence_and_records_verdict(tm
     folder = tmp_path / "briefs"
     folder.mkdir()
     content = "Total: 12\n"
-    (folder / "summary.md").write_text(content, encoding="utf-8")
+    (folder / "summary.md").write_bytes(content.encode("utf-8"))
 
     ev = EvidenceItem(
         "ev-summary", EvidenceKind.ARTIFACT, "summary.md", _sha256(content),
@@ -175,7 +175,7 @@ def test_false_success_evidence_cases_always_reject(tmp_path, scenario):
     _, _, _, _, _, task, attempt = _setup_single_task_workflow(tmp_path)
     folder = tmp_path / "briefs"
     folder.mkdir()
-    (folder / "summary.md").write_text("Total: 13\n", encoding="utf-8")
+    (folder / "summary.md").write_bytes(b"Total: 13\n")
 
     # Even a gullible reviewer that always tries to approve cannot override unusable evidence.
     gullible = EvidenceReviewer(CallableAdapter(lambda _: json.dumps({
