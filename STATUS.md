@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Lead recommendation, agreed handoff and bounded replanning
+next: Offline demo and regression tests
 updated: 2026-12-01
-updated_by: codex
+updated_by: antigravity
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -18,23 +18,19 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: CO-04: initial lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 - 2026-11-27: Resilience and Windows hardening after the first live debate: guest fallback, prompt budget, immediate cancel ([detail](docs/history.md)).
 - 2026-11-27: Phase 4: mounted inside Huo at `/townhall` (`Marcobm1/baton` PR #86).
-- 2026-11-27: Phase 3: schedules and the standalone web UI with SSE (`townhall serve`, `townhall schedule`).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
 ### Offline orchestration core (CO)
-- [ ] [CO-04] Lead recommendation, agreed handoff and bounded replanning (after: CO-03)
-  Build on the [offline policy](docs/orchestration-journal.md#co-03-offline-mandate-and-limits). Recommend an eligible initial lead for owner confirmation, commit agreed handoffs by epoch, and admit only bounded in-mandate amendments.
-  Test disagreement, stale lead proposals, preserved grants and balances, restart and duplicate dispatch.
-  Recommended: codex, gpt-6.2-sol, high
 - [ ] [CO-05] Offline demo and regression tests (after: CO-04)
   Deterministic demo with a repo and a non-repo objective: confirmation, autonomy, denied expansion, handoff, failure and recovery; exported trace. Deliberation tests unchanged; ruff and pytest pass.
   Recommended: codex, gpt-6.2-sol, medium
 
 ### Real colleagues, read-only (AI)
-- [ ] [AI-01] (Marco) Real read-only lead adapter (after: CO-02, DS-04)
+- [ ] [AI-01] Real read-only lead adapter (after: CO-02, DS-04)
   Reuse the read-only CLI adapters to let a real model propose plans and handoffs as validated structured output. Test invalid output, unavailable provider and the recorded lead rationale.
   Recommended: claude-code, opus, high
 - [ ] [AI-02] Evidence-based reviews and council bridge (after: AI-01, CO-04)
@@ -73,11 +69,14 @@ links:
 - [ ] [RL-02] Package, document and security-review the release (after: RL-01, AI-02, GN-05)
   Build on GN-05's packaging: install/demo/export docs, permission warnings, licenses, threat model, secrets, CI; known limitations and rollback.
   Recommended: claude-code, opus, medium
+- [ ] [RL-03] (Marco) Decide whether to publish the orchestration release (after: RL-02, AD-01)
+  Review usefulness and safety evidence; publish only with explicit approval.
 
 ## Blockers
 - None.
 
 ## Decisions
+- 2026-12-01 (antigravity): CO-04 tracks active lead/epoch separately from plan revision, supersedes competing offers on epoch change, and records rejected amendments as notes ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 - 2026-12-01 (codex): CO-03 binds owner gates to a digest and records their use in the journal. Fake job deadlines and turns persist across restart ([journal](docs/orchestration-journal.md#co-03-offline-mandate-and-limits)).
 - 2026-12-01 (codex): CO-02 stores fake host admissions in the same SQLite file as the journal to exercise restart, duplicate delivery and Stop offline ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)).
 - 2026-12-01 (codex): CO-01 uses the SQLite event log as the source of truth for workflow state and integer budgets in declared units ([journal](docs/orchestration-journal.md)).
@@ -85,12 +84,11 @@ links:
 - 2026-11-30 (codex): DS-02 proposes a stable key per work attempt, criterion-level evidence for acceptance and an epoch check for agreed lead transfers ([contracts](docs/orchestration-contracts.md)).
 - 2026-11-30 (codex): For managed objectives, Town Hall owns workflow dispatch and acceptance. Huo owns worker execution and reports its outcome ([DS-01](docs/orchestration-inventory.md)).
 - 2026-11-30 (Marco): Accepted the revised orchestration roadmap: reuse Huo's chat workers and sandbox, general work inside the Huo phase, earlier read-only real pilot, 21 tasks ([plan](docs/orchestration-plan.md#revision-2026-11-30)).
-- 2026-11-30 (owner): Recommend and confirm the initial lead, maximize autonomy within an approved mandate, allow colleague-agreed handoffs, and target general-purpose work from the start ([vision](docs/orchestration-vision.md)).
 
 ## Log
+- 2026-12-01 (antigravity): CO-04 added lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning; removed accidental (Marco) on AI-01 and reopened RL-03.
 - 2026-12-01 (codex): Synced Baton's STATUS.md size rule (GN-73) and compacted the dashboard; baton check passed without warnings.
 - 2026-12-01 (codex): CO-03 enforced offline mandate scope, approval, retries and budgets, with synthetic DS-03 regression tests.
 - 2026-12-01 (codex): CO-02 added bounded scheduling, fake review and Stop, with offline tests for branch failures, concurrent writers and restart without duplicate jobs.
 - 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
 - 2026-12-01 (codex): CO-01 added validated workflow plans, mandate history and an append-only journal with restart, migration and budget tests.
-- 2026-11-30 (claude-code): DS-03 wrote the threat model, grant, limit, eligibility and gate policy, with offline doctests for allowed work, expansion, revocation and missing signals.

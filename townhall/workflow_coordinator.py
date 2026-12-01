@@ -1,10 +1,27 @@
 """Drive an admitted workflow using the durable offline simulator."""
 
 from dataclasses import asdict
+from datetime import datetime
+from typing import Iterable
 
-from .workflow import AttemptKey, AttemptRequest, Mandate, TaskState, WorkflowState, new_id, require_text
+from .workflow import (
+    AttemptKey,
+    AttemptRequest,
+    HandoffDecision,
+    HandoffOffer,
+    HandoffOutcome,
+    LeadRecommendation,
+    Mandate,
+    Plan,
+    ProviderEligibility,
+    TaskState,
+    WorkflowState,
+    new_id,
+    require_text,
+    validate_plan,
+)
 from .workflow_fake import FakeHost, FakeReviewer
-from .workflow_policy import GateDecision, needs_attempt_gate, write_conflict
+from .workflow_policy import GateDecision, amendment_denial, needs_attempt_gate, write_conflict
 from .workflow_store import (
     AttemptRecord,
     AttemptSettlement,
@@ -39,6 +56,382 @@ class WorkflowCoordinator:
                     return view
             except (JournalConflict, MandateUnavailable):
                 # Another writer or the clock changed what can be reserved.
+                continue
+
+    def recommend_lead(
+        self,
+        objective_id: str,
+        candidates: Iterable[ProviderEligibility],
+        *,
+        preferred_lead_id: str | None = None,
+        reason: str | None = None,
+        recommendation_id: str | None = None,
+        event_id: str | None = None,
+    ) -> WorkflowView:
+        """Recommend an eligible initial lead and record why for owner confirmation."""
+        candidate_list = tuple(candidates)
+        if not candidate_list:
+            raise ValueError("at least one lead candidate is required")
+        while True:
+            view = self._load(objective_id)
+            if view.state != WorkflowState.NEW or view.lead_epoch is not None:
+                raise ValueError("lead recommendation is only allowed before confirmation")
+            eligible: list[str] = []
+            skipped: list[str] = []
+            lead_ids = {item.provider_id for item in candidate_list if item.role == "lead"}
+            seen: set[tuple[str, str]] = set()
+            for item in candidate_list:
+                if item.role != "lead" and item.provider_id in lead_ids:
+                    continue
+                pair = (item.role, item.provider_id)
+                if pair in seen:
+                    continue
+                seen.add(pair)
+                denial = self.host.lead_denial(item.provider_id, view.objective, candidate=item)
+                if denial is None:
+                    eligible.append(item.provider_id)
+                else:
+                    skipped.append(f"{item.provider_id} ({denial})")
+            if not eligible:
+                raise ValueError("No eligible lead candidate: " + "; ".join(skipped))
+            chosen = preferred_lead_id if preferred_lead_id is not None else eligible[0]
+            if chosen not in eligible:
+                raise ValueError(f"Preferred lead {chosen!r} is not eligible.")
+            explanation = reason or (
+                f"Recommended {chosen} from eligible lead candidates ({', '.join(eligible)})."
+                + (f" Skipped ineligible: {', '.join(skipped)}." if skipped else "")
+            )
+            recommendation = LeadRecommendation(
+                objective_id, recommendation_id or new_id(), chosen, explanation, tuple(eligible),
+            )
+            try:
+                self._record(
+                    view, EventKind.LEAD_RECOMMENDED, asdict(recommendation), explanation,
+                    event_id=event_id,
+                )
+            except JournalConflict:
+                continue
+            return self._load(objective_id)
+
+    def confirm_lead(
+        self,
+        objective_id: str,
+        recommendation_id: str,
+        *,
+        owner_id: str,
+        decision_id: str,
+        lead_id: str | None = None,
+        candidates: Iterable[ProviderEligibility] = (),
+        event_id: str | None = None,
+    ) -> WorkflowView:
+        """Record authenticated owner confirmation of the initial lead (epoch 1)."""
+        candidate_map = {item.provider_id: item for item in candidates if item.role == "lead"}
+        while True:
+            view = self._load(objective_id)
+            if owner_id != view.objective.owner_id:
+                raise ValueError("only the authenticated workflow owner can confirm the initial lead")
+            rec = view.lead_recommendation
+            if view.state != WorkflowState.NEW or rec is None or view.lead_epoch is not None:
+                raise ValueError("lead confirmation requires an open recommendation")
+            if rec.recommendation_id != recommendation_id:
+                raise ValueError("confirmation does not match the active lead recommendation")
+            chosen = lead_id if lead_id is not None else rec.lead_id
+            if chosen in candidate_map:
+                denial = self.host.lead_denial(chosen, view.objective, candidate=candidate_map[chosen])
+                if denial:
+                    raise ValueError(denial)
+            else:
+                if rec.candidates and chosen not in rec.candidates:
+                    raise ValueError(f"Confirmed lead {chosen!r} is not in the eligible candidates.")
+                if self.host.provider_facts(chosen) is not None:
+                    classes = tuple(dict.fromkeys(
+                        c for r in view.objective.resources
+                        if isinstance((c := self.host.resource_classes.get(r, "public")), str)
+                    ))
+                    denial = self.host.lead_denial(
+                        chosen, view.objective,
+                        candidate=ProviderEligibility("lead", chosen, classes),
+                    )
+                    if denial:
+                        raise ValueError(denial)
+            payload = {
+                "recommendation_id": recommendation_id,
+                "lead_id": chosen,
+                "decision_id": decision_id,
+                "epoch": 1,
+            }
+            try:
+                self._record(
+                    view, EventKind.LEAD_CONFIRMED, payload,
+                    f"Owner confirmed initial lead {chosen} at epoch 1.",
+                    actor_id=owner_id, cause_id=recommendation_id, event_id=event_id,
+                )
+            except JournalConflict:
+                continue
+            return self._load(objective_id)
+
+    def override_lead(
+        self,
+        objective_id: str,
+        new_lead_id: str,
+        *,
+        owner_id: str,
+        decision_id: str,
+        reason: str = "Owner overrode the active lead.",
+        candidate: ProviderEligibility | None = None,
+        event_id: str | None = None,
+    ) -> WorkflowView:
+        """Record an authenticated owner lead override with a fresh epoch."""
+        while True:
+            view = self._load(objective_id)
+            if owner_id != view.objective.owner_id:
+                raise ValueError("only the authenticated workflow owner can override the lead")
+            if view.state in _CLOSED_WORKFLOWS or view.state == WorkflowState.STOPPING:
+                raise ValueError("cannot override the lead on a stopping or closed workflow")
+            if view.active_lead_epoch is None:
+                raise ValueError("cannot override lead before an initial lead exists")
+            if view.mandate is not None:
+                denial = self.host.lead_denial(new_lead_id, view.objective, mandate=view.mandate)
+                if denial:
+                    raise ValueError(denial)
+            elif candidate is not None:
+                denial = self.host.lead_denial(new_lead_id, view.objective, candidate=candidate)
+                if denial:
+                    raise ValueError(denial)
+            payload = {
+                "lead_id": new_lead_id,
+                "previous_lead_id": view.active_lead_id,
+                "decision_id": decision_id,
+                "epoch": view.active_lead_epoch + 1,
+            }
+            try:
+                self._record(
+                    view, EventKind.LEAD_OVERRIDDEN, payload, reason,
+                    actor_id=owner_id, event_id=event_id,
+                )
+            except JournalConflict:
+                continue
+            return self._load(objective_id)
+
+    def install_plan(
+        self, plan: Plan, *, actor_id: str | None = None, reason: str = "Initial workflow plan.",
+        event_id: str | None = None,
+    ) -> WorkflowView:
+        """Install the confirmed initial lead's validated plan before owner mandate approval."""
+        actor = actor_id or plan.proposer_id
+        while True:
+            view = self._load(plan.objective_id)
+            denial: str | None = None
+            if view.state != WorkflowState.PLANNING or view.plan is not None:
+                denial = "Initial plan installation requires a workflow in planning with no active plan."
+            elif view.lead_id is None or view.lead_epoch is None:
+                denial = "Initial lead must be confirmed by the owner before installing a plan."
+            elif actor != plan.proposer_id or actor != view.lead_id:
+                denial = "Only the confirmed active lead can propose the initial plan."
+            elif plan.lead_epoch != view.lead_epoch:
+                denial = "Initial plan references a stale lead epoch."
+            elif plan.revision != 1 or plan.parent_revision is not None:
+                denial = "Initial plan must be revision 1 with no parent."
+            else:
+                try:
+                    validate_plan(view.objective, plan)
+                except ValueError as exc:
+                    denial = f"Invalid initial plan: {exc}."
+            if denial is not None:
+                self._record_rejection(view.objective.objective_id, "initial_plan", plan, denial, actor)
+                raise ValueError(denial)
+            try:
+                self._record(
+                    view, EventKind.PLAN_INSTALLED, asdict(plan), reason,
+                    actor_id=actor, event_id=event_id,
+                )
+            except JournalConflict:
+                continue
+            return self._load(plan.objective_id)
+
+    def offer_handoff(
+        self,
+        objective_id: str,
+        incoming_lead_id: str,
+        *,
+        outgoing_lead_id: str,
+        reason: str,
+        expires_at: str,
+        offer_id: str | None = None,
+        event_id: str | None = None,
+    ) -> WorkflowView:
+        """Offer leadership to an eligible successor against the current epoch and checkpoint."""
+        while True:
+            view = self._load(objective_id)
+            if view.state != WorkflowState.ACTIVE:
+                raise ValueError("handoff offers require an active workflow")
+            if view.active_lead_id != outgoing_lead_id or view.active_lead_epoch is None:
+                raise ValueError("only the outgoing active lead can offer a handoff")
+            if view.plan_revision is None or view.mandate_revision is None:
+                raise ValueError("handoff requires an active plan and mandate")
+            offer = HandoffOffer(
+                offer_id or new_id(),
+                objective_id,
+                outgoing_lead_id,
+                incoming_lead_id,
+                view.active_lead_epoch,
+                view.plan_revision,
+                view.mandate_revision,
+                view.sequence,
+                expires_at,
+                reason,
+            )
+            try:
+                self._record(
+                    view, EventKind.HANDOFF_OFFERED, asdict(offer), reason,
+                    actor_id=outgoing_lead_id, event_id=event_id,
+                )
+            except JournalConflict:
+                continue
+            return self._load(objective_id)
+
+    def respond_to_handoff(
+        self,
+        decision: HandoffDecision,
+        *,
+        actor_id: str | None = None,
+        pause_on_failure: bool = True,
+        event_id: str | None = None,
+    ) -> WorkflowView:
+        """Commit an agreed handoff by epoch, or close and pause on refusal, expiry or unavailability."""
+        actor = actor_id or decision.successor_id
+        while True:
+            view = self._load(decision.objective_id)
+            record = view.handoffs.get(decision.offer_id)
+            if record is None:
+                raise ValueError("unknown handoff offer")
+            if record.outcome != HandoffOutcome.OPEN:
+                if record.decision == decision:
+                    return view
+                raise ValueError(f"handoff offer is already {record.outcome}")
+            offer = record.offer
+            if actor != offer.incoming_lead_id or decision.successor_id != offer.incoming_lead_id:
+                raise ValueError("only the named successor can respond to this handoff offer")
+            if (
+                offer.outgoing_lead_id, offer.expected_epoch, offer.plan_revision, offer.mandate_revision,
+            ) != (
+                view.active_lead_id, view.active_lead_epoch, view.plan_revision, view.mandate_revision,
+            ):
+                raise ValueError("handoff offer references a stale lead, epoch, plan or mandate")
+            if decision.observed_sequence < offer.checkpoint_sequence or decision.observed_sequence > view.sequence:
+                raise ValueError("successor must observe the handoff checkpoint")
+            now = self.journal.clock()
+            if now >= datetime.fromisoformat(offer.expires_at):
+                payload = {
+                    "offer_id": offer.offer_id,
+                    "outcome": HandoffOutcome.EXPIRED,
+                    "decision": asdict(decision),
+                    "new_epoch": None,
+                    "pause_workflow": pause_on_failure,
+                }
+                resolve_actor = self.actor_id
+                reason = "Handoff offer expired before commit."
+            elif not decision.accepted:
+                payload = {
+                    "offer_id": offer.offer_id,
+                    "outcome": HandoffOutcome.DECLINED,
+                    "decision": asdict(decision),
+                    "new_epoch": None,
+                    "pause_workflow": pause_on_failure,
+                }
+                resolve_actor = actor
+                reason = decision.reason or "Successor declined the handoff offer."
+            else:
+                denial = "Workflow has an unresolved policy violation." if view.policy_hold else view.mandate_denial(now)
+                if denial is None:
+                    denial = self.host.lead_denial(offer.incoming_lead_id, view.objective, mandate=view.mandate)
+                if denial is not None:
+                    payload = {
+                        "offer_id": offer.offer_id,
+                        "outcome": HandoffOutcome.UNAVAILABLE,
+                        "decision": asdict(decision),
+                        "new_epoch": None,
+                        "pause_workflow": pause_on_failure,
+                    }
+                    resolve_actor = self.actor_id
+                    reason = denial
+                else:
+                    payload = {
+                        "offer_id": offer.offer_id,
+                        "outcome": HandoffOutcome.ACCEPTED,
+                        "decision": asdict(decision),
+                        "new_epoch": offer.expected_epoch + 1,
+                        "pause_workflow": False,
+                    }
+                    resolve_actor = actor
+                    reason = decision.reason or "Successor accepted the handoff offer."
+            try:
+                self._record(
+                    view, EventKind.HANDOFF_RESOLVED, payload, reason,
+                    actor_id=resolve_actor, cause_id=offer.offer_id, event_id=event_id,
+                )
+            except JournalConflict:
+                continue
+            return self._load(decision.objective_id)
+
+    def propose_amendment(
+        self,
+        plan: Plan,
+        *,
+        actor_id: str | None = None,
+        reason: str = "In-mandate plan amendment.",
+        event_id: str | None = None,
+    ) -> WorkflowView:
+        """Admit a bounded in-mandate amendment from the active lead, or record its rejection."""
+        actor = actor_id or plan.proposer_id
+        while True:
+            view = self._load(plan.objective_id)
+            now = self.journal.clock()
+            denial: str | None = None
+            if view.state != WorkflowState.ACTIVE:
+                denial = "Plan amendments require an active workflow."
+            elif actor != plan.proposer_id or actor != view.active_lead_id:
+                denial = "Only the active lead can propose a plan amendment."
+            else:
+                historical_ids = {task.task_id for rev in view.plans.values() for task in rev.tasks}
+                denial = amendment_denial(
+                    view.objective, view.plan, plan, view.mandate, now, historical_ids,
+                    active_lead_id=view.active_lead_id, active_lead_epoch=view.active_lead_epoch,
+                    revoked=view.mandate_revoked, policy_hold=view.policy_hold,
+                )
+                if denial is None:
+                    try:
+                        view._check_plan_history(plan)
+                    except ValueError as exc:
+                        denial = str(exc)
+                if denial is None:
+                    denial = self.host.lead_denial(actor, view.objective, mandate=view.mandate)
+            if denial is not None:
+                self._record_rejection(plan.objective_id, "plan_amendment", plan, denial, actor)
+                raise ValueError(denial)
+            try:
+                self._record(
+                    view, EventKind.PLAN_INSTALLED, asdict(plan), reason,
+                    actor_id=actor, event_id=event_id,
+                )
+            except JournalConflict:
+                continue
+            return self._load(plan.objective_id)
+
+    def _record_rejection(self, objective_id: str, proposal_kind: str, plan: Plan, reason: str, actor_id: str) -> None:
+        payload = {
+            "rejected_proposal": proposal_kind,
+            "proposer_id": plan.proposer_id,
+            "proposed_revision": plan.revision,
+            "parent_revision": plan.parent_revision,
+            "lead_epoch": plan.lead_epoch,
+        }
+        while True:
+            view = self._load(objective_id)
+            try:
+                self._record(view, EventKind.NOTE, payload, reason, actor_id=actor_id)
+                return
+            except JournalConflict:
                 continue
 
     def approve_mandate(self, mandate: Mandate, decision: GateDecision, *, owner_id: str) -> WorkflowView:
@@ -111,11 +504,11 @@ class WorkflowCoordinator:
 
     def _record(
         self, view: WorkflowView, kind: EventKind, payload: dict, reason: str,
-        *, cause_id: str | None = None, actor_id: str | None = None,
+        *, cause_id: str | None = None, actor_id: str | None = None, event_id: str | None = None,
     ) -> bool:
         self.journal.append(
-            view.objective.objective_id, kind, payload, event_id=new_id(), actor_id=actor_id or self.actor_id,
-            expected_sequence=view.sequence, reason=reason, cause_id=cause_id,
+            view.objective.objective_id, kind, payload, event_id=event_id or new_id(),
+            actor_id=actor_id or self.actor_id, expected_sequence=view.sequence, reason=reason, cause_id=cause_id,
         )
         return True
 
@@ -188,6 +581,21 @@ class WorkflowCoordinator:
 
     def _schedule(self, view: WorkflowView, outstanding: list[AttemptRecord]) -> bool:
         now = self.journal.clock()
+        for record in view.handoffs.values():
+            if record.outcome == HandoffOutcome.OPEN and now >= datetime.fromisoformat(record.offer.expires_at):
+                return self._record(
+                    view,
+                    EventKind.HANDOFF_RESOLVED,
+                    {
+                        "offer_id": record.offer.offer_id,
+                        "outcome": HandoffOutcome.EXPIRED,
+                        "decision": None,
+                        "new_epoch": None,
+                        "pause_workflow": True,
+                    },
+                    "Handoff offer expired before commit.",
+                    cause_id=record.offer.offer_id,
+                )
         denial = view.mandate_denial(now)
         if denial or view.policy_hold:
             return self._pause(view, denial or "Workflow has an unresolved policy violation.")
@@ -253,7 +661,7 @@ class WorkflowCoordinator:
                 continue  # Another job may release the capacity when it settles.
             request = AttemptRequest(
                 AttemptKey(view.objective.objective_id, task_id, number),
-                plan.revision, mandate.revision, plan.lead_epoch, self.host.host_id, self.host.worker_id, quote,
+                plan.revision, mandate.revision, view.active_lead_epoch, self.host.host_id, self.host.worker_id, quote,
             )
             if needs_attempt_gate(mandate, task):
                 if approval is None or not approval.decision.matches(request, now):

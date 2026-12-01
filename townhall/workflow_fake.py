@@ -6,7 +6,18 @@ from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 
-from .workflow import AttemptKey, AttemptRequest, Mandate, Resource, Task, WorkflowState, new_id, validate_amounts
+from .workflow import (
+    AttemptKey,
+    AttemptRequest,
+    Mandate,
+    Objective,
+    ProviderEligibility,
+    Resource,
+    Task,
+    WorkflowState,
+    new_id,
+    validate_amounts,
+)
 from .workflow_policy import needs_attempt_gate, task_capabilities
 from .workflow_store import AttemptSettlement, HostOutcome, WorkflowJournal, replay
 
@@ -32,10 +43,15 @@ class FakeHost:
 
     def __init__(
         self, journal: WorkflowJournal, *, provider: FakeProvider | None = None,
+        providers: dict[str, FakeProvider] | None = None,
         resource_classes: dict[Resource, str | None] | None = None,
     ):
         self.journal = journal
-        self.provider = provider if provider is not None else FakeProvider()
+        self.providers = dict(providers or {})
+        self.provider = (
+            provider if provider is not None
+            else self.providers.get(self.worker_id, FakeProvider())
+        )
         self.resource_classes = dict(resource_classes or {})
         with closing(journal._connect()) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -58,6 +74,44 @@ class FakeHost:
             }.items():
                 if name not in columns:
                     conn.execute(f"ALTER TABLE workflow_fake_jobs ADD COLUMN {name} {declaration}")
+
+    def provider_facts(self, provider_id: str) -> FakeProvider | None:
+        if provider_id == self.worker_id:
+            return self.provider
+        return self.providers.get(provider_id)
+
+    def lead_denial(
+        self, provider_id: str, objective: Objective, *,
+        mandate: Mandate | None = None, candidate: ProviderEligibility | None = None,
+    ) -> str | None:
+        """Fail-closed eligibility check for recommending, confirming, handing off or amending as a lead."""
+        eligible = candidate
+        if mandate is not None:
+            eligible = next(
+                (item for item in mandate.eligible_providers if item.role == "lead" and item.provider_id == provider_id),
+                None,
+            )
+        if eligible is None or eligible.role != "lead" or eligible.provider_id != provider_id:
+            return "Lead provider is not eligible for this role."
+        if any(self.resource_classes.get(resource, "public") not in eligible.data_classes for resource in objective.resources):
+            return "Lead provider cannot access a required data class."
+        facts = self.provider_facts(provider_id)
+        if facts is None:
+            return "Lead provider facts unavailable."
+        for signal, reason in (
+            (facts.automation, "Provider automation unavailable."),
+            (facts.ready, "Provider readiness unavailable."),
+            (facts.quota_available, "Provider quota unavailable."),
+        ):
+            if signal is not True:
+                return reason
+        try:
+            validate_amounts(facts.cost_per_turn)
+        except ValueError:
+            return "Provider cost signal unavailable."
+        if mandate is not None and not facts.cost_per_turn.keys() <= mandate.limits.cost.keys():
+            return "Provider cost unit has no declared limit."
+        return None
 
     def quote(self, mandate: Mandate, task: Task) -> dict[str, int]:
         eligible = next(
@@ -156,8 +210,8 @@ class FakeHost:
                 raise ValueError("fake host requires a matching unbound reservation")
             if (
                 (request.plan_revision, request.mandate_revision, request.lead_epoch)
-                != (view.plan.revision, view.mandate.revision, view.plan.lead_epoch)
-                or view.mandate.plan_revision != view.plan.revision
+                != (view.plan.revision, view.mandate.revision, view.active_lead_epoch)
+                or not view.mandate_covers_plan()
                 or view.mandate_revoked
             ):
                 self._record(conn, request, HostOutcome.REFUSED)

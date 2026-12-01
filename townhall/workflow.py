@@ -465,3 +465,101 @@ class AttemptRequest:
 class BudgetBalance:
     spent: int = 0
     reserved: int = 0
+
+
+class HandoffOutcome(StrEnum):
+    OPEN = "open"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    EXPIRED = "expired"
+    UNAVAILABLE = "unavailable"
+    SUPERSEDED = "superseded"
+
+
+@dataclass(frozen=True)
+class LeadRecommendation:
+    objective_id: str
+    recommendation_id: str
+    lead_id: str
+    reason: str
+    candidates: tuple[str, ...] = ()
+    version: int = VERSION
+
+    def __post_init__(self) -> None:
+        require_version(self.version)
+        require_text(self.objective_id, "objective ID")
+        require_text(self.recommendation_id, "recommendation ID")
+        require_text(self.lead_id, "recommended lead ID")
+        require_text(self.reason, "recommendation reason")
+        for candidate in self.candidates:
+            require_text(candidate, "candidate lead ID")
+        unique(self.candidates, "candidate lead ID")
+        if self.candidates and self.lead_id not in self.candidates:
+            raise ValueError("recommended lead must be in the eligible candidates")
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Self:
+        return cls(**(data | {"candidates": _items(data.get("candidates", ()), "candidates")}))
+
+
+@dataclass(frozen=True)
+class HandoffOffer:
+    offer_id: str
+    objective_id: str
+    outgoing_lead_id: str
+    incoming_lead_id: str
+    expected_epoch: int
+    plan_revision: int
+    mandate_revision: int
+    checkpoint_sequence: int
+    expires_at: str
+    reason: str
+    version: int = VERSION
+
+    def __post_init__(self) -> None:
+        require_version(self.version)
+        require_text(self.offer_id, "handoff offer ID")
+        require_text(self.objective_id, "objective ID")
+        require_text(self.outgoing_lead_id, "outgoing lead ID")
+        require_text(self.incoming_lead_id, "incoming lead ID")
+        if self.outgoing_lead_id == self.incoming_lead_id:
+            raise ValueError("handoff requires a different incoming lead")
+        require_integer(self.expected_epoch, "handoff expected epoch")
+        require_integer(self.plan_revision, "handoff plan revision")
+        require_integer(self.mandate_revision, "handoff mandate revision")
+        require_integer(self.checkpoint_sequence, "handoff checkpoint sequence")
+        require_text(self.expires_at, "handoff expiry")
+        if datetime.fromisoformat(self.expires_at).utcoffset() != timedelta(0):
+            raise ValueError("handoff expiry must be in UTC")
+        require_text(self.reason, "handoff reason")
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Self:
+        return cls(**data)
+
+
+@dataclass(frozen=True)
+class HandoffDecision:
+    offer_id: str
+    objective_id: str
+    successor_id: str
+    accepted: bool
+    observed_sequence: int
+    reason: str = ""
+    version: int = VERSION
+
+    def __post_init__(self) -> None:
+        require_version(self.version)
+        require_text(self.offer_id, "handoff offer ID")
+        require_text(self.objective_id, "objective ID")
+        require_text(self.successor_id, "successor lead ID")
+        if type(self.accepted) is not bool:
+            raise ValueError("handoff acceptance must be boolean")
+        require_integer(self.observed_sequence, "observed checkpoint sequence")
+        if not isinstance(self.reason, str):
+            raise ValueError("handoff decision reason must be text")
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Self:
+        return cls(**data)
+

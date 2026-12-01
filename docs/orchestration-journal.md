@@ -188,6 +188,39 @@ The fake host persists the attempt deadline and turn count across restarts.
 if the scripted outcome was success. Older terminal jobs remain readable.
 An older live fake job without a recorded deadline fails closed on observation.
 
+## CO-04 lead recommendation, handoff and bounded replanning
+
+`WorkflowCoordinator.recommend_lead()` evaluates lead candidates fail-closed
+against the objective's resource data classes and live `FakeHost` provider
+signals (`automation`, `ready`, `quota_available`, `cost_per_turn`). It picks an
+eligible lead with a recorded explanation without a fixed provider hierarchy and
+waits for owner confirmation. `confirm_lead()` verifies the authenticated owner
+and single-use decision ID, installs the initial lead at epoch 1 and transitions
+the workflow from `new` to `planning`. Initial plans are installed via
+`install_plan()` before owner mandate approval moves `planning` to `active`.
+
+`offer_handoff()` records an open `HandoffOffer` bound to the active lead,
+epoch, plan revision, mandate revision, journal checkpoint sequence and UTC
+expiry. `respond_to_handoff()` requires the named successor to observe at least
+the checkpoint sequence and rechecks mandate and host eligibility at commit.
+Acceptance atomically marks the offer `accepted`, supersedes any competing open
+offers for that epoch, advances `lead_epoch` by one and installs the new lead
+while preserving the mandate, grants, budget balances and bound in-flight jobs.
+Replaying the identical decision returns the recorded outcome. Refusal, expiry
+or an unavailable successor closes the offer (`declined`, `expired` or
+`unavailable`) and pauses the workflow without changing the lead or epoch.
+`override_lead()` lets the authenticated owner install another eligible lead at
+a fresh epoch. Unsent reservations from an older epoch are fenced by `FakeHost`.
+
+When `mandate.allowed_replanning` is enabled, `propose_amendment()` admits a new
+plan revision from the active lead at the active epoch without a new owner
+approval, provided the full DAG validates, accepted and attempted tasks stay
+verbatim, replacements use fresh IDs, cumulative distinct tasks and plan
+revisions remain within caps, and every capability is already covered by the
+mandate's grants. Stale lead proposals, disallowed replanning, cap breaches,
+cycles or capability expansions are rejected, leave the active plan untouched
+and append an audit `note` event explaining why.
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
@@ -206,3 +239,9 @@ coordinator and fake host. It checks mixed-resource work, denied expansion,
 path boundaries, provider signals, exact owner decisions, revocation,
 deadline and turn caps, task and revision limits, and cost settlement on
 retry. These tests use synthetic records and temporary SQLite files.
+
+`pytest -q tests/test_workflow_governance.py` verifies initial lead
+recommendation and owner confirmation, agreed handoffs across in-flight jobs and
+restarts, competing offers and concurrent handoff-versus-amendment races,
+disagreement/expiry/unavailability pauses, owner overrides, stale unsent
+reservation fencing and bounded in-mandate replanning rejections.
