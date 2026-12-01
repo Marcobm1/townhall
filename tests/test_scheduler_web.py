@@ -232,3 +232,53 @@ def test_cli_schedule_subcommands(tmp_path, capsys):
 
     assert main(["--db", db, "schedule", "delete", sc_id]) == 0
     assert "Deleted schedule" in capsys.readouterr().out
+
+
+def test_loopback_server_rejects_foreign_host_header(tmp_path):
+    """DNS rebinding guard: a loopback server only answers loopback Host names."""
+    store = TownHallStore(tmp_path / "host.sqlite3")
+    server, runtime = create_server(store, host="127.0.0.1", port=0, demo=True)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    def _status(method: str, host_header: str, data: bytes | None = None) -> int:
+        req = urllib.request.Request(f"{base}/", data=data, method=method, headers={"Host": host_header})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status
+        except urllib.error.HTTPError as exc:
+            return exc.code
+
+    try:
+        assert _status("GET", f"localhost:{port}") == 200
+        assert _status("GET", f"[::1]:{port}") == 200
+        assert _status("GET", f"attacker.example:{port}") == 421
+        form = urllib.parse.urlencode({"csrf": runtime.csrf_token, "topic": "x"}).encode()
+        assert _status("POST", "attacker.example", form) == 421
+        assert store.list_sessions() == []
+    finally:
+        runtime.stop()
+        server.shutdown()
+        server.server_close()
+
+
+def test_non_loopback_server_skips_host_check(tmp_path):
+    store = TownHallStore(tmp_path / "any.sqlite3")
+    server, runtime = create_server(store, host="0.0.0.0", port=0, demo=True)
+    try:
+        assert runtime.loopback_only is False
+    finally:
+        server.server_close()
+
+
+def test_cli_run_warns_when_workspace_is_not_isolated(tmp_path, monkeypatch, capsys):
+    import townhall.cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "build_default_adapters", lambda: DemoAdapter())
+    folder = tmp_path / "plain-folder"
+    folder.mkdir()
+    db = str(tmp_path / "warn.sqlite3")
+    assert main(["--db", db, "run", "Review", "--workspace", str(folder), "--no-guest"]) == 0
+    assert "workspace is not isolated" in capsys.readouterr().err

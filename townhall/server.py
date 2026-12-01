@@ -5,6 +5,9 @@ Security invariants:
   - Escapes every user/model string with `html.escape(..., quote=True)`.
   - Protects every state-changing POST route with a per-server CSRF token.
   - Emits `X-Content-Type-Options: nosniff` and a strict CSP header.
+  - When bound to loopback, rejects requests whose `Host` header is not a
+    loopback name, so a malicious web page cannot use DNS rebinding to read
+    the CSRF token and start runs with the owner's CLI logins.
 """
 
 from __future__ import annotations
@@ -45,6 +48,22 @@ def _default_participants() -> list[Participant]:
 
 def _esc(val: object) -> str:
     return html.escape(str(val or ""), quote=True)
+
+
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def is_loopback_host(host: str) -> bool:
+    """Return True when `host` is a loopback bind address or host name."""
+    return host.strip().strip("[]").lower() in LOOPBACK_HOSTS
+
+
+def _host_header_name(value: str) -> str:
+    """Extract the host name from a `Host` header (`name`, `name:port`, `[::1]:port`)."""
+    value = value.strip().lower()
+    if value.startswith("["):
+        return value[1:].split("]", 1)[0]
+    return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
 
 
 def _fmt_time(ts: float) -> str:
@@ -93,6 +112,7 @@ class TownHallRuntime:
             DemoAdapter() if demo else build_default_adapters()
         )
         self.csrf_token = secrets.token_urlsafe(32)
+        self.loopback_only = False
         self._lock = threading.Lock()
         self._active: dict[str, _ActiveRun] = {}
         self.scheduler = TownHallScheduler(self.store, self.adapter)
@@ -502,11 +522,19 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
             parsed = urllib.parse.parse_qs(raw, keep_blank_values=True)
             return {k: (v[0] if v else "") for k, v in parsed.items()}
 
+        def _host_allowed(self) -> bool:
+            if not runtime.loopback_only:
+                return True
+            return _host_header_name(self.headers.get("Host", "")) in LOOPBACK_HOSTS
+
         def _check_csrf(self, form: dict[str, str]) -> bool:
             token = form.get("csrf") or self.headers.get("X-TownHall-CSRF", "")
             return secrets.compare_digest(token, runtime.csrf_token)
 
         def do_GET(self) -> None:
+            if not self._host_allowed():
+                self._send_json(421, {"error": "unexpected Host header"})
+                return
             path = urllib.parse.urlsplit(self.path).path
             if path == "/healthz":
                 self._send_json(200, {"ok": True, "demo": runtime.demo, "active": len(runtime.active_runs())})
@@ -585,6 +613,9 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     return
 
         def do_POST(self) -> None:
+            if not self._host_allowed():
+                self._send_json(421, {"error": "unexpected Host header"})
+                return
             path = urllib.parse.urlsplit(self.path).path
             form = self._read_form()
             if not self._check_csrf(form):
@@ -681,5 +712,6 @@ def create_server(
     poll_seconds: float = 60.0,
 ) -> tuple[http.server.ThreadingHTTPServer, TownHallRuntime]:
     runtime = TownHallRuntime(store, adapter=adapter, demo=demo, poll_seconds=poll_seconds)
+    runtime.loopback_only = is_loopback_host(host)
     server = http.server.ThreadingHTTPServer((host, port), make_handler(runtime))
     return server, runtime

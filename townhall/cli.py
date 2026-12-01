@@ -14,7 +14,7 @@ from .doctor import print_diagnostics
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent
 from .scheduler import TownHallScheduler
-from .server import create_server
+from .server import create_server, is_loopback_host
 from .store import TownHallStore, render_markdown
 from .workflow_demo import run_offline_demo
 from .workflow_pilot_cli import add_pilot_parser, run_pilot_command
@@ -251,6 +251,12 @@ def main(argv: list[str] | None = None) -> int:
             poll_seconds=args.poll_seconds,
         )
         runtime.start_background()
+        if not is_loopback_host(args.host):
+            print(
+                f"WARNING: binding to {args.host} exposes an unauthenticated UI. Anyone who can reach "
+                "this address can read saved sessions and start runs with your local CLI logins.",
+                file=sys.stderr,
+            )
         mode_str = "demo" if args.demo else "live"
         print(f"Town Hall ({mode_str}) listening on http://{args.host}:{args.port} (DB: {db_path})")
         try:
@@ -296,7 +302,22 @@ def main(argv: list[str] | None = None) -> int:
             language=args.lang,
             isolate_workspace=isolate,
         )
-        engine = TownHallEngine(adapter, on_event=_print_event)
+        def _on_event(ev: SessionEvent) -> None:
+            if (
+                args.cmd == "run"
+                and ev.type == "session_started"
+                and config.workspace
+                and not ev.payload.get("workspace_isolated")
+            ):
+                print(
+                    "WARNING: the workspace is not isolated in a disposable git worktree. "
+                    "Read-only CLI flags still apply, but an edit-capable CLI such as `agy` "
+                    "could change files in this folder.",
+                    file=sys.stderr,
+                )
+            _print_event(ev)
+
+        engine = TownHallEngine(adapter, on_event=_on_event)
         record = engine.run(config)
         store.save(record)
         print()

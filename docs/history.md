@@ -42,6 +42,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ## Archived from STATUS.md on 2026-12-01 (baton status compact)
 
 ### Done recently
+- 2026-12-01: HU-02: versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient` with result/evidence reconciliation, restart/Stop safety and standalone preservation ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 - 2026-12-01: HU-01: policy-aware execution bridge on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6 in `Marcobm1/baton` ([PR #170](https://github.com/Marcobm1/baton/pull/170), [journal](docs/orchestration-journal.md#hu-01-policy-aware-execution-bridge-on-huo)).
 - 2026-12-01: AI-02: evidence-based independent reviewer, anti-false-success checks, plan review and Town Hall council bridge with persisted sessions and disagreements ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 - 2026-12-01: AI-01: read-only lead adapter over CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales ([journal](orchestration-journal.md#ai-01-read-only-lead-adapter)).
@@ -54,6 +55,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27: Phase 1: architecture, core engine, Borda guest picker, SQLite store and CLI ([architecture](architecture.md)).
 
 ### Log
+- 2026-12-01 (antigravity): AI-01 added ReadOnlyLeadAdapter reusing read-only CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales.
 - 2026-12-01 (antigravity): CO-05 added deterministic repo and work-folder offline demo, CLI `workflow-demo`, JSON/Markdown trace export and regression tests; deliberation tests unchanged.
 - 2026-12-01 (antigravity): CO-04 added lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning; removed accidental (Marco) on AI-01 and reopened RL-03.
 - 2026-12-01 (codex): Synced Baton's STATUS.md size rule (GN-73) and compacted the dashboard; baton check passed without warnings.
