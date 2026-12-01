@@ -56,6 +56,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27: Phase 1: architecture, core engine, Borda guest picker, SQLite store and CLI ([architecture](architecture.md)).
 
 ### Log
+- 2026-12-01 (antigravity): HU-01 completed in `Marcobm1/baton` (PR #170, `2c0a98a`): `PolicyExecutionBridge` on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6, dedup, cancellation and CH-07 thread fence.
 - 2026-12-01 (antigravity): AI-02 added EvidenceReviewer, authorized evidence readers, anti-false-success checks and Town Hall council bridge with persisted sessions and recorded disagreements.
 - 2026-12-01 (antigravity): AI-01 added ReadOnlyLeadAdapter reusing read-only CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales.
 - 2026-12-01 (antigravity): CO-05 added deterministic repo and work-folder offline demo, CLI `workflow-demo`, JSON/Markdown trace export and regression tests; deliberation tests unchanged.

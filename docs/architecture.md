@@ -39,8 +39,9 @@ Phase 4.
      default mode) can still edit files inside the working directory.
    - *Design (Phase 2):* When targeting a git repository, real CLI adapters run
      against a **disposable `git worktree`** checked out at `HEAD` and removed
-     when the session ends. Even a misbehaving CLI cannot touch the user's real
-     working tree.
+     when the session ends. This gives ordinary checkout edits a disposable
+     destination. The CLI's own sandbox or host isolation must enforce access
+     outside the checkout. See the [HU-04 findings](hu-04-audit.md).
 3. **Runaway quota and wall-clock cost:**
    - *Failure:* Open-ended debates burn 5-hour quota windows and stall when one
      provider hangs.

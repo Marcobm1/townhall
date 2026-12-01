@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Independent audit of permissions and recovery
+next: Fence Huo attempts and recover run state
 updated: 2026-12-01
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -26,11 +26,21 @@ links:
 
 ## Next
 ### Huo execution, repo and non-repo (HU)
-- [ ] [HU-04] Independent audit of permissions and recovery (after: HU-03, AI-03)
-  Review both repos; adversarial tests for policy bypass, malicious results, stale approvals, races, restart, duplicates, missing quotas. Record blockers; no write pilot before they close.
-  Include AI-03 findings: read grants do not limit what a colleague reads in its own turn; token/cost reporting gaps.
-  Start from the RL-02 threat model and known limitations in [docs/release.md](docs/release.md).
-  Recommended: codex, gpt-6.2-sol, high
+- [ ] [HU-06] Fence Huo attempts and recover run state (after: HU-03)
+  Address approval at start and publication, durable queue binding, and Stop recovery in the [HU-04 findings](docs/hu-04-audit.md#hu-06--huo-authorization-and-recovery).
+  Verify with deterministic clock and restart checks for queued work, interrupted transitions, and duplicate delivery.
+  Repo: Marcobm1/baton
+  Recommended: codex, gpt-6.2-astra, high
+- [ ] [HU-07] Scope Town Hall turns and report unknown usage (after: AI-03)
+  Enforce granted inputs on colleague turns and distinguish missing usage from zero. Verify with a local test adapter, restricted workspace, and partial telemetry fixtures.
+  Recommended: codex, gpt-6.2-astra, high
+- [ ] [HU-08] Enforce Huo containment and evidence review (after: HU-06, HU-07)
+  Integrate scoped workspaces, safe artifact publication, AI-02 review, and defensible quota reservations. Verify repo and folder runs through the normal service with test providers and disposable inputs.
+  Repo: Marcobm1/baton
+  Recommended: codex, gpt-6.2-astra, high
+- [ ] [HU-04] Independent audit of permissions and recovery (after: HU-03, AI-03, HU-06, HU-07, HU-08)
+  Initial review and hermetic checks are in the [HU-04 report](docs/hu-04-audit.md). Recheck the integrated containment, approval, evidence, recovery and budget controls before clearing the write-pilot gate.
+  Recommended: codex, gpt-6.2-astra, high
 - [ ] [HU-05] (Marco) Approve and run the first controlled write pilot (after: HU-04)
   One disposable repo and one scratch work folder (document/data task). Check autonomous in-scope work, refused expansion, agreed handoff, verified artefacts or diff/tests/PR, cancellation. No production auto-merge.
 
@@ -42,7 +52,7 @@ links:
   Review usefulness and safety evidence; publish only with explicit approval.
 
 ## Blockers
-- None.
+- HU-05 is blocked by [HU-04 findings](docs/hu-04-audit.md). Keep Huo orchestration writes disabled until HU-06, HU-07 and HU-08 close and HU-04 rechecks the integrated controls.
 
 ## Decisions
 - 2026-12-01 (claude-code): RL-02 keeps the web UI login-free but loopback-only by default: a loopback server rejects non-loopback `Host` headers, and non-loopback binds or unisolated `run` workspaces print warnings ([release guide](docs/release.md#4-permissions-and-warnings)).
@@ -55,9 +65,9 @@ links:
 - 2026-12-01 (antigravity): CO-04 tracks active lead/epoch separately from plan revision, supersedes competing offers on epoch change, and records rejected amendments as notes ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 
 ## Log
+- 2026-12-01 (codex): HU-04 reviewed both repositories and recorded write-pilot blockers and verification gaps in the [audit](docs/hu-04-audit.md).
 - 2026-12-01 (claude-code): HU-03 closed after baton PRs #171 and #173; it had stayed open here and was run three times (#172 closed as a duplicate).
 - 2026-12-01 (claude-code): RL-02 added `docs/release.md` and `SECURITY.md`, a DNS-rebinding `Host` check in `townhall serve`, CLI warnings for non-loopback binds and unisolated workspaces, and tests; wheel built and smoke-tested.
 - 2026-12-01 (codex): RL-01 added the standalone host client with exact owner authorization, transactional copies, scoped evidence and refusal/recovery tests.
 - 2026-12-01 (claude-code): AI-03 added `townhall workflow-pilot` (`workflow_pilot.py`), ran 6 real Claude Code/Codex pilots (2 full handoffs, 4 fail-closed stops), fixed lead prompt shapes/TTL/checkpoint wording, saved evidence in `docs/pilots/ai-03/`.
 - 2026-12-01 (antigravity): HU-02 added `townhall/workflow_host.py` (`HostRunnerAdapter`, `HuoBridgeClient`, versioned `HostObservation`/`HostEvidencePayload`), generalized `WorkflowCoordinator` reconciliation, and verified restart/Stop/evidence/standalone tests.
-- 2026-12-01 (antigravity): HU-01 completed in `Marcobm1/baton` (PR #170, `2c0a98a`): `PolicyExecutionBridge` on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6, dedup, cancellation and CH-07 thread fence.
