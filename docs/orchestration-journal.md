@@ -221,6 +221,26 @@ mandate's grants. Stale lead proposals, disallowed replanning, cap breaches,
 cycles or capability expansions are rejected, leave the active plan untouched
 and append an audit `note` event explaining why.
 
+## CO-05 offline demo and exported trace
+
+`townhall.workflow_demo` exercises the complete offline core with two
+deterministic scenarios (`run_offline_demo()` and `townhall workflow-demo`):
+
+- **`repo` (`demo-repo-rounding`):** a repository objective with initial lead
+  recommendation (skipping an unready candidate) and owner confirmation,
+  autonomous in-scope dispatch, a rejected out-of-mandate expansion to
+  `tests/`, a colleague-agreed handoff across in-flight work, worker failure
+  and autonomous retry recovery, and SQLite restart replay.
+- **`folder` (`demo-folder-brief`):** a non-repository `work_folder` objective
+  with rotating initial leadership (`lead-b` -> `lead-a`), rejected excluded
+  path (`.env`) and stale epoch-1 proposals, permanent branch failure, and
+  autonomous recovery via bounded in-mandate replanning (`v2` under `m1`).
+
+`export_workflow_trace()` and `render_workflow_trace_markdown()` produce
+versioned JSON and Markdown audit traces (`--output-dir` in the CLI) covering
+objective metadata, budgets, final task states, handoffs, rejected proposals,
+attempts and the full event timeline.
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
@@ -245,3 +265,8 @@ recommendation and owner confirmation, agreed handoffs across in-flight jobs and
 restarts, competing offers and concurrent handoff-versus-amendment races,
 disagreement/expiry/unavailability pauses, owner overrides, stale unsent
 reservation fencing and bounded in-mandate replanning rejections.
+
+`pytest -q tests/test_workflow_demo.py` verifies deterministic repo and
+non-repo demo runs, exported JSON/Markdown traces via CLI, replay equivalence,
+and coexistence with `TownHallStore` deliberation sessions in the same SQLite
+file without modifying any existing deliberation tests.
