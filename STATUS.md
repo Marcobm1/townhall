@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: HU-01: policy-aware execution bridge on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6 in `Marcobm1/baton` ([PR #170](https://github.com/Marcobm1/baton/pull/170), [journal](docs/orchestration-journal.md#hu-01-policy-aware-execution-bridge-on-huo)).
 - 2026-12-01: AI-02: evidence-based independent reviewer, anti-false-success checks, plan review and Town Hall council bridge with persisted sessions and disagreements ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 - 2026-12-01: AI-01: read-only lead adapter over CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales ([journal](docs/orchestration-journal.md#ai-01-read-only-lead-adapter)).
-- 2026-12-01: CO-05: deterministic offline demo (repo + work folder), CLI `workflow-demo`, JSON/Markdown trace export and regression tests ([journal](docs/orchestration-journal.md#co-05-offline-demo-and-exported-trace)).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
@@ -30,11 +30,6 @@ links:
   Recommended: claude-code, opus, medium
 
 ### Huo execution, repo and non-repo (HU)
-- [ ] [HU-01] Policy-aware execution bridge on Huo's queue (after: CO-05, DS-04)
-  Reuse the queue and CH-07 workers, not a second runner. Writes run in the Docker sandbox for a repo worktree or a work folder; enforce the mandate; never use auto-merge or unrestricted routes. Test grants, dedup, cancellation.
-  Implement DS-03 host checks 3 to 6 (enqueue, start, sandbox, completion) against the host's own mandate copy.
-  Repo: Marcobm1/baton
-  Recommended: claude-code, opus, high
 - [ ] [HU-02] Connect Town Hall to the host runner and reconcile results (after: HU-01, AI-02)
   Versioned host adapter; verify result IDs, commits or artefacts, restart and cancellation; enqueue is never completion. Mock Huo in tests; standalone keeps working.
   Recommended: codex, gpt-6.2-sol, high
@@ -65,6 +60,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-12-01 (antigravity): HU-01 reuses Huo's single `TaskStore`/`Runner`, CH-07 thread links and hardened Docker sandbox (`tasks.policy_key`, `host_mandates`/`host_attempts`), enforcing DS-03 checks 3–6 and disabling auto-merge (`Marcobm1/baton` PR #170).
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 - 2026-12-01 (antigravity): AI-01 refuses edit-capable providers (`gemini`) on unisolated non-repo workspaces and binds authoritative workflow IDs/epochs outside model JSON ([journal](docs/orchestration-journal.md#ai-01-read-only-lead-adapter)).
 - 2026-12-01 (antigravity): CO-04 tracks active lead/epoch separately from plan revision, supersedes competing offers on epoch change, and records rejected amendments as notes ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
@@ -72,12 +68,11 @@ links:
 - 2026-12-01 (codex): CO-02 stores fake host admissions in the same SQLite file as the journal to exercise restart, duplicate delivery and Stop offline ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)).
 - 2026-12-01 (codex): CO-01 uses the SQLite event log as the source of truth for workflow state and integer budgets in declared units ([journal](docs/orchestration-journal.md)).
 - 2026-11-30 (claude-code): DS-03 proposes default-deny `(operation, resource, scope)` grants, fail-closed provider and cost signals, owner gates for expansion and side effects, host re-checks at enqueue and start ([policy](docs/orchestration-policy.md)).
-- 2026-11-30 (codex): DS-02 proposes a stable key per work attempt, criterion-level evidence for acceptance and an epoch check for agreed lead transfers ([contracts](docs/orchestration-contracts.md)).
 
 ## Log
+- 2026-12-01 (antigravity): HU-01 completed in `Marcobm1/baton` (PR #170, `2c0a98a`): `PolicyExecutionBridge` on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6, dedup, cancellation and CH-07 thread fence.
 - 2026-12-01 (antigravity): AI-02 added EvidenceReviewer, authorized evidence readers, anti-false-success checks and Town Hall council bridge with persisted sessions and recorded disagreements.
 - 2026-12-01 (antigravity): AI-01 added ReadOnlyLeadAdapter reusing read-only CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales.
 - 2026-12-01 (antigravity): CO-05 added deterministic repo and work-folder offline demo, CLI `workflow-demo`, JSON/Markdown trace export and regression tests; deliberation tests unchanged.
 - 2026-12-01 (antigravity): CO-04 added lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning; removed accidental (Marco) on AI-01 and reopened RL-03.
 - 2026-12-01 (codex): Synced Baton's STATUS.md size rule (GN-73) and compacted the dashboard; baton check passed without warnings.
-- 2026-12-01 (codex): CO-03 enforced offline mandate scope, approval, retries and budgets, with synthetic DS-03 regression tests.

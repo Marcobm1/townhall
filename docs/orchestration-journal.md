@@ -292,6 +292,32 @@ DS-03 reviewer independence on top of Town Hall's read-only adapters and
   `WorkflowCoordinator(..., reviewer=...)` and caches verdicts by `result_id`
   so journal retries never re-run the reviewer.
 
+## HU-01 policy-aware execution bridge on Huo
+
+Implemented in `Marcobm1/baton` ([PR #170](https://github.com/Marcobm1/baton/pull/170),
+commit `2c0a98a`, documented in `baton/docs/orchestration-bridge.md`), pinning
+`ai-townhall` to `6d162dd`.
+
+- Reuses Huo's single `TaskStore`, single `Runner`, CH-07 thread link
+  (`chat_thread_id`), hardened Docker sandbox (`sandbox_policy_docker_command`),
+  and `folder_changes` observer via additive `tasks.policy_key` and durable
+  `host_mandates`, `host_attempts`, `host_consumed_gates` and
+  `host_managed_threads` tables in `baton.sqlite3`.
+- Enforces DS-03 host checks 3–6 against the host's own mandate copy: atomic
+  `AttemptKey` deduplication and persisted no-job refusals at enqueue; fence
+  recheck at start (revoked/expired mandates cancel queued jobs before creating
+  a worktree); hardened Docker sandbox (`--cap-drop=ALL`, `no-new-privileges`,
+  `,readonly` mount when no writes are granted, `--network=none` default,
+  allowlisted env, hardlink refusal, timeout and turn caps); and pre-commit /
+  pre-completion write-scope verification (`git status --porcelain -z -uall`
+  and `folder_changes`) with `HostOutcome.POLICY_VIOLATION` on out-of-scope
+  writes/deletes or incomplete listings.
+- Unconditionally disables auto-merge for policy-governed tasks, requires an
+  explicit `OPEN_PR` grant to open a PR, fails closed if `policy_bridge` is
+  detached, and blocks ad hoc CH-07 worker launches on managed threads with
+  HTTP `409`. Verified with 18 hermetic tests in `baton/tests/test_workflow_bridge.py`
+  and green CI across Linux and Windows (548 passed).
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
