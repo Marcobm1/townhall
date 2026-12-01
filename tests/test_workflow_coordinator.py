@@ -107,7 +107,7 @@ def test_failure_blocks_descendants_and_keeps_independent_branch_running(tmp_pat
     }
     assert set(view.attempts) == {key("broken"), key("independent")}
     if reject_in_review:
-        [verdict] = [event for event in journal.events(OBJECTIVE) if event.reason == "Rejected by fake reviewer."]
+        [verdict] = [event for event in journal.events(OBJECTIVE) if event.reason == "Rejected by reviewer."]
         assert verdict.payload == {"task_id": "broken", "state": TaskState.UNSUCCESSFUL}
         assert verdict.cause_id == view.attempts[key("broken")].settlement.result_id
     host.finish(key("independent"))

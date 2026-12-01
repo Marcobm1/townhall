@@ -405,6 +405,72 @@ worktree setup.
   assumed and failures surface only as call errors; Huo's quota signals
   (AD-01) remain the source of truth.
 
+## RL-01 standalone execution backend
+
+`StandaloneRunnerClient` implements the versioned host protocol used by
+`HostRunnerAdapter`. It ships with the standard-library package and runs one
+registered worker, `standalone-copy`. The worker copies bytes from one declared
+input to one declared artifact output in the same logical work folder. For
+example, a workflow can copy `inputs/brief.txt` to `review/brief.txt` and give
+the reviewer an immutable SHA-256 reference to those bytes.
+
+The trusted application registers an objective in `WorkflowJournal`, then
+registers each work folder with `register_folder(resource, files, data_class=...)`.
+The `files` mapping contains relative names and bytes explicitly supplied by
+the application, with a limit of 1 MiB per artifact. Each registration freezes
+its input snapshot. `read_snapshot(Artifact(...))` lets the application preview
+an exact registered input before approval. Workflow dispatch requires a
+confirmed lead and the journal's exact owner approval for the active mandate.
+The host can be wired as follows.
+
+```python
+from townhall.workflow_coordinator import WorkflowCoordinator
+from townhall.workflow_host import HostRunnerAdapter
+from townhall.workflow_standalone import StandaloneRunnerClient
+
+client = StandaloneRunnerClient(journal, objective_id)
+client.register_folder(briefs, {"inputs/brief.txt": b"Weekly brief\n"}, data_class="public")
+host = HostRunnerAdapter(journal, client, client.worker_id, require_evidence_on_success=True)
+coordinator = WorkflowCoordinator(host, reviewer=reviewer)
+```
+
+In the plan, declare one input and one artifact output per copy. The mandate
+must grant `read_artifact` on the input and `write_artifact` on the output,
+and list `client.worker_id` as a worker for the folder's data class. Give the
+mandate a `local_operations` allowance and a turn limit. One copy uses one
+unit and the adapter reserves one per permitted turn. A direct, accepted
+prerequisite producing the requested input name supplies its bytes. Otherwise
+the runner uses the registered snapshot. An optional artifact snapshot pins
+the bytes by SHA-256.
+
+Use the coordinator's owner confirmation and mandate approval methods before
+`advance()`. The embedding application authenticates the owner and selects
+the reviewer. For a manually supplied plan, the application can use the
+local profile as the lead identity when it records the recommendation and
+confirmation. The built-in profile only executes the structured copy.
+`client.evidence_for` can supply text evidence to
+`EvidenceReviewerAdapter`. For binary artifacts or byte-for-byte review, use
+`client.read_result_artifact(attempt_key, artifact)` and choose an export
+destination. Each attempt owns its own result, even if several attempts use
+the same output name.
+
+SQLite serializes the reservation check, policy check, copy, and result
+publication with Stop and revocation. A single transaction commits the output
+and terminal result together. Reopening the journal or delivering the same
+attempt twice returns the same observation. Stale or unsupported requests
+produce a durable refusal, and ungranted tasks pause before dispatch. The
+worker treats instruction prose as data and has no process, filesystem,
+network, environment or credential interface. Logical artifact names never
+become OS paths. Repository mutation, deletion, named checks and external
+side effects require a different backend with enforceable isolation.
+
+The journal is private application storage and contains the artifact bytes.
+Keep credentials out of registered content and grant journal access only to
+trusted code. This boundary confines the built-in copy operation in process.
+Running arbitrary Python or a provider CLI would require a separate sandbox.
+The Python integration above leaves installation, demo/export UX and release
+security review for RL-02.
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
@@ -463,3 +529,9 @@ before installation, owner refusals, provider failure and invalid output
 fail-closed, the two-family and read-grant requirements, report export and
 journal replay, the CLI refusal and the lead prompt regressions found in the
 real runs.
+
+`pytest -q tests/test_workflow_standalone.py` verifies real byte copies and
+SHA-256 evidence in a non-repository workflow, isolation from similarly named
+disk files and sibling attempts, no subprocess, immutable snapshots, scoped
+paths, prerequisite access, mandate and gate refusal, expiry, revocation,
+Stop, duplicate delivery, timeout and journal restart.

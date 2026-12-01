@@ -19,7 +19,10 @@ Town Hall is also the planned home of a collaborative orchestration module,
 with AI colleagues taking turns leading, delegating and reviewing assignments.
 See the [orchestration vision](docs/orchestration-vision.md) for the agreed
 product direction and roadmap. The [offline workflow journal and coordinator](docs/orchestration-journal.md)
-run dependency graphs with simulated colleagues. Deliberation modes remain read-only.
+run dependency graphs with simulated colleagues. The
+[standalone runner](docs/orchestration-journal.md#rl-01-standalone-execution-backend)
+can also copy approved work-folder artifacts through the Python API.
+Deliberation modes remain read-only.
 
 ## Two deliberation modes
 

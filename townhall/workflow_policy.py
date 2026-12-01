@@ -70,6 +70,19 @@ def _scope(cap: Capability) -> str:
     if cap.operation not in _PATH_OPERATIONS:
         raise ValueError(f"{cap.operation} needs a branch-aware host")
 
+    _validate_path_scope(value)
+    return value
+
+
+def validate_artifact_path(path: str) -> None:
+    """Validate a concrete artifact path using the same exclusions as capability scopes."""
+    require_text(path, "artifact path")
+    if path.endswith("/"):
+        raise ValueError("artifact path must name a file")
+    _validate_path_scope(path)
+
+
+def _validate_path_scope(value: str) -> None:
     parts = value.removesuffix("/").split("/")
     if any(not part or part != part.strip() or part.endswith(".") for part in parts) or any(
         char in '\\:*?"<>|' or ord(char) < 32 for char in value
@@ -83,7 +96,6 @@ def _scope(cap: Capability) -> str:
         for part in folded
     ) or (".config" in folded or "appdata" in folded or ".local" in folded) and _PROVIDER_DIRS.intersection(folded):
         raise ValueError("excluded path scope")
-    return value
 
 
 def _contains(parent: str, child: str) -> bool:
