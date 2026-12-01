@@ -42,6 +42,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ## Archived from STATUS.md on 2026-12-01 (baton status compact)
 
 ### Done recently
+- 2026-12-01: AI-01: read-only lead adapter over CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales ([journal](orchestration-journal.md#ai-01-read-only-lead-adapter)).
 - 2026-12-01: CO-05: deterministic offline demo (repo + work folder), CLI `workflow-demo`, JSON/Markdown trace export and regression tests ([journal](orchestration-journal.md#co-05-offline-demo-and-exported-trace)).
 - 2026-12-01: CO-04: initial lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 - 2026-11-27: Resilience and Windows hardening after the first live debate: guest fallback, prompt budget, immediate cancel ([detail](docs/history.md)).
@@ -51,6 +52,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27: Phase 1: architecture, core engine, Borda guest picker, SQLite store and CLI ([architecture](architecture.md)).
 
 ### Log
+- 2026-12-01 (codex): Synced Baton's STATUS.md size rule (GN-73) and compacted the dashboard; baton check passed without warnings.
 - 2026-12-01 (codex): CO-03 enforced offline mandate scope, approval, retries and budgets, with synthetic DS-03 regression tests.
 - 2026-12-01 (codex): CO-02 added bounded scheduling, fake review and Stop, with offline tests for branch failures, concurrent writers and restart without duplicate jobs.
 - 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
