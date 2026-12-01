@@ -265,6 +265,33 @@ providers without a native read-only flag (`gemini`) fail closed if
 `work_folder`). Each proposal carries a required nonempty `rationale` recorded
 in the SQLite journal via `WorkflowCoordinator`.
 
+## AI-02 evidence-based reviews and council bridge
+
+`townhall.workflow_review.EvidenceReviewer` implements DS-02 evidence checks and
+DS-03 reviewer independence on top of Town Hall's read-only adapters and
+`TownHallEngine`:
+
+- **Host-resolved evidence (`EvidenceItem`, `ResolvedEvidence`, `FileEvidenceReader`, `StaticEvidenceReader`):**
+  every result review resolves artifacts/diffs/checks through an authorized
+  reader, verifying SHA-256 digests, path containment, attempt key matching and
+  input revision freshness (`base` vs `head`). Missing, stale, unresolvable,
+  contradictory or failing-check evidence fails closed even if a model claims
+  `passed: true`.
+- **Reviewer independence & fail-closed errors:** rejects self-review
+  (`reviewer.id == worker_id`), optionally requires a distinct model family
+  (`require_distinct_family=True`), refuses edit-capable reviewers on unisolated
+  workspaces, and turns any provider error, timeout, empty response or malformed
+  JSON into a rejected `ReviewVerdict` (`FindingStatus.REVIEWER_ERROR`).
+- **Plan review & optional Town Hall council bridge (`review_plan()`, `review_result_with_council()`):**
+  reviews plans or results in strict read-only mode, persists council sessions
+  in `TownHallStore`, records disagreements in `ReviewVerdict.disagreements` and
+  the workflow journal (`record_review_verdict()`), and requires at least one
+  non-council usable evidence item per passed criterion so council consensus
+  alone can never rubber-stamp missing task evidence.
+- **Coordinator integration:** `EvidenceReviewerAdapter` plugs into
+  `WorkflowCoordinator(..., reviewer=...)` and caches verdicts by `result_id`
+  so journal retries never re-run the reviewer.
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
@@ -301,3 +328,9 @@ rationales, fail-closed rejection of invalid JSON/DAG/spoofed outputs,
 unavailable providers, unisolated edit-capable workspace refusal, untrusted
 data fencing and end-to-end `ClaudeCLIAdapter` invocation in a disposable
 git worktree with sanitized environment variables.
+
+`pytest -q tests/test_workflow_review.py` verifies file/static evidence
+resolution, anti-false-success rejection (missing/stale/digest-mismatch/escaped/wrong-attempt/uncited),
+reviewer failure fail-closed verdicts, actor and model-family independence,
+plan review disagreements and the Town Hall council bridge with persisted
+sessions and anti-rubber-stamp checks.
