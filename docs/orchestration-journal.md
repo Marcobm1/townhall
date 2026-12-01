@@ -2,8 +2,8 @@
 
 The [DS-02 contracts](orchestration-contracts.md) and [DS-03 policy](orchestration-policy.md)
 define the workflow and authorization rules. CO-01 adds the offline data layer
-in `townhall.workflow` and `townhall.workflow_store`. The coordinator, authenticated
-approval checks, provider policy and live adapters are later tasks.
+in `townhall.workflow` and `townhall.workflow_store`. CO-02 adds an offline
+coordinator driven by simulated host and reviewer observations.
 
 ## Plans and IDs
 
@@ -97,9 +97,41 @@ remains recorded in full. An unexpected unit is rejected and leaves the
 attempt outstanding for reconciliation. Both spent and reserved balances
 survive mandate revisions, including when a revision removes a unit.
 
-CO-02 owns readiness, scheduling and terminal workflow decisions. CO-03
-enforces authenticated mandates, live eligibility, expiry, grants, retries
-and the remaining limits.
+## CO-02 offline coordinator
+
+Use `WorkflowCoordinator(FakeHost(journal))` with an active journaled workflow
+and a mandate for its current plan. `advance(objective_id)` reconciles host
+observations and schedules work until it needs another observation. The fake
+host progresses when the caller uses `host.finish(attempt_key, outcome)`. The
+default fake reviewer accepts successful synthetic results. Pass a
+`FakeReviewer(rejected_tasks=...)` to script rejections and reuse the script
+when reopening a simulation.
+
+For example, if `summary` depends on `collect` and `compare`, it becomes ready
+once both are accepted. A failed task blocks its descendants, and independent
+branches still run within the concurrency limit. Reserved and submitted
+attempts both count toward the cap. The coordinator waits for every task to
+close. It completes the objective when every bound required output belongs to
+an accepted task, or fails it and lists the unmet objective criteria.
+
+The journal commits an attempt before delivery. The fake host stores the
+request and its stable job ID in a separate table in the same SQLite file.
+A crash after delivery leaves the job discoverable by attempt key. A crash
+before delivery permits sending the original reservation while it is current.
+The fake host serializes admission with journal updates, fencing stale
+reservations and refusing new jobs after Stop. The shared file lets offline
+tests exercise these races and reopen both stores without external services.
+
+`request_stop(objective_id, owner_id=...)` records `stopping` before further
+admission. Call `advance()` to withdraw undispatched tasks, fence unbound
+reservations or cancel live jobs, and record terminal observations. If a job
+finishes during Stop, its actual outcome remains in the journal. The workflow
+reaches `cancelled` once all attempts are reconciled. A paused workflow still
+reconciles observations while deferring review and new dispatch until resumed.
+
+Each task has one simulated attempt with zero cost. CO-03 adds authenticated
+mandate checks, eligibility, expiry, grants, retries and the remaining budget
+limits.
 
 ## Verification
 
@@ -108,3 +140,8 @@ graphs, event retries, racing writers, budget reconciliation across mandate
 revisions, and replay after process exit before and after the SQLite commit.
 It also verifies migration of an existing debate database and a version 1
 journal, rollback on migration failure and refusal of a newer schema.
+
+`pytest -q tests/test_workflow_coordinator.py` covers ready tasks, shared
+capacity, failure propagation, independent branches, Stop and stale admission.
+It also exits a child process before delivery, after delivery and after host
+completion to verify that reopening records one attempt and one settlement.

@@ -29,6 +29,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-11-27 (antigravity): Bootstrapped `Marcobm1/townhall` with architecture design (`docs/architecture.md`), Phase 1 stdlib-only deliberation engine, Borda consensus picker, SQLite WAL store, Markdown exporter, CLI, CI workflow, and test suite.
 
 ## Archived status log (2026-11-30)
+- 2026-11-30 (claude-code): Revised the orchestration roadmap (26 to 21 tasks): Huo reuse in DS-01, GW merged into HU, AI-01 earlier, AD/RL trimmed, shorter descriptions.
 - 2026-11-30 (chatgpt): Incorporated the four owner decisions and added two general-work tasks; updated approval, handoff and acceptance criteria.
 - 2026-11-30 (chatgpt): Added the orchestration task DAG, dependencies and verification criteria; preserved existing tasks and priority.
 - 2026-11-30 (chatgpt): Documented the owner-approved orchestration direction, proposed boundaries and ecosystem roadmap; no implementation or priority change.
