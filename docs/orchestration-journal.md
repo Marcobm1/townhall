@@ -341,6 +341,70 @@ standalone operation:
   pauses an `ACTIVE` workflow fail-closed on `HostReconciliationError`, and
   refuses silent `CANCELLED` closure on conflicts during `STOPPING`.
 
+## AI-03 read-only pilot with two model families
+
+`townhall.workflow_pilot.run_readonly_pilot()` (CLI: `townhall workflow-pilot`)
+drives the governance loop with two real colleagues from different model
+families: a colleague recommends the initial lead, the owner confirms or
+overrides it through an explicit callback (`--confirm-lead ask|recommended|<id>`),
+the confirmed lead proposes a plan that must be strictly `read_artifact` and
+inside the read grants before installation, the owner approves a read-only
+mandate (`--approve-mandate ask|yes`), and the lead decides whether to offer a
+handoff that the other colleague accepts or declines. The handoff is committed
+by `WorkflowCoordinator` without any owner action. No task is dispatched; the
+pilot ends with Stop, so the journal cannot run anything later. Each model call
+records phase, participant, model, wall time, tokens (when the CLI reports
+them), error kind and rationale; the report and exported trace are written as
+`<id>.pilot.json` and `<id>.pilot.md`.
+
+**Runs on 2026-12-01** (Claude Code `sonnet` at low effort vs Codex
+`gpt-6-luna` at low effort; objective: cross-check `README.md`,
+`docs/architecture.md` and `docs/orchestration-journal.md`; grants `README.md`,
+`docs/`; evidence in [pilots/ai-03](pilots/ai-03/)):
+
+| Run | Advisor → lead | Stopped at / outcome | Wall s | Finding |
+|---|---|---|---|---|
+| `143113` | claude → codex | `lead_plan` invalid output | 19.4 | Plan prompt did not state the `inputs` shape; Codex sent bare strings. |
+| `143147` | claude → claude | `lead_plan` invalid output | 16.8 | Prompt did not say every task needs an output and a criterion. |
+| `143211` | claude → claude | `lead_handoff_offer` invalid output | 23.2 | Prompt advertised TTL `30..86400` while the caller limit was 600. |
+| `143243` | claude → codex | handoff `declined` by claude | 29.1 | Successor misread `checkpoint_sequence < sequence` as a stale offer. |
+| `143325` | claude → claude | handoff **accepted**, codex at epoch 2 | 27.1 | Full loop in one direction. |
+| `143358` | codex → codex | handoff **accepted**, claude at epoch 2 | 42.8 | Full loop in the other direction. |
+
+All four failures stopped fail-closed with nothing installed or with the
+workflow stopped, and each fix is covered by a regression test: the lead
+prompts now state the exact resource/input/capability shapes, require an
+output and criterion per task, bind the TTL range to `max_ttl_seconds`, and
+explain that recording the offer advances the sequence while Town Hall itself
+rejects stale epochs, plans or mandates.
+
+**Time and cost.** 19 calls in total: Claude Code 12 calls (2 failed), 76.6 s;
+Codex 7 calls (1 failed), 76.4 s. A full successful run took 27–43 s and four
+model calls. Neither CLI reported a price per call. Claude Code reports output
+tokens (about 150–1,800 per call) but only uncached input tokens (2), and the
+Codex adapter reports no tokens at all, so token-based cost cannot yet be
+budgeted from these adapters. Successful calls record the model's own duration;
+failed calls record pilot-side wall time, which includes the disposable
+worktree setup.
+
+**Provider limits and risks observed.**
+
+- *Read scope is not enforced inside a colleague's own turn.* Both CLIs ran in a
+  disposable worktree with their read-only modes (no writes, and the worktree
+  stayed clean), but the Codex advisor cited `STATUS.md`, which is outside the
+  grants. The grants limit plan tasks, not what a model reads while advising.
+  HU-04 should decide whether turns need a sparse worktree that contains only
+  the granted paths.
+- *Self-recommendation.* The advisor recommended itself in 3 of 6 runs (both
+  directions) with plausible but self-serving reasons, such as "less likely to
+  modify files". Owner confirmation stays necessary, and a neutral or second
+  advisor is worth considering for AD-01.
+- *Output language.* Codex wrote one plan rationale in Spanish (from its own
+  user configuration), so rationale language is not controlled.
+- *No quota signal.* In standalone mode provider readiness and quota are
+  assumed and failures surface only as call errors; Huo's quota signals
+  (AD-01) remain the source of truth.
+
 ## Verification
 
 `pytest -q tests/test_workflow.py` covers folder and resource-free plans, invalid
@@ -391,3 +455,11 @@ conflicting job/result IDs, restart recovery without duplicate submission,
 `Stop` cancellation and unseen-key fencing, duck-typed `HuoBridgeClient`
 compatibility without importing `baton`, and untouched standalone demo and
 deliberation execution.
+
+`pytest -q tests/test_workflow_pilot.py` verifies the pilot offline with
+scripted colleagues: agreed handoff with no owner callback, declined and
+retained handoffs, owner override, refusal of non-read or out-of-scope plans
+before installation, owner refusals, provider failure and invalid output
+fail-closed, the two-family and read-grant requirements, report export and
+journal replay, the CLI refusal and the lead prompt regressions found in the
+real runs.

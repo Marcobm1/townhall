@@ -1,0 +1,656 @@
+{
+  "report": {
+    "calls": [
+      {
+        "duration_seconds": 4.718,
+        "error": "",
+        "error_kind": "",
+        "model": "sonnet",
+        "ok": true,
+        "participant_id": "claude",
+        "phase": "lead_recommend",
+        "provider": "claude-code",
+        "rationale": "The task is a read-only document review: compare statements across README.md, docs/architecture.md and docs/orchestration-journal.md, find contradictions and cite file paths. This is mostly careful reading and cross-referencing, with no code changes. Claude is a good fit for long-context comparison and precise, cited findings, and it has no need to write or run anything. The read-only constraint also suits a lead who sticks to reading and reporting.",
+        "tokens_in": 2,
+        "tokens_out": 161
+      },
+      {
+        "duration_seconds": 11.338,
+        "error": "",
+        "error_kind": "",
+        "model": "sonnet",
+        "ok": true,
+        "participant_id": "claude",
+        "phase": "lead_plan",
+        "provider": "claude-code",
+        "rationale": "Three independent read-only extraction tasks gather the claims in README.md, docs/architecture.md and docs/orchestration-journal.md. A final task compares them and lists up to five disagreements, citing the files compared. Every capability is a read_artifact grant inside the allowed scopes, and no output declares an artifact.",
+        "tokens_in": 2,
+        "tokens_out": 1696
+      },
+      {
+        "duration_seconds": 4.415,
+        "error": "",
+        "error_kind": "",
+        "model": "sonnet",
+        "ok": true,
+        "participant_id": "claude",
+        "phase": "lead_handoff_offer",
+        "provider": "claude-code",
+        "rationale": "The mandate is read-only and all four tasks (read README, read architecture, read journal, compare docs) are still pending. Nothing has been attempted, so a handoff loses no work. The compare_docs phase is a cross-checking step, and an independent model family (codex) can give a perspective that differs from mine. The grants cover only README.md and docs/, so the successor has the same narrow read-only access and no wider authority. A short TTL limits how long the offer stays open if it isn't accepted.",
+        "tokens_in": 2,
+        "tokens_out": 200
+      },
+      {
+        "duration_seconds": 5.322,
+        "error": "",
+        "error_kind": "",
+        "model": "gpt-6-luna",
+        "ok": true,
+        "participant_id": "codex",
+        "phase": "lead_handoff_decide",
+        "provider": "codex",
+        "rationale": "The offer preserves the narrow read-only mandate and grants, and all tasks remain unattempted. The sequence advance is expected because recording the offer itself advances the journal.",
+        "tokens_in": 0,
+        "tokens_out": 0
+      }
+    ],
+    "confirmed_lead_id": "claude",
+    "failure": "",
+    "failure_stage": "",
+    "final_lead_epoch": 2,
+    "final_lead_id": "codex",
+    "final_state": "cancelled",
+    "handoff_offered": true,
+    "handoff_outcome": "accepted",
+    "objective_id": "pilot-20261201T143325-29716e",
+    "owner_override": false,
+    "participants": [
+      {
+        "effort": "low",
+        "id": "claude",
+        "model": "sonnet",
+        "name": "claude",
+        "persona": "",
+        "provider": "claude-code",
+        "role": "member"
+      },
+      {
+        "effort": "low",
+        "id": "codex",
+        "model": "gpt-6-luna",
+        "name": "codex",
+        "persona": "",
+        "provider": "codex",
+        "role": "member"
+      }
+    ],
+    "per_provider": {
+      "claude-code": {
+        "calls": 3,
+        "failures": 0,
+        "seconds": 20.471,
+        "tokens_in": 6,
+        "tokens_out": 2057
+      },
+      "codex": {
+        "calls": 1,
+        "failures": 0,
+        "seconds": 5.322,
+        "tokens_in": 0,
+        "tokens_out": 0
+      }
+    },
+    "plan_rationale": "Three independent read-only extraction tasks gather the claims in README.md, docs/architecture.md and docs/orchestration-journal.md. A final task compares them and lists up to five disagreements, citing the files compared. Every capability is a read_artifact grant inside the allowed scopes, and no output declares an artifact.",
+    "plan_task_ids": [
+      "read_readme",
+      "read_architecture",
+      "read_journal",
+      "compare_docs"
+    ],
+    "recommended_lead_id": "claude",
+    "stage_reached": "handoff_resolved",
+    "succeeded": true,
+    "version": 1,
+    "wall_seconds": 27.109
+  },
+  "trace": {
+    "events": [
+      {
+        "actor_id": "owner",
+        "cause_id": null,
+        "kind": "objective_registered",
+        "payload": {
+          "constraints": [
+            "Read-only: never modify, create or delete files.",
+            "Stay inside the granted read scopes."
+          ],
+          "criteria": [
+            {
+              "criterion_id": "findings",
+              "verify": "Each finding cites the files it compares."
+            }
+          ],
+          "goal": "Review README.md and docs/architecture.md and list up to five statements that disagree with each other or with docs/orchestration-journal.md, citing file paths.",
+          "objective_id": "pilot-20261201T143325-29716e",
+          "owner_id": "owner",
+          "resources": [
+            {
+              "key": "townhall",
+              "kind": "repository"
+            }
+          ],
+          "version": 1
+        },
+        "reason": "Owner registered the read-only pilot objective.",
+        "sequence": 1,
+        "timestamp": "2026-12-01T14:33:25.577602+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "lead_recommended",
+        "payload": {
+          "candidates": [
+            "claude",
+            "codex"
+          ],
+          "lead_id": "claude",
+          "objective_id": "pilot-20261201T143325-29716e",
+          "reason": "claude recommended claude: The task is a read-only document review: compare statements across README.md, docs/architecture.md and docs/orchestration-journal.md, find contradictions and cite file paths. This is mostly careful reading and cross-referencing, with no code changes. Claude is a good fit for long-context comparison and precise, cited findings, and it has no need to write or run anything. The read-only constraint also suits a lead who sticks to reading and reporting.",
+          "recommendation_id": "pilot-20261201T143325-29716e:rec-1",
+          "version": 1
+        },
+        "reason": "claude recommended claude: The task is a read-only document review: compare statements across README.md, docs/architecture.md and docs/orchestration-journal.md, find contradictions and cite file paths. This is mostly careful reading and cross-referencing, with no code changes. Claude is a good fit for long-context comparison and precise, cited findings, and it has no need to write or run anything. The read-only constraint also suits a lead who sticks to reading and reporting.",
+        "sequence": 2,
+        "timestamp": "2026-12-01T14:33:30.599305+00:00"
+      },
+      {
+        "actor_id": "owner",
+        "cause_id": "pilot-20261201T143325-29716e:rec-1",
+        "kind": "lead_confirmed",
+        "payload": {
+          "decision_id": "pilot-20261201T143325-29716e:confirm-1",
+          "epoch": 1,
+          "lead_id": "claude",
+          "recommendation_id": "pilot-20261201T143325-29716e:rec-1"
+        },
+        "reason": "Owner confirmed initial lead claude at epoch 1.",
+        "sequence": 3,
+        "timestamp": "2026-12-01T14:33:30.606911+00:00"
+      },
+      {
+        "actor_id": "claude",
+        "cause_id": null,
+        "kind": "plan_installed",
+        "payload": {
+          "completion": [
+            {
+              "criterion_id": "findings",
+              "outputs": [
+                {
+                  "output_id": "findings_report",
+                  "task_id": "compare_docs"
+                }
+              ]
+            }
+          ],
+          "lead_epoch": 1,
+          "objective_id": "pilot-20261201T143325-29716e",
+          "parent_revision": null,
+          "proposer_id": "claude",
+          "revision": 1,
+          "tasks": [
+            {
+              "capabilities": [
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "README.md"
+                }
+              ],
+              "criteria": [
+                {
+                  "criterion_id": "readme_extracted",
+                  "output_id": "readme_claims",
+                  "verify": "Claims from README.md are listed with section references."
+                }
+              ],
+              "depends_on": [],
+              "inputs": [
+                {
+                  "path": "README.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                }
+              ],
+              "instruction": "Read README.md and list its concrete factual statements (components, flows, names, states, commands, guarantees), each with a section reference. Do not modify anything.",
+              "objective_id": "pilot-20261201T143325-29716e",
+              "outputs": [
+                {
+                  "artifact": null,
+                  "output_id": "readme_claims"
+                }
+              ],
+              "task_id": "read_readme",
+              "version": 1
+            },
+            {
+              "capabilities": [
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "docs/architecture.md"
+                }
+              ],
+              "criteria": [
+                {
+                  "criterion_id": "architecture_extracted",
+                  "output_id": "architecture_claims",
+                  "verify": "Claims from docs/architecture.md are listed with section references."
+                }
+              ],
+              "depends_on": [],
+              "inputs": [
+                {
+                  "path": "docs/architecture.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                }
+              ],
+              "instruction": "Read docs/architecture.md and list its concrete factual statements (components, flows, names, states, guarantees), each with a section reference. Do not modify anything.",
+              "objective_id": "pilot-20261201T143325-29716e",
+              "outputs": [
+                {
+                  "artifact": null,
+                  "output_id": "architecture_claims"
+                }
+              ],
+              "task_id": "read_architecture",
+              "version": 1
+            },
+            {
+              "capabilities": [
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "docs/orchestration-journal.md"
+                }
+              ],
+              "criteria": [
+                {
+                  "criterion_id": "journal_extracted",
+                  "output_id": "journal_claims",
+                  "verify": "Claims from docs/orchestration-journal.md are listed with references."
+                }
+              ],
+              "depends_on": [],
+              "inputs": [
+                {
+                  "path": "docs/orchestration-journal.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                }
+              ],
+              "instruction": "Read docs/orchestration-journal.md and list its concrete factual statements and decisions (components, flows, names, states, guarantees), each with a heading or entry reference. Do not modify anything.",
+              "objective_id": "pilot-20261201T143325-29716e",
+              "outputs": [
+                {
+                  "artifact": null,
+                  "output_id": "journal_claims"
+                }
+              ],
+              "task_id": "read_journal",
+              "version": 1
+            },
+            {
+              "capabilities": [
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "README.md"
+                },
+                {
+                  "operation": "read_artifact",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "scope": "docs/"
+                }
+              ],
+              "criteria": [
+                {
+                  "criterion_id": "findings",
+                  "output_id": "findings_report",
+                  "verify": "Each finding cites the files it compares."
+                }
+              ],
+              "depends_on": [
+                "read_readme",
+                "read_architecture",
+                "read_journal"
+              ],
+              "inputs": [
+                {
+                  "path": "README.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                },
+                {
+                  "path": "docs/architecture.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                },
+                {
+                  "path": "docs/orchestration-journal.md",
+                  "resource": {
+                    "key": "townhall",
+                    "kind": "repository"
+                  },
+                  "snapshot": null
+                }
+              ],
+              "instruction": "Compare the extracted claims from README.md, docs/architecture.md and docs/orchestration-journal.md. Report up to five statements that disagree with each other or with the journal. For each, cite the file paths and quote the conflicting statements. Re-read the sources only to confirm quotes. Do not modify anything.",
+              "objective_id": "pilot-20261201T143325-29716e",
+              "outputs": [
+                {
+                  "artifact": null,
+                  "output_id": "findings_report"
+                }
+              ],
+              "task_id": "compare_docs",
+              "version": 1
+            }
+          ],
+          "version": 1
+        },
+        "reason": "Lead rationale: Three independent read-only extraction tasks gather the claims in README.md, docs/architecture.md and docs/orchestration-journal.md. A final task compares them and lists up to five disagreements, citing the files compared. Every capability is a read_artifact grant inside the allowed scopes, and no output declares an artifact.",
+        "sequence": 4,
+        "timestamp": "2026-12-01T14:33:42.239859+00:00"
+      },
+      {
+        "actor_id": "owner",
+        "cause_id": null,
+        "kind": "mandate_installed",
+        "payload": {
+          "allowed_replanning": false,
+          "approved_by": "owner",
+          "decision_id": "pilot-20261201T143325-29716e:mandate-gate-1",
+          "eligible_providers": [
+            {
+              "data_classes": [
+                "public"
+              ],
+              "provider_id": "claude",
+              "role": "lead"
+            },
+            {
+              "data_classes": [
+                "public"
+              ],
+              "provider_id": "codex",
+              "role": "lead"
+            }
+          ],
+          "expires_at": "2026-12-01T15:03:42.245083+00:00",
+          "gate_decision": {
+            "decision_id": "pilot-20261201T143325-29716e:mandate-gate-1",
+            "digest": "0bef477e8f855fd0fa73fc9e3e049ba6c5ed9d515119975e8fb08df70c69a1b2",
+            "expires_at": "2026-12-01T14:43:42.245083+00:00",
+            "mandate_revision": 1,
+            "objective_id": "pilot-20261201T143325-29716e",
+            "owner_id": "owner"
+          },
+          "grants": [
+            {
+              "operation": "read_artifact",
+              "resource": {
+                "key": "townhall",
+                "kind": "repository"
+              },
+              "scope": "README.md"
+            },
+            {
+              "operation": "read_artifact",
+              "resource": {
+                "key": "townhall",
+                "kind": "repository"
+              },
+              "scope": "docs/"
+            }
+          ],
+          "limits": {
+            "cost": {
+              "lead_turns": 10
+            },
+            "max_attempts_per_task": 1,
+            "max_concurrent_attempts": 1,
+            "max_plan_revisions": 2,
+            "max_seconds_per_attempt": 600,
+            "max_tasks": 4,
+            "max_turns_per_attempt": 1
+          },
+          "mandate_id": "pilot-20261201T143325-29716e:mandate",
+          "mandatory_gates": [],
+          "objective_id": "pilot-20261201T143325-29716e",
+          "plan_revision": 1,
+          "revision": 1,
+          "version": 1
+        },
+        "reason": "Owner approved the mandate.",
+        "sequence": 5,
+        "timestamp": "2026-12-01T14:33:42.248495+00:00"
+      },
+      {
+        "actor_id": "claude",
+        "cause_id": null,
+        "kind": "handoff_offered",
+        "payload": {
+          "checkpoint_sequence": 5,
+          "expected_epoch": 1,
+          "expires_at": "2026-12-01T14:35:46.957152+00:00",
+          "incoming_lead_id": "codex",
+          "mandate_revision": 1,
+          "objective_id": "pilot-20261201T143325-29716e",
+          "offer_id": "pilot-20261201T143325-29716e:handoff-1",
+          "outgoing_lead_id": "claude",
+          "plan_revision": 1,
+          "reason": "The mandate is read-only and all four tasks (read README, read architecture, read journal, compare docs) are still pending. Nothing has been attempted, so a handoff loses no work. The compare_docs phase is a cross-checking step, and an independent model family (codex) can give a perspective that differs from mine. The grants cover only README.md and docs/, so the successor has the same narrow read-only access and no wider authority. A short TTL limits how long the offer stays open if it isn't accepted.",
+          "version": 1
+        },
+        "reason": "The mandate is read-only and all four tasks (read README, read architecture, read journal, compare docs) are still pending. Nothing has been attempted, so a handoff loses no work. The compare_docs phase is a cross-checking step, and an independent model family (codex) can give a perspective that differs from mine. The grants cover only README.md and docs/, so the successor has the same narrow read-only access and no wider authority. A short TTL limits how long the offer stays open if it isn't accepted.",
+        "sequence": 6,
+        "timestamp": "2026-12-01T14:33:46.960600+00:00"
+      },
+      {
+        "actor_id": "codex",
+        "cause_id": "pilot-20261201T143325-29716e:handoff-1",
+        "kind": "handoff_resolved",
+        "payload": {
+          "decision": {
+            "accepted": true,
+            "objective_id": "pilot-20261201T143325-29716e",
+            "observed_sequence": 6,
+            "offer_id": "pilot-20261201T143325-29716e:handoff-1",
+            "reason": "The offer preserves the narrow read-only mandate and grants, and all tasks remain unattempted. The sequence advance is expected because recording the offer itself advances the journal.",
+            "successor_id": "codex",
+            "version": 1
+          },
+          "new_epoch": 2,
+          "offer_id": "pilot-20261201T143325-29716e:handoff-1",
+          "outcome": "accepted",
+          "pause_workflow": false
+        },
+        "reason": "The offer preserves the narrow read-only mandate and grants, and all tasks remain unattempted. The sequence advance is expected because recording the offer itself advances the journal.",
+        "sequence": 7,
+        "timestamp": "2026-12-01T14:33:52.631522+00:00"
+      },
+      {
+        "actor_id": "owner",
+        "cause_id": null,
+        "kind": "workflow_state_changed",
+        "payload": {
+          "state": "stopping"
+        },
+        "reason": "Owner requested Stop.",
+        "sequence": 8,
+        "timestamp": "2026-12-01T14:33:52.643866+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "task_state_changed",
+        "payload": {
+          "state": "cancelled",
+          "task_id": "read_readme"
+        },
+        "reason": "Withdrawn on Stop.",
+        "sequence": 9,
+        "timestamp": "2026-12-01T14:33:52.652600+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "task_state_changed",
+        "payload": {
+          "state": "cancelled",
+          "task_id": "read_architecture"
+        },
+        "reason": "Withdrawn on Stop.",
+        "sequence": 10,
+        "timestamp": "2026-12-01T14:33:52.658963+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "task_state_changed",
+        "payload": {
+          "state": "cancelled",
+          "task_id": "read_journal"
+        },
+        "reason": "Withdrawn on Stop.",
+        "sequence": 11,
+        "timestamp": "2026-12-01T14:33:52.665513+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "task_state_changed",
+        "payload": {
+          "state": "cancelled",
+          "task_id": "compare_docs"
+        },
+        "reason": "Withdrawn on Stop.",
+        "sequence": 12,
+        "timestamp": "2026-12-01T14:33:52.672954+00:00"
+      },
+      {
+        "actor_id": "pilot-coordinator",
+        "cause_id": null,
+        "kind": "workflow_state_changed",
+        "payload": {
+          "state": "cancelled"
+        },
+        "reason": "Stop reconciled all outstanding attempts.",
+        "sequence": 13,
+        "timestamp": "2026-12-01T14:33:52.680744+00:00"
+      }
+    ],
+    "objective": {
+      "constraints": [
+        "Read-only: never modify, create or delete files.",
+        "Stay inside the granted read scopes."
+      ],
+      "criteria": [
+        {
+          "criterion_id": "findings",
+          "verify": "Each finding cites the files it compares."
+        }
+      ],
+      "goal": "Review README.md and docs/architecture.md and list up to five statements that disagree with each other or with docs/orchestration-journal.md, citing file paths.",
+      "objective_id": "pilot-20261201T143325-29716e",
+      "owner_id": "owner",
+      "resources": [
+        {
+          "key": "townhall",
+          "kind": "repository"
+        }
+      ],
+      "version": 1
+    },
+    "summary": {
+      "attempts": [],
+      "budgets": {
+        "lead_turns": {
+          "reserved": 0,
+          "spent": 0
+        }
+      },
+      "events_total": 13,
+      "handoffs": [
+        {
+          "checkpoint_sequence": 5,
+          "closed_reason": "The offer preserves the narrow read-only mandate and grants, and all tasks remain unattempted. The sequence advance is expected because recording the offer itself advances the journal.",
+          "committed_epoch": 2,
+          "expected_epoch": 1,
+          "incoming_lead_id": "codex",
+          "offer_id": "pilot-20261201T143325-29716e:handoff-1",
+          "outcome": "accepted",
+          "outgoing_lead_id": "claude",
+          "reason": "The mandate is read-only and all four tasks (read README, read architecture, read journal, compare docs) are still pending. Nothing has been attempted, so a handoff loses no work. The compare_docs phase is a cross-checking step, and an independent model family (codex) can give a perspective that differs from mine. The grants cover only README.md and docs/, so the successor has the same narrow read-only access and no wider authority. A short TTL limits how long the offer stays open if it isn't accepted."
+        }
+      ],
+      "lead_epoch": 2,
+      "lead_id": "codex",
+      "lead_recommendation": {
+        "candidates": [
+          "claude",
+          "codex"
+        ],
+        "lead_id": "claude",
+        "objective_id": "pilot-20261201T143325-29716e",
+        "reason": "claude recommended claude: The task is a read-only document review: compare statements across README.md, docs/architecture.md and docs/orchestration-journal.md, find contradictions and cite file paths. This is mostly careful reading and cross-referencing, with no code changes. Claude is a good fit for long-context comparison and precise, cited findings, and it has no need to write or run anything. The read-only constraint also suits a lead who sticks to reading and reporting.",
+        "recommendation_id": "pilot-20261201T143325-29716e:rec-1",
+        "version": 1
+      },
+      "mandate_revision": 1,
+      "plan_revision": 1,
+      "rejected_proposals": [],
+      "state": "cancelled",
+      "task_states": {
+        "compare_docs": "cancelled",
+        "read_architecture": "cancelled",
+        "read_journal": "cancelled",
+        "read_readme": "cancelled"
+      }
+    },
+    "version": 1
+  }
+}
