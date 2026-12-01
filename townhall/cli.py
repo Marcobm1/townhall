@@ -1,4 +1,4 @@
-"""Command-line interface for Town Hall (`townhall run|demo|serve|schedule|adapters|list|show|export`)."""
+"""Command-line interface for Town Hall."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .adapter import DemoAdapter
 from .cli_adapters import build_default_adapters, discover_adapters
+from .doctor import print_diagnostics
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent
 from .scheduler import TownHallScheduler
@@ -124,6 +125,8 @@ def build_parser() -> argparse.ArgumentParser:
     s_tick.add_argument("--demo", action="store_true", help="Use offline DemoAdapter.")
 
     sub.add_parser("adapters", help="Show which local AI CLIs are detected on this computer.")
+    doctor = sub.add_parser("doctor", help="Check local CLI versions and Git status without running a model.")
+    doctor.add_argument("--workspace", type=Path, default=Path("."), help="Folder to inspect (default: current directory).")
 
     ls = sub.add_parser("list", help="List saved Town Hall sessions.")
     ls.add_argument("--limit", type=int, default=20)
@@ -195,6 +198,9 @@ def _handle_schedule(args: argparse.Namespace, store: TownHallStore) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.cmd == "doctor":
+        print_diagnostics(args.workspace)
+        return 0
     if args.cmd == "adapters":
         found = discover_adapters()
         for name, path in found.items():

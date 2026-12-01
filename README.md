@@ -47,6 +47,7 @@ townhall demo "Review the project homepage and decide what is missing"
 
 # 2. Check which real CLIs are detected locally (claude, codex, agy, opencode)
 townhall adapters
+townhall doctor --workspace /path/to/repo  # CLI versions and Git status, no model call
 
 # 3. Run a real read-only Town Hall over a git repository (uses a disposable detached worktree)
 townhall run "Review the project status and list what is missing" --workspace /path/to/repo
@@ -71,7 +72,11 @@ townhall export <session-id> -o report.md
 pip install -e ".[dev]"
 ruff check townhall tests
 pytest -q
+python -m build
 ```
+
+The build produces a source archive and an installable wheel in `dist/`.
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 See [docs/architecture.md](docs/architecture.md) for the design, security model
 (read-only + disposable worktrees), and roadmap (Phases 1–4).
