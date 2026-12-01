@@ -4,8 +4,8 @@ status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
 next: Workflow models, validated dependency graph and SQLite journal
-updated: 2026-11-30
-updated_by: claude-code
+updated: 2026-12-01
+updated_by: human
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -29,7 +29,7 @@ links:
 - [x] [DS-01] 2026-11-30 Inventory reusable components and define orchestration boundaries ([inventory](docs/orchestration-inventory.md))
 - [x] [DS-02] 2026-11-30 Specify workflow contracts, task states and evidence ([contracts](docs/orchestration-contracts.md)) (after: DS-01)
 - [x] [DS-03] 2026-11-30 Design permission, approval and provider policy ([policy](docs/orchestration-policy.md)) (after: DS-01)
-- [ ] [DS-04] (Marco) Approve architecture and autonomy boundaries (after: DS-02, DS-03)
+- [x] [DS-04] 2026-12-01 (Marco) Approve architecture and autonomy boundaries (after: DS-02, DS-03)
   Confirm contracts, mandate scope, handoff protocol, isolation, budgets and pilot tools against the four product requirements. Record decisions before real writes.
 
 ### Offline orchestration core (CO)
