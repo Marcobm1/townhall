@@ -3,7 +3,7 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Real read-only lead adapter
+next: Evidence-based reviews and council bridge
 updated: 2026-12-01
 updated_by: antigravity
 open_source: true
@@ -18,16 +18,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: AI-01: read-only lead adapter over CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales ([journal](docs/orchestration-journal.md#ai-01-read-only-lead-adapter)).
 - 2026-12-01: CO-05: deterministic offline demo (repo + work folder), CLI `workflow-demo`, JSON/Markdown trace export and regression tests ([journal](docs/orchestration-journal.md#co-05-offline-demo-and-exported-trace)).
 - 2026-12-01: CO-04: initial lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
-- 2026-11-27: Resilience and Windows hardening after the first live debate: guest fallback, prompt budget, immediate cancel ([detail](docs/history.md)).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
 ### Real colleagues, read-only (AI)
-- [ ] [AI-01] Real read-only lead adapter (after: CO-02, DS-04)
-  Reuse the read-only CLI adapters to let a real model propose plans and handoffs as validated structured output. Test invalid output, unavailable provider and the recorded lead rationale.
-  Recommended: claude-code, opus, high
 - [ ] [AI-02] Evidence-based reviews and council bridge (after: AI-01, CO-04)
   Bounded independent review, or an optional Town Hall council, on a plan or result; record disagreement and require evidence. Test false success and reviewer failure.
   Recommended: codex, gpt-6.2-sol, high
@@ -71,6 +68,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-12-01 (antigravity): AI-01 refuses edit-capable providers (`gemini`) on unisolated non-repo workspaces and binds authoritative workflow IDs/epochs outside model JSON ([journal](docs/orchestration-journal.md#ai-01-read-only-lead-adapter)).
 - 2026-12-01 (antigravity): CO-04 tracks active lead/epoch separately from plan revision, supersedes competing offers on epoch change, and records rejected amendments as notes ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 - 2026-12-01 (codex): CO-03 binds owner gates to a digest and records their use in the journal. Fake job deadlines and turns persist across restart ([journal](docs/orchestration-journal.md#co-03-offline-mandate-and-limits)).
 - 2026-12-01 (codex): CO-02 stores fake host admissions in the same SQLite file as the journal to exercise restart, duplicate delivery and Stop offline ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)).
@@ -78,12 +76,11 @@ links:
 - 2026-11-30 (claude-code): DS-03 proposes default-deny `(operation, resource, scope)` grants, fail-closed provider and cost signals, owner gates for expansion and side effects, host re-checks at enqueue and start ([policy](docs/orchestration-policy.md)).
 - 2026-11-30 (codex): DS-02 proposes a stable key per work attempt, criterion-level evidence for acceptance and an epoch check for agreed lead transfers ([contracts](docs/orchestration-contracts.md)).
 - 2026-11-30 (codex): For managed objectives, Town Hall owns workflow dispatch and acceptance. Huo owns worker execution and reports its outcome ([DS-01](docs/orchestration-inventory.md)).
-- 2026-11-30 (Marco): Accepted the revised orchestration roadmap: reuse Huo's chat workers and sandbox, general work inside the Huo phase, earlier read-only real pilot, 21 tasks ([plan](docs/orchestration-plan.md#revision-2026-11-30)).
 
 ## Log
+- 2026-12-01 (antigravity): AI-01 added ReadOnlyLeadAdapter reusing read-only CLI/HTTP adapters with strict JSON validation, workspace isolation guard and recorded rationales.
 - 2026-12-01 (antigravity): CO-05 added deterministic repo and work-folder offline demo, CLI `workflow-demo`, JSON/Markdown trace export and regression tests; deliberation tests unchanged.
 - 2026-12-01 (antigravity): CO-04 added lead recommendation/confirmation, epoch-fenced agreed handoffs, owner override and bounded in-mandate replanning; removed accidental (Marco) on AI-01 and reopened RL-03.
 - 2026-12-01 (codex): Synced Baton's STATUS.md size rule (GN-73) and compacted the dashboard; baton check passed without warnings.
 - 2026-12-01 (codex): CO-03 enforced offline mandate scope, approval, retries and budgets, with synthetic DS-03 regression tests.
 - 2026-12-01 (codex): CO-02 added bounded scheduling, fake review and Stop, with offline tests for branch failures, concurrent writers and restart without duplicate jobs.
-- 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
