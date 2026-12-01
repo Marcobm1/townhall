@@ -3,7 +3,7 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Orchestration interface in Huo's Town Hall page
+next: Independent audit of permissions and recovery
 updated: 2026-12-01
 updated_by: claude-code
 open_source: true
@@ -19,18 +19,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: HU-03: orchestration interface on Huo's `/townhall` page, tested for a repository and a work folder ([baton #171](https://github.com/Marcobm1/baton/pull/171), [#173](https://github.com/Marcobm1/baton/pull/173)).
 - 2026-12-01: RL-02: release guide with install/demo/export, permission warnings, threat model, secrets, licenses, limitations and rollback; loopback web UI now blocks DNS rebinding ([release guide](docs/release.md)).
 - 2026-12-01: RL-01: standalone host copies approved work-folder artifacts with per-attempt isolation and SHA-256 evidence ([journal](docs/orchestration-journal.md#rl-01-standalone-execution-backend)).
-- 2026-12-01: AI-03: read-only pilot with Claude Code and Codex; agreed handoffs in both directions without a human click, four prompt/contract bugs fixed ([journal](docs/orchestration-journal.md#ai-03-read-only-pilot-with-two-model-families)).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
 ### Huo execution, repo and non-repo (HU)
-- [ ] [HU-03] Orchestration interface in Huo's Town Hall page (after: HU-02)
-  Build the objective/workspace form, lead and mandate approvals, live DAG/evidence, handoffs, override and Stop on the [existing policy bridge](https://github.com/Marcobm1/baton/pull/170).
-  Test a repository and a work folder, including auth, CSRF, XSS, SSE and mobile.
-  Repo: Marcobm1/baton
-  Recommended: claude-code, opus, high
 - [ ] [HU-04] Independent audit of permissions and recovery (after: HU-03, AI-03)
   Review both repos; adversarial tests for policy bypass, malicious results, stale approvals, races, restart, duplicates, missing quotas. Record blockers; no write pilot before they close.
   Include AI-03 findings: read grants do not limit what a colleague reads in its own turn; token/cost reporting gaps.
@@ -60,9 +55,9 @@ links:
 - 2026-12-01 (antigravity): CO-04 tracks active lead/epoch separately from plan revision, supersedes competing offers on epoch change, and records rejected amendments as notes ([journal](docs/orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)).
 
 ## Log
+- 2026-12-01 (claude-code): HU-03 closed after baton PRs #171 and #173; it had stayed open here and was run three times (#172 closed as a duplicate).
 - 2026-12-01 (claude-code): RL-02 added `docs/release.md` and `SECURITY.md`, a DNS-rebinding `Host` check in `townhall serve`, CLI warnings for non-loopback binds and unisolated workspaces, and tests; wheel built and smoke-tested.
 - 2026-12-01 (codex): RL-01 added the standalone host client with exact owner authorization, transactional copies, scoped evidence and refusal/recovery tests.
 - 2026-12-01 (claude-code): AI-03 added `townhall workflow-pilot` (`workflow_pilot.py`), ran 6 real Claude Code/Codex pilots (2 full handoffs, 4 fail-closed stops), fixed lead prompt shapes/TTL/checkpoint wording, saved evidence in `docs/pilots/ai-03/`.
 - 2026-12-01 (antigravity): HU-02 added `townhall/workflow_host.py` (`HostRunnerAdapter`, `HuoBridgeClient`, versioned `HostObservation`/`HostEvidencePayload`), generalized `WorkflowCoordinator` reconciliation, and verified restart/Stop/evidence/standalone tests.
 - 2026-12-01 (antigravity): HU-01 completed in `Marcobm1/baton` (PR #170, `2c0a98a`): `PolicyExecutionBridge` on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6, dedup, cancellation and CH-07 thread fence.
-- 2026-12-01 (antigravity): AI-02 added EvidenceReviewer, authorized evidence readers, anti-false-success checks and Town Hall council bridge with persisted sessions and recorded disagreements.

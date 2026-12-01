@@ -34,6 +34,7 @@ to these IDs; agents do not need to read it.
 ### Huo execution, repo and non-repo (HU)
 - [x] [HU-01] 2026-12-01 Policy-aware execution bridge on Huo's queue (after: CO-05, DS-04)
 - [x] [HU-02] 2026-12-01 Connect Town Hall to the host runner and reconcile results ([journal](orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)) (after: HU-01, AI-02)
+- [x] [HU-03] 2026-12-01 Orchestration interface in Huo's Town Hall page ([baton PR #171](https://github.com/Marcobm1/baton/pull/171), [work-folder tests #173](https://github.com/Marcobm1/baton/pull/173)) (after: HU-02)
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)
