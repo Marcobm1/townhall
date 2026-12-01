@@ -15,10 +15,7 @@ to these IDs; agents do not need to read it.
 - [x] [CO-01] 2026-12-01 Workflow models, validated dependency graph and SQLite journal ([journal](orchestration-journal.md)) (after: DS-02)
 - [x] [CO-02] 2026-12-01 Coordinator loop with fake colleagues ([journal](orchestration-journal.md#co-02-offline-coordinator)) (after: CO-01)
 - [x] [CO-03] 2026-12-01 Mandate, budgets, retries and approval gates ([journal](orchestration-journal.md#co-03-offline-mandate-and-limits)) (after: CO-02, DS-03)
-
-### Later: adaptive selection and release (RL)
-- [x] [RL-03] 2026-11-30 (Marco) Decide whether to publish the orchestration release (after: RL-02, AD-01)
-  Review usefulness and safety evidence; publish only with explicit approval.
+- [x] [CO-04] 2026-12-01 Lead recommendation, agreed handoff and bounded replanning ([journal](orchestration-journal.md#co-04-lead-recommendation-handoff-and-bounded-replanning)) (after: CO-03)
 
 ### Existing deliberation and release work (GN)
 - [x] [GN-01] 2026-11-27 Phase 1: architecture, core engine, Borda guest picker, budgets, SQLite store, CLI and tests ([detail](history.md))

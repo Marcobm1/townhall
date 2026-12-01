@@ -6,7 +6,18 @@ import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 
-from .workflow import AttemptRequest, Capability, Mandate, Operation, Plan, Task, require_integer, require_text
+from .workflow import (
+    AttemptRequest,
+    Capability,
+    Mandate,
+    Objective,
+    Operation,
+    Plan,
+    Task,
+    require_integer,
+    require_text,
+    validate_plan,
+)
 
 _PATH_OPERATIONS = {Operation.READ_ARTIFACT, Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT}
 _WRITE_OPERATIONS = {Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT}
@@ -120,10 +131,19 @@ def write_conflict(first: Task, second: Task) -> bool:
     return False
 
 
+def mandate_covers_plan(plan: Plan | None, mandate: Mandate | None) -> bool:
+    """An active mandate covers its approved plan and, if allowed, later in-mandate revisions."""
+    if plan is None or mandate is None:
+        return False
+    return mandate.plan_revision == plan.revision or (
+        mandate.allowed_replanning and plan.revision >= mandate.plan_revision
+    )
+
+
 def mandate_denial(
     plan: Plan | None, mandate: Mandate | None, now: datetime, task_ids: set[str], *, revoked: bool = False,
 ) -> str | None:
-    if plan is None or mandate is None or mandate.plan_revision != plan.revision or revoked:
+    if not mandate_covers_plan(plan, mandate) or revoked:
         return "No active owner-approved mandate for the current plan."
     if now >= datetime.fromisoformat(mandate.expires_at):
         return "Mandate expired."
@@ -142,6 +162,40 @@ def mandate_denial(
     except ValueError as exc:
         return f"Invalid capability: {exc}."
     return None
+
+
+def amendment_denial(
+    objective: Objective,
+    current_plan: Plan | None,
+    proposed_plan: Plan,
+    mandate: Mandate | None,
+    now: datetime,
+    historical_task_ids: set[str],
+    *,
+    active_lead_id: str | None,
+    active_lead_epoch: int | None,
+    revoked: bool = False,
+    policy_hold: bool = False,
+) -> str | None:
+    """Check whether a lead-proposed plan amendment fits within the current mandate and epoch."""
+    if current_plan is None or mandate is None or revoked:
+        return "No active owner-approved mandate for replanning."
+    if policy_hold:
+        return "Workflow has an unresolved policy violation."
+    if not mandate.allowed_replanning:
+        return "Mandate does not allow autonomous replanning."
+    if active_lead_id is None or proposed_plan.proposer_id != active_lead_id:
+        return "Only the active lead can propose a plan amendment."
+    if active_lead_epoch is None or proposed_plan.lead_epoch != active_lead_epoch:
+        return "Plan amendment references a stale lead epoch."
+    if proposed_plan.parent_revision != current_plan.revision or proposed_plan.revision != current_plan.revision + 1:
+        return "Plan amendment must build on the current plan revision."
+    try:
+        validate_plan(objective, proposed_plan)
+    except ValueError as exc:
+        return f"Invalid plan amendment: {exc}."
+    all_ids = historical_task_ids | {task.task_id for task in proposed_plan.tasks}
+    return mandate_denial(proposed_plan, mandate, now, all_ids, revoked=revoked)
 
 
 def requires_mandate_gate(previous: Mandate | None, proposed: Mandate) -> bool:

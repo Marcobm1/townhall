@@ -16,6 +16,10 @@ from .workflow import (
     AttemptKey,
     AttemptRequest,
     BudgetBalance,
+    HandoffDecision,
+    HandoffOffer,
+    HandoffOutcome,
+    LeadRecommendation,
     Mandate,
     Objective,
     Plan,
@@ -30,6 +34,8 @@ from .workflow import (
 )
 from .workflow_policy import (
     GateDecision,
+    amendment_denial,
+    mandate_covers_plan,
     mandate_denial,
     needs_attempt_gate,
     requires_mandate_gate,
@@ -68,9 +74,14 @@ _MIGRATIONS = (
 
 class EventKind(StrEnum):
     OBJECTIVE_REGISTERED = "objective_registered"
+    LEAD_RECOMMENDED = "lead_recommended"
+    LEAD_CONFIRMED = "lead_confirmed"
+    LEAD_OVERRIDDEN = "lead_overridden"
     PLAN_INSTALLED = "plan_installed"
     MANDATE_INSTALLED = "mandate_installed"
     MANDATE_REVOKED = "mandate_revoked"
+    HANDOFF_OFFERED = "handoff_offered"
+    HANDOFF_RESOLVED = "handoff_resolved"
     ATTEMPT_APPROVED = "attempt_approved"
     WORKFLOW_STATE_CHANGED = "workflow_state_changed"
     TASK_STATE_CHANGED = "task_state_changed"
@@ -152,6 +163,15 @@ class AttemptApproval:
     decision: GateDecision
 
 
+@dataclass(frozen=True)
+class HandoffRecord:
+    offer: HandoffOffer
+    outcome: HandoffOutcome = HandoffOutcome.OPEN
+    decision: HandoffDecision | None = None
+    committed_epoch: int | None = None
+    closed_reason: str = ""
+
+
 @dataclass
 class WorkflowView:
     """A detached projection of one objective at a journal sequence."""
@@ -171,6 +191,10 @@ class WorkflowView:
     pending_gate: AttemptRequest | None = None
     approved_attempt: AttemptApproval | None = None
     policy_hold: bool = False
+    lead_recommendation: LeadRecommendation | None = None
+    lead_id: str | None = None
+    lead_epoch: int | None = None
+    handoffs: dict[str, HandoffRecord] = field(default_factory=dict)
 
     @property
     def plan(self) -> Plan | None:
@@ -181,13 +205,33 @@ class WorkflowView:
         return self.mandates.get(self.mandate_revision)
 
     @property
+    def active_lead_id(self) -> str | None:
+        if self.lead_id is not None:
+            return self.lead_id
+        return self.plan.proposer_id if self.plan is not None else None
+
+    @property
+    def active_lead_epoch(self) -> int | None:
+        if self.lead_epoch is not None:
+            return self.lead_epoch
+        return self.plan.lead_epoch if self.plan is not None else None
+
+    @property
     def mandate_revoked(self) -> bool:
         return self.mandate_revision in self.revoked_revisions
+
+    def mandate_covers_plan(self, plan: Plan | None = None, mandate: Mandate | None = None) -> bool:
+        return mandate_covers_plan(plan or self.plan, mandate or self.mandate)
 
     def mandate_denial(self, now: datetime, mandate: Mandate | None = None) -> str | None:
         task_ids = {task.task_id for plan in self.plans.values() for task in plan.tasks}
         return mandate_denial(self.plan, mandate or self.mandate, now, task_ids,
                               revoked=mandate is None and self.mandate_revoked)
+
+    def _supersede_open_handoffs(self, reason: str) -> None:
+        for offer_id, record in list(self.handoffs.items()):
+            if record.outcome == HandoffOutcome.OPEN:
+                self.handoffs[offer_id] = replace(record, outcome=HandoffOutcome.SUPERSEDED, closed_reason=reason)
 
     def _owner_decision(
         self, decision: GateDecision, record: Mandate | AttemptRequest, event: JournalEvent, revision: int,
@@ -212,7 +256,7 @@ class WorkflowView:
                     return task
         raise ValueError(f"unknown task in the active plan: {task_id!r}")
 
-    def _install_plan(self, plan: Plan) -> None:
+    def _check_plan_history(self, plan: Plan) -> dict[str, Task]:
         validate_plan(self.objective, plan)
         if plan.parent_revision != self.plan_revision or plan.revision != (self.plan_revision or 0) + 1:
             raise ValueError("plan must be the next revision of the active plan")
@@ -226,9 +270,16 @@ class WorkflowView:
         retained.update(task_id for task_id, state in self.task_states.items() if state == TaskState.ACCEPTED)
         if not retained <= proposed.keys():
             raise ValueError("an amendment must retain accepted and attempted tasks")
+        return proposed
+
+    def _install_plan(self, plan: Plan) -> None:
+        proposed = self._check_plan_history(plan)
         self.plans[plan.revision] = plan
         self.plan_revision = plan.revision
         self.task_states = {task_id: self.task_states.get(task_id, TaskState.PENDING) for task_id in proposed}
+        self.pending_gate = None
+        self.approved_attempt = None
+        self._supersede_open_handoffs("Superseded by a new plan revision.")
 
     def _install_mandate(self, mandate: Mandate) -> None:
         if mandate.objective_id != self.objective.objective_id or mandate.approved_by != self.objective.owner_id:
@@ -243,6 +294,7 @@ class WorkflowView:
         self.mandate_revision = mandate.revision
         self.pending_gate = None
         self.approved_attempt = None
+        self._supersede_open_handoffs("Superseded by a new mandate revision.")
         for unit in mandate.limits.cost:
             self.budgets.setdefault(unit, BudgetBalance())
 
@@ -330,6 +382,59 @@ class WorkflowView:
             case EventKind.OBJECTIVE_REGISTERED:
                 if self.sequence != 0:
                     raise ValueError("objective is already registered")
+            case EventKind.LEAD_RECOMMENDED:
+                if self.state != WorkflowState.NEW or self.lead_epoch is not None:
+                    raise ValueError("lead recommendation is only allowed before confirmation")
+                recommendation = LeadRecommendation.from_dict(data)
+                if recommendation.objective_id != self.objective.objective_id:
+                    raise ValueError("lead recommendation belongs to a different objective")
+                self.lead_recommendation = recommendation
+            case EventKind.LEAD_CONFIRMED:
+                if self.state != WorkflowState.NEW or self.lead_recommendation is None or self.lead_epoch is not None:
+                    raise ValueError("lead confirmation requires an open recommendation")
+                if event.actor_id != self.objective.owner_id:
+                    raise ValueError("only the authenticated workflow owner can confirm the initial lead")
+                recommendation_id = data["recommendation_id"]
+                lead_id = data["lead_id"]
+                decision_id = data["decision_id"]
+                epoch = data["epoch"]
+                if recommendation_id != self.lead_recommendation.recommendation_id:
+                    raise ValueError("confirmation does not match the active lead recommendation")
+                require_text(lead_id, "confirmed lead ID")
+                require_text(decision_id, "decision ID")
+                if epoch != 1:
+                    raise ValueError("initial confirmed lead must start at epoch 1")
+                if decision_id in self.used_decisions:
+                    raise ValueError("decision already used")
+                self.used_decisions.add(decision_id)
+                self.lead_id = lead_id
+                self.lead_epoch = epoch
+                self.state = WorkflowState.PLANNING
+            case EventKind.LEAD_OVERRIDDEN:
+                if event.actor_id != self.objective.owner_id:
+                    raise ValueError("only the authenticated workflow owner can override the lead")
+                if self.state in (
+                    WorkflowState.STOPPING, WorkflowState.COMPLETED, WorkflowState.FAILED, WorkflowState.CANCELLED,
+                ):
+                    raise ValueError("cannot override the lead on a stopping or closed workflow")
+                current_epoch = self.active_lead_epoch
+                if current_epoch is None:
+                    raise ValueError("cannot override lead before an initial lead exists")
+                lead_id = data["lead_id"]
+                decision_id = data["decision_id"]
+                epoch = data["epoch"]
+                require_text(lead_id, "override lead ID")
+                require_text(decision_id, "decision ID")
+                if epoch != current_epoch + 1:
+                    raise ValueError("lead override must advance the epoch by one")
+                if decision_id in self.used_decisions:
+                    raise ValueError("decision already used")
+                self.used_decisions.add(decision_id)
+                self.lead_id = lead_id
+                self.lead_epoch = epoch
+                self.pending_gate = None
+                self.approved_attempt = None
+                self._supersede_open_handoffs("Superseded by owner lead override.")
             case EventKind.PLAN_INSTALLED:
                 self._install_plan(Plan.from_dict(data))
             case EventKind.MANDATE_INSTALLED:
@@ -340,7 +445,7 @@ class WorkflowView:
                         raise ValueError("mandate must reference the gate decision ID")
                     self._owner_decision(decision, mandate, event, self.mandate_revision or mandate.revision)
                     self.policy_hold = False
-                    if self.state == WorkflowState.PAUSED:
+                    if self.state in (WorkflowState.PAUSED, WorkflowState.PLANNING):
                         self.state = WorkflowState.ACTIVE
                 self._install_mandate(mandate)
             case EventKind.MANDATE_REVOKED:
@@ -351,8 +456,66 @@ class WorkflowView:
                 self.revoked_revisions.add(self.mandate_revision)
                 self.pending_gate = None
                 self.approved_attempt = None
+                self._supersede_open_handoffs("Superseded by mandate revocation.")
                 if self.state == WorkflowState.ACTIVE:
                     self.state = WorkflowState.PAUSED
+            case EventKind.HANDOFF_OFFERED:
+                offer = HandoffOffer.from_dict(data)
+                if offer.objective_id != self.objective.objective_id:
+                    raise ValueError("handoff belongs to a different objective")
+                if offer.offer_id in self.handoffs:
+                    raise ValueError("duplicate handoff offer ID")
+                if offer.outgoing_lead_id != self.active_lead_id or offer.expected_epoch != self.active_lead_epoch:
+                    raise ValueError("handoff offer must match the active lead and epoch")
+                if offer.plan_revision != self.plan_revision or offer.mandate_revision != self.mandate_revision:
+                    raise ValueError("handoff offer must reference the active plan and mandate revisions")
+                if offer.checkpoint_sequence > self.sequence:
+                    raise ValueError("handoff checkpoint cannot be in the future")
+                self.handoffs[offer.offer_id] = HandoffRecord(offer)
+            case EventKind.HANDOFF_RESOLVED:
+                offer_id = data["offer_id"]
+                record = self.handoffs.get(offer_id)
+                if record is None:
+                    raise ValueError("unknown handoff offer")
+                if record.outcome != HandoffOutcome.OPEN:
+                    raise ValueError("handoff offer is already closed")
+                outcome = HandoffOutcome(data["outcome"])
+                if outcome in (HandoffOutcome.OPEN, HandoffOutcome.SUPERSEDED):
+                    raise ValueError("handoff resolution requires a terminal outcome")
+                raw_decision = data.get("decision")
+                decision = HandoffDecision.from_dict(raw_decision) if raw_decision is not None else None
+                offer = record.offer
+                if decision is not None:
+                    if (
+                        decision.offer_id != offer.offer_id
+                        or decision.objective_id != self.objective.objective_id
+                        or decision.successor_id != offer.incoming_lead_id
+                    ):
+                        raise ValueError("handoff decision does not match the offer")
+                    if decision.observed_sequence < offer.checkpoint_sequence or decision.observed_sequence > self.sequence:
+                        raise ValueError("handoff decision observed an invalid checkpoint sequence")
+                if outcome == HandoffOutcome.ACCEPTED:
+                    if decision is None or not decision.accepted:
+                        raise ValueError("accepted handoff requires explicit successor acceptance")
+                    if offer.outgoing_lead_id != self.active_lead_id or offer.expected_epoch != self.active_lead_epoch:
+                        raise ValueError("handoff offer references a stale lead or epoch")
+                    if offer.plan_revision != self.plan_revision or offer.mandate_revision != self.mandate_revision:
+                        raise ValueError("handoff offer references a stale plan or mandate revision")
+                    new_epoch = data.get("new_epoch")
+                    if new_epoch != offer.expected_epoch + 1:
+                        raise ValueError("accepted handoff must advance the lead epoch by one")
+                    self.handoffs[offer_id] = HandoffRecord(offer, HandoffOutcome.ACCEPTED, decision, new_epoch, event.reason)
+                    self._supersede_open_handoffs("Superseded by an accepted handoff for the same epoch.")
+                    self.lead_id = offer.incoming_lead_id
+                    self.lead_epoch = new_epoch
+                    self.pending_gate = None
+                    self.approved_attempt = None
+                else:
+                    if outcome == HandoffOutcome.DECLINED and (decision is None or decision.accepted):
+                        raise ValueError("declined handoff requires an explicit refusal")
+                    self.handoffs[offer_id] = HandoffRecord(offer, outcome, decision, None, event.reason)
+                    if data.get("pause_workflow") and self.state == WorkflowState.ACTIVE:
+                        self.state = WorkflowState.PAUSED
             case EventKind.ATTEMPT_APPROVED:
                 if self.state != WorkflowState.PAUSED or self.pending_gate is None:
                     raise ValueError("no attempt is waiting for approval")
@@ -364,6 +527,10 @@ class WorkflowView:
             case EventKind.WORKFLOW_STATE_CHANGED:
                 self.state = WorkflowState(data["state"])
                 self.pending_gate = AttemptRequest.from_dict(data["pending_gate"]) if "pending_gate" in data else None
+                if self.state in (
+                    WorkflowState.STOPPING, WorkflowState.CANCELLED, WorkflowState.COMPLETED, WorkflowState.FAILED,
+                ):
+                    self._supersede_open_handoffs("Closed by workflow state transition.")
             case EventKind.TASK_STATE_CHANGED:
                 self._change_task_state(data["task_id"], data["state"])
             case EventKind.ATTEMPT_RESERVED:
@@ -533,7 +700,78 @@ class WorkflowJournal:
     def _check_new_event(view: WorkflowView, event: JournalEvent) -> None:
         """Check new writes without invalidating previous offline journals."""
         now = datetime.fromisoformat(event.timestamp)
-        if event.kind == EventKind.MANDATE_INSTALLED:
+        if event.kind == EventKind.PLAN_INSTALLED:
+            plan = Plan.from_dict(event.payload)
+            if view.lead_recommendation is not None and view.lead_epoch is None:
+                raise ValueError("initial lead must be confirmed by the owner before installing a plan")
+            if view.lead_epoch is not None:
+                if plan.proposer_id != view.lead_id:
+                    raise ValueError("only the active lead can propose a plan")
+                if plan.lead_epoch != view.lead_epoch:
+                    raise ValueError("plan references a stale lead epoch")
+                if view.plan is not None and event.actor_id != view.objective.owner_id:
+                    if event.actor_id != view.lead_id:
+                        raise ValueError("only the active lead can commit a plan amendment")
+                    if view.state != WorkflowState.ACTIVE:
+                        raise ValueError("plan amendments require an active workflow")
+                    historical_ids = {task.task_id for p in view.plans.values() for task in p.tasks}
+                    denial = amendment_denial(
+                        view.objective, view.plan, plan, view.mandate, now, historical_ids,
+                        active_lead_id=view.lead_id, active_lead_epoch=view.lead_epoch,
+                        revoked=view.mandate_revoked, policy_hold=view.policy_hold,
+                    )
+                    if denial:
+                        raise ValueError(denial)
+        elif event.kind == EventKind.LEAD_OVERRIDDEN:
+            if view.mandate is not None and not any(
+                item.role == "lead" and item.provider_id == event.payload["lead_id"]
+                for item in view.mandate.eligible_providers
+            ):
+                raise ValueError("override lead is not eligible in the active mandate")
+        elif event.kind == EventKind.HANDOFF_OFFERED:
+            offer = HandoffOffer.from_dict(event.payload)
+            if view.state != WorkflowState.ACTIVE:
+                raise ValueError("handoff offers require an active workflow")
+            denial = view.mandate_denial(now)
+            if denial or view.policy_hold:
+                raise ValueError(denial or "workflow has an unresolved policy violation")
+            if event.actor_id != offer.outgoing_lead_id:
+                raise ValueError("only the outgoing active lead can offer a handoff")
+            if now >= datetime.fromisoformat(offer.expires_at):
+                raise ValueError("handoff offer is already expired")
+            if not any(
+                item.role == "lead" and item.provider_id == offer.incoming_lead_id
+                for item in view.mandate.eligible_providers
+            ):
+                raise ValueError("incoming lead is not eligible in the active mandate")
+        elif event.kind == EventKind.HANDOFF_RESOLVED:
+            record = view.handoffs.get(event.payload["offer_id"])
+            if record is None or record.outcome != HandoffOutcome.OPEN:
+                raise ValueError("handoff offer is missing or already closed")
+            outcome = HandoffOutcome(event.payload["outcome"])
+            offer = record.offer
+            if outcome == HandoffOutcome.ACCEPTED:
+                if view.state != WorkflowState.ACTIVE:
+                    raise ValueError("accepting a handoff requires an active workflow")
+                denial = view.mandate_denial(now)
+                if denial or view.policy_hold:
+                    raise ValueError(denial or "workflow has an unresolved policy violation")
+                if event.actor_id != offer.incoming_lead_id:
+                    raise ValueError("only the named successor can accept a handoff")
+                if now >= datetime.fromisoformat(offer.expires_at):
+                    raise ValueError("handoff offer expired before commit")
+                if not any(
+                    item.role == "lead" and item.provider_id == offer.incoming_lead_id
+                    for item in view.mandate.eligible_providers
+                ):
+                    raise ValueError("incoming lead is not eligible in the active mandate")
+            elif outcome == HandoffOutcome.DECLINED:
+                if event.actor_id != offer.incoming_lead_id:
+                    raise ValueError("only the named successor can decline a handoff")
+            elif outcome == HandoffOutcome.EXPIRED:
+                if now < datetime.fromisoformat(offer.expires_at):
+                    raise ValueError("handoff offer has not expired yet")
+        elif event.kind == EventKind.MANDATE_INSTALLED:
             if event.actor_id != view.objective.owner_id:
                 raise ValueError("only the authenticated workflow owner can install a mandate")
             data = event.payload
@@ -549,7 +787,7 @@ class WorkflowJournal:
             if view.pending_gate is not None and (
                 view.pending_gate.plan_revision != view.plan_revision
                 or view.pending_gate.mandate_revision != view.mandate_revision
-                or view.pending_gate.lead_epoch != view.plan.lead_epoch
+                or view.pending_gate.lead_epoch != view.active_lead_epoch
             ):
                 raise ValueError("the attempt waiting for approval is stale")
         elif event.kind == EventKind.ATTEMPT_RESERVED:
@@ -559,7 +797,7 @@ class WorkflowJournal:
                 raise MandateUnavailable(denial or "workflow has an unresolved policy violation")
             task = view._active_task(request.key.task_id)
             limits = view.mandate.limits
-            if request.lead_epoch != view.plan.lead_epoch:
+            if request.lead_epoch != view.active_lead_epoch:
                 raise ValueError("attempt must reference the active lead epoch")
             if request.key.number > limits.max_attempts_per_task:
                 raise ValueError("attempt limit exceeded")
