@@ -16,6 +16,7 @@ from townhall.workflow import (
     Objective,
     Output,
     Plan,
+    ProviderEligibility,
     Task,
     TaskCriterion,
     TaskOutput,
@@ -45,7 +46,8 @@ def start(tmp_path, graph, *, required, concurrency=2, state=WorkflowState.ACTIV
     targets = tuple(TaskOutput(task_id, "draft") for task_id in required)
     plan = Plan(OBJECTIVE, 1, "fake-lead", 1, tasks, (CriterionOutputs("coverage", targets),))
     mandate = Mandate(OBJECTIVE, "mandate", 1, 1, "owner", "approval", "2030-01-01T00:00:00Z",
-                      BudgetLimits(len(tasks), 1, 1, concurrency, 1, 60, {"fake_units": 0}))
+                      BudgetLimits(len(tasks), 1, 1, concurrency, 1, 60, {"fake_units": 0}),
+                      eligible_providers=(ProviderEligibility("worker", FakeHost.worker_id),))
     for sequence, (kind, payload) in enumerate((
         (EventKind.OBJECTIVE_REGISTERED, asdict(objective)),
         (EventKind.PLAN_INSTALLED, asdict(plan)),

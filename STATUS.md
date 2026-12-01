@@ -3,7 +3,7 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Mandate, budgets, retries and approval gates
+next: Lead recommendation, agreed handoff and bounded replanning
 updated: 2026-12-01
 updated_by: human
 open_source: true
@@ -35,12 +35,10 @@ links:
 ### Offline orchestration core (CO)
 - [x] [CO-01] 2026-12-01 Workflow models, validated dependency graph and SQLite journal ([journal](docs/orchestration-journal.md)) (after: DS-02)
 - [x] [CO-02] 2026-12-01 Coordinator loop with fake colleagues ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)) (after: CO-01)
-- [ ] [CO-03] Mandate, budgets, retries and approval gates (after: CO-02, DS-03)
-  Extend the [offline coordinator](docs/orchestration-journal.md#co-02-offline-coordinator) with mandate and approval checks, bounded retries, and fail-closed time, turn, task and cost limits. Approved in-scope work runs without extra prompts.
-  Port the [DS-03 policy examples](docs/orchestration-policy-examples.md) to offline tests. Verify allowed work, denied scope expansion, expiry, limit exhaustion and retry accounting without real side effects.
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [CO-03] 2026-12-01 Mandate, budgets, retries and approval gates ([journal](docs/orchestration-journal.md#co-03-offline-mandate-and-limits)) (after: CO-02, DS-03)
 - [ ] [CO-04] Lead recommendation, agreed handoff and bounded replanning (after: CO-03)
-  Recommend initial lead for human confirmation; offer/accept handoff with atomic lead change, no renewed grants or budgets. Test disagreement, stale leader, restart and duplicate dispatch.
+  Build on the [offline policy](docs/orchestration-journal.md#co-03-offline-mandate-and-limits). Recommend an eligible initial lead for owner confirmation, commit agreed handoffs by epoch, and admit only bounded in-mandate amendments.
+  Test disagreement, stale lead proposals, preserved grants and balances, restart and duplicate dispatch.
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [CO-05] Offline demo and regression tests (after: CO-04)
   Deterministic demo with a repo and a non-repo objective: confirmation, autonomy, denied expansion, handoff, failure and recovery; exported trace. Deliberation tests unchanged; ruff and pytest pass.
@@ -101,6 +99,7 @@ links:
 - None.
 
 ## Decisions
+- 2026-12-01 (codex): CO-03 binds owner gates to a digest and records their use in the journal. Fake job deadlines and turns persist across restart ([journal](docs/orchestration-journal.md#co-03-offline-mandate-and-limits)).
 - 2026-12-01 (codex): CO-02 stores fake host admissions in the same SQLite file as the journal to exercise restart, duplicate delivery and Stop offline ([journal](docs/orchestration-journal.md#co-02-offline-coordinator)).
 - 2026-12-01 (codex): CO-01 uses the SQLite event log as the source of truth for workflow state and integer budgets in declared units ([journal](docs/orchestration-journal.md)).
 - 2026-11-30 (claude-code): DS-03 proposes default-deny `(operation, resource, scope)` grants, fail-closed provider and cost signals, owner gates for expansion and side effects, host re-checks at enqueue and start ([policy](docs/orchestration-policy.md)).
@@ -119,6 +118,7 @@ links:
 - 2026-11-27: Two modes: a structured `council` (with a consensus-picked 4th guest) and a time-boxed `open_floor` that always ends with a summary ([detail](docs/history.md)).
 
 ## Log
+- 2026-12-01 (codex): CO-03 enforced offline mandate scope, approval, retries and budgets, with synthetic DS-03 regression tests.
 - 2026-12-01 (codex): CO-02 added bounded scheduling, fake review and Stop, with offline tests for branch failures, concurrent writers and restart without duplicate jobs.
 - 2026-12-01 (codex): GN-05 added doctor and release notes; verified the sdist, wheel metadata and a clean offline wheel install.
 - 2026-12-01 (codex): CO-01 added validated workflow plans, mandate history and an append-only journal with restart, migration and budget tests.
@@ -126,4 +126,3 @@ links:
 - 2026-11-30 (codex): DS-02 specified workflow and host transitions and checked offline examples for evidence, lost replies, handoff and invalid graphs.
 - 2026-11-30 (codex): DS-01 traced Town Hall and Huo components and documented CH-07 ownership, permission gaps and evidence requirements.
 - 2026-11-30 (claude-code): GN-01…GN-04 titles shortened under the map's 200-character limit; detail stays in `docs/history.md`.
-- 2026-11-30 (claude-code): AGENTS.md: the finishing agent also closes tasks its work made done or obsolete (Baton GN-68); map review ticked GN-06.

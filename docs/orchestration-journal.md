@@ -129,9 +129,64 @@ finishes during Stop, its actual outcome remains in the journal. The workflow
 reaches `cancelled` once all attempts are reconciled. A paused workflow still
 reconciles observations while deferring review and new dispatch until resumed.
 
-Each task has one simulated attempt with zero cost. CO-03 adds authenticated
-mandate checks, eligibility, expiry, grants, retries and the remaining budget
-limits.
+## CO-03 offline mandate and limits
+
+The coordinator checks the whole current plan against the owner-approved
+mandate before admitting work. It checks every declared capability and
+every input and output path against a grant for the same operation and
+resource. A grant for `src/` can cover `src/rounding.py`, while
+`tests/test_rounding.py` requires an expansion. A task count includes distinct
+IDs across installed revisions, so replacing pending work does not reset
+that budget. The journal rechecks mandate, caps and scope conflicts when it
+commits the reservation. Autonomous plan amendments belong to CO-04.
+
+The trusted caller supplies the authenticated owner identity. To approve a
+mandate, call `approve_mandate(mandate, decision, owner_id=...)` with a
+`GateDecision` whose digest is `request_digest(mandate)`. The decision binds
+the objective, owner, current mandate revision (revision one for the initial
+mandate), exact proposal and expiry. Installing an approved revision reopens
+paused admission. The journal records decision use in the same event as the
+change and rejects replay after restart. An unchanged or narrowed mandate
+can also be installed by an authenticated owner journal event. Expansion,
+initial CI grants, renewal after revocation and release of a policy hold
+require an exact decision.
+
+Mandate `mandatory_gates` apply to each simulated attempt. Work on
+`.github/workflows/` also requires a gate. Read `view.pending_gate` for the
+exact `AttemptRequest`, then call `approve_attempt(decision, owner_id=...)` if
+the owner approves it. A work retry has a new attempt number and requires a
+fresh decision when gated. A delivery retry uses the original reservation
+and bound decision. `request_resume()` can reopen ordinary pauses after the
+cause is resolved. `revoke_mandate()` fences the named revision and
+`advance()` reconciles or cancels its fake jobs.
+
+`FakeHost.submit()` combines enqueue and start into one simulated transaction
+and rechecks the fence, provider facts, gate and quote then. Normal tests can
+inject a UTC clock into `WorkflowJournal` and a `FakeProvider` into `FakeHost`.
+The default fake worker has a declared zero-cost meter in `fake_units`.
+Authorize its worker role explicitly and list the data classes it can see.
+Synthetic resources default to `public`. A missing readiness, quota,
+isolation or cost signal blocks admission. Fake review is a local deterministic
+verdict with no provider call. Real lead and reviewer eligibility, host
+registries, queues, isolation and actual effects are handled in later phases.
+The simulator rejects commit and PR capabilities pending branch-aware host
+enforcement, and performs no workspace or network operations.
+
+For example, a two-turn attempt quoted at two units per turn reserves four
+units. If it fails after spending three, the next attempt must reserve four
+again. Missing terminal usage charges the full reservation. A reported
+overrun records the actual cost and pauses the workflow for owner resolution.
+Existing reservations can temporarily prevent another reservation. If the
+quote cannot fit even without outstanding reservations, the coordinator
+pauses. Reconciled worker failures and rejected synthetic reviews can retry
+up to the attempt cap. Refusal, cancellation and policy violations never
+trigger an automatic work retry.
+
+The fake host persists the attempt deadline and turn count across restarts.
+`take_turn()` permits up to the cap and rejects another turn. At the deadline
+`lookup()`, `take_turn()` and `finish()` close the job as unsuccessful even
+if the scripted outcome was success. Older terminal jobs remain readable.
+An older live fake job without a recorded deadline fails closed on observation.
 
 ## Verification
 
@@ -145,3 +200,9 @@ journal, rollback on migration failure and refusal of a newer schema.
 capacity, failure propagation, independent branches, Stop and stale admission.
 It also exits a child process before delivery, after delivery and after host
 completion to verify that reopening records one attempt and one settlement.
+
+`pytest -q tests/test_workflow_policy.py` ports the DS-03 cases to the
+coordinator and fake host. It checks mixed-resource work, denied expansion,
+path boundaries, provider signals, exact owner decisions, revocation,
+deadline and turn caps, task and revision limits, and cost settlement on
+retry. These tests use synthetic records and temporary SQLite files.

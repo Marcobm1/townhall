@@ -211,7 +211,7 @@ def test_reservations_settle_per_unit_and_survive_mandate_revision(tmp_path, bri
     assert view.budgets == {USD: BudgetBalance(reserved=200), QUOTA: BudgetBalance(reserved=100)}
 
     renewal = replace(mandate, revision=2, decision_id="approval-2", limits=replace(mandate.limits, cost={USD: 300}))
-    append(journal, objective_id, EventKind.MANDATE_INSTALLED, renewal)
+    append(journal, objective_id, EventKind.MANDATE_INSTALLED, renewal, actor_id="owner")
     append(journal, objective_id, EventKind.ATTEMPT_BOUND, {"key": asdict(attempt.key), "job_id": "job"})
     wrong_job = AttemptSettlement(attempt.key, HostOutcome.SUCCEEDED, "obs", {USD: 120}, "other-job", "result")
     with pytest.raises(ValueError, match="bound job"):
