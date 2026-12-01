@@ -29,3 +29,6 @@ to these IDs; agents do not need to read it.
 ### Real colleagues, read-only (AI)
 - [x] [AI-01] 2026-12-01 Real read-only lead adapter ([journal](orchestration-journal.md#ai-01-read-only-lead-adapter)) (after: CO-02, DS-04)
 - [x] [AI-02] 2026-12-01 Evidence-based reviews and council bridge ([journal](orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)) (after: AI-01, CO-04)
+
+### Huo execution, repo and non-repo (HU)
+- [x] [HU-01] 2026-12-01 Policy-aware execution bridge on Huo's queue (after: CO-05, DS-04)
