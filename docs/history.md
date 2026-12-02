@@ -74,11 +74,13 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Done recently
+- 2026-12-02: HU-07: colleague turns read only host-supplied granted snapshots over prompt-only transports, gated by live provider signals; reports keep unknown usage distinct from zero ([journal](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)).
 - 2026-12-01: HU-03: orchestration interface on Huo's `/townhall` page, tested for a repository and a work folder ([baton #171](https://github.com/Marcobm1/baton/pull/171), [#173](https://github.com/Marcobm1/baton/pull/173)).
 - 2026-12-01: RL-02: release guide with install/demo/export, permission warnings, threat model, secrets, licenses, limitations and rollback; loopback web UI now blocks DNS rebinding ([release guide](docs/release.md)).
 - 2026-12-01: RL-01: standalone host copies approved work-folder artifacts with per-attempt isolation and SHA-256 evidence ([journal](docs/orchestration-journal.md#rl-01-standalone-execution-backend)).
 
 ### Log
+- 2026-12-01 (claude-code): HU-03 closed after baton PRs #171 and #173; it had stayed open here and was run three times (#172 closed as a duplicate).
 - 2026-12-01 (claude-code): RL-02 added `docs/release.md` and `SECURITY.md`, a DNS-rebinding `Host` check in `townhall serve`, CLI warnings for non-loopback binds and unisolated workspaces, and tests; wheel built and smoke-tested.
 - 2026-12-01 (codex): RL-01 added the standalone host client with exact owner authorization, transactional copies, scoped evidence and refusal/recovery tests.
 - 2026-12-01 (claude-code): AI-03 added `townhall workflow-pilot` (`workflow_pilot.py`), ran 6 real Claude Code/Codex pilots (2 full handoffs, 4 fail-closed stops), fixed lead prompt shapes/TTL/checkpoint wording, saved evidence in `docs/pilots/ai-03/`.
