@@ -42,18 +42,42 @@ from .workflow import (
 )
 from .workflow_coordinator import WorkflowCoordinator
 from .workflow_demo import export_workflow_trace, render_workflow_trace_markdown
-from .workflow_fake import FakeHost, FakeProvider
+from .workflow_fake import FakeHost
+from .workflow_host import ProviderSignals
 from .workflow_lead import (
     LeadAdapterError,
     LeadProviderUnavailableError,
+    LeadTurnRefusedError,
     ReadOnlyLeadAdapter,
+    TurnWorkspace,
 )
 from .workflow_policy import GateDecision, covers, request_digest, task_capabilities
 from .workflow_store import EventKind, WorkflowJournal
 
-PILOT_REPORT_VERSION = 1
+PILOT_REPORT_VERSION = 2
+MAX_PILOT_CALLS = 4
 LEAD_TURN_UNIT = "lead_turns"
 _DATA_CLASS = "public"
+
+
+class _PilotHost(FakeHost):
+    """Use the offline governance journal with live facts supplied by the embedding host."""
+
+    def __init__(self, journal: WorkflowJournal, signals: Callable[[str], ProviderSignals | None] | None):
+        super().__init__(journal)
+        self.signals = signals
+
+    def provider_facts(self, provider_id: str) -> ProviderSignals | None:
+        try:
+            facts = self.signals(provider_id) if self.signals else None
+        except Exception as exc:
+            raise ValueError(f"Provider signals unavailable for {provider_id!r}.") from exc
+
+        if facts is not None and facts.isolated is not True:
+            raise ValueError(f"Provider isolation unavailable for {provider_id!r}.")
+        if facts is not None and facts.cost_per_turn != {LEAD_TURN_UNIT: 1}:
+            raise ValueError("Pilot reservation must be exactly one lead_turns unit per call.")
+        return facts
 
 
 class PilotError(RuntimeError):
@@ -74,8 +98,8 @@ class PilotCall:
     model: str
     ok: bool
     duration_seconds: float
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: int | None = None
+    tokens_out: int | None = None
     error: str = ""
     error_kind: str = ""
     rationale: str = ""
@@ -118,8 +142,12 @@ class PilotResult:
             bucket["calls"] += 1
             bucket["failures"] += 0 if call.ok else 1
             bucket["seconds"] = round(bucket["seconds"] + call.duration_seconds, 3)
-            bucket["tokens_in"] += call.tokens_in
-            bucket["tokens_out"] += call.tokens_out
+            for metric in ("tokens_in", "tokens_out"):
+                value = getattr(call, metric)
+                if value is None:
+                    bucket[metric] = None
+                elif bucket[metric] is not None:
+                    bucket[metric] += value
         return {
             "version": PILOT_REPORT_VERSION,
             "objective_id": self.objective_id,
@@ -139,6 +167,8 @@ class PilotResult:
             "final_lead_epoch": self.final_lead_epoch,
             "final_state": self.final_state,
             "wall_seconds": round(self.wall_seconds, 3),
+            "reservation_unit": LEAD_TURN_UNIT,
+            "turn_limit": MAX_PILOT_CALLS,
             "calls": [asdict(call) for call in self.calls],
             "per_provider": per_provider,
         }
@@ -204,7 +234,8 @@ def run_readonly_pilot(
     confirm_lead: Callable[[str, str, tuple[str, ...]], str | None],
     approve_mandate: Callable[[Mandate, Plan], bool],
     adapter: ReadOnlyLeadAdapter | None = None,
-    workspace: str = "",
+    workspace: TurnWorkspace = "",
+    provider_signals: Callable[[str], ProviderSignals | None] | None = None,
     advisor_id: str | None = None,
     max_tasks: int = 4,
     mandate_minutes: int = 30,
@@ -225,15 +256,19 @@ def run_readonly_pilot(
         raise ValueError("participant IDs must differ")
     if model_family(pair[0]) == model_family(pair[1]):
         raise ValueError("the pilot needs two different model families")
+    grants = tuple(grants)
     if not grants or any(g.operation != Operation.READ_ARTIFACT for g in grants):
         raise ValueError("pilot grants must be a nonempty set of read_artifact capabilities")
+    for grant in grants:
+        if grant.resource not in objective.resources:
+            raise ValueError("pilot grant resource must be declared on the objective")
+        covers(grant, grant)  # Validate even when the host supplies an empty snapshot.
     by_id = {p.id: p for p in pair}
     advisor = by_id[advisor_id] if advisor_id is not None else pair[0]
 
-    lead_adapter = adapter if adapter is not None else ReadOnlyLeadAdapter(timeout_seconds=300.0)
+    lead_adapter = adapter if adapter is not None else ReadOnlyLeadAdapter(timeout_seconds=300.0, clock=clock)
     journal = WorkflowJournal(db_path, clock=clock)
-    providers = {p.id: FakeProvider(cost_per_turn={LEAD_TURN_UNIT: 1}) for p in pair}
-    host = FakeHost(journal, providers=providers)
+    host = _PilotHost(journal, provider_signals)
     coordinator = WorkflowCoordinator(host, actor_id="pilot-coordinator")
     candidates = tuple(ProviderEligibility("lead", p.id, (_DATA_CLASS,)) for p in pair)
     oid = objective.objective_id
@@ -242,19 +277,32 @@ def run_readonly_pilot(
     started = time.monotonic()
 
     def call(phase: str, who: Participant, fn: Callable[[], Any]) -> Any:
+        candidate = next(c for c in candidates if c.provider_id == who.id)
+        try:
+            denial = host.lead_denial(who.id, objective, candidate=candidate)
+        except ValueError as exc:
+            raise PilotError(phase, str(exc)) from exc
+        if denial:
+            raise PilotError(phase, denial)
+        if len(result.calls) >= MAX_PILOT_CALLS:
+            raise PilotError(phase, "Pilot turn limit reached.")
         t0 = time.monotonic()
         try:
             proposal = fn()
+        except LeadTurnRefusedError as exc:
+            raise PilotError(phase, str(exc)) from exc
         except LeadAdapterError as exc:
             kind = "provider_unavailable" if isinstance(exc, LeadProviderUnavailableError) else "invalid_output"
             result.calls.append(PilotCall(
                 phase, who.id, who.provider, who.model, False, round(time.monotonic() - t0, 3),
+                tokens_in=exc.turn.tokens_in if exc.turn else None,
+                tokens_out=exc.turn.tokens_out if exc.turn else None,
                 error=str(exc)[:600], error_kind=kind,
             ))
             raise PilotError(phase, f"{who.id} failed during {phase}: {exc}") from exc
         result.calls.append(PilotCall(
             phase, who.id, who.provider, who.model, True, round(proposal.duration_seconds, 3),
-            getattr(proposal, "tokens_in", 0), getattr(proposal, "tokens_out", 0),
+            proposal.tokens_in, proposal.tokens_out,
             rationale=_rationale_of(proposal),
         ))
         return proposal
@@ -268,7 +316,7 @@ def run_readonly_pilot(
 
         # 1. Real colleague recommends the initial lead.
         rec = call("lead_recommend", advisor, lambda: lead_adapter.recommend_initial_lead(
-            advisor, objective, [p.id for p in pair], workspace=workspace,
+            advisor, objective, [p.id for p in pair], workspace=workspace, grants=grants,
         ))
         result.recommended_lead_id = rec.recommended_lead_id
         view = coordinator.recommend_lead(
@@ -296,7 +344,7 @@ def run_readonly_pilot(
 
         # 3. Confirmed lead proposes a plan; it must be read-only before installation.
         proposal = call("lead_plan", lead, lambda: lead_adapter.propose_plan(
-            lead, objective, lead_epoch=1, workspace=workspace,
+            lead, objective, lead_epoch=1, workspace=workspace, grants=grants,
             context=_plan_context(grants, max_tasks),
         ))
         plan = proposal.plan
@@ -316,7 +364,7 @@ def run_readonly_pilot(
         mandate = Mandate(
             oid, f"{oid}:mandate", 1, plan.revision, owner, f"{oid}:mandate-gate-1",
             (now + timedelta(minutes=mandate_minutes)).isoformat(),
-            BudgetLimits(max_tasks, 2, 1, 1, 1, 600, {LEAD_TURN_UNIT: 10}),
+            BudgetLimits(max_tasks, 2, 1, 1, 1, 600, {LEAD_TURN_UNIT: MAX_PILOT_CALLS}),
             tuple(grants), candidates, allowed_replanning=False,
         )
         if not approve_mandate(mandate, plan):
@@ -401,6 +449,13 @@ def _close(coordinator: WorkflowCoordinator, journal: WorkflowJournal, oid: str,
 
 def render_pilot_markdown(report: Mapping[str, Any]) -> str:
     """Render a pilot report (from `PilotResult.to_dict()`) as concise Markdown."""
+    def tokens(row: Mapping[str, Any], calls: Sequence[Mapping[str, Any]]) -> str:
+        values = []
+        for key in ("tokens_in", "tokens_out"):
+            legacy_gap = report.get("version", 1) == 1 and any(c[key] == 0 for c in calls)
+            values.append("unknown" if row[key] is None or legacy_gap else str(row[key]))
+        return "/".join(values)
+
     lines = [
         f"# Read-only pilot: `{report['objective_id']}`",
         "",
@@ -416,6 +471,8 @@ def render_pilot_markdown(report: Mapping[str, Any]) -> str:
         f"`{report['final_state']}`",
         f"- **Wall time:** {report['wall_seconds']} s",
     ]
+    if "reservation_unit" in report:
+        lines.append(f"- **Turn budget:** {len(report['calls'])}/{report['turn_limit']} {report['reservation_unit']}")
     if report["failure_stage"]:
         lines.append(f"- **Stopped at:** `{report['failure_stage']}` — {report['failure']}")
     lines.extend(["", "## Model calls", "", "| Phase | Participant | Model | OK | Seconds | Tokens in/out | Note |",
@@ -425,13 +482,14 @@ def render_pilot_markdown(report: Mapping[str, Any]) -> str:
         note = note.replace("|", "/").replace("\n", " ")[:220]
         lines.append(
             f"| `{c['phase']}` | `{c['participant_id']}` | `{c['model'] or 'default'}` | {c['ok']} | "
-            f"{c['duration_seconds']} | {c['tokens_in']}/{c['tokens_out']} | {note} |"
+            f"{c['duration_seconds']} | {tokens(c, [c])} | {note} |"
         )
     lines.extend(["", "## Per provider", ""])
     for provider, stats in report["per_provider"].items():
+        calls = [c for c in report["calls"] if c["provider"] == provider]
         lines.append(
             f"- `{provider}`: {stats['calls']} calls, {stats['failures']} failed, {stats['seconds']} s, "
-            f"tokens {stats['tokens_in']}/{stats['tokens_out']}"
+            f"tokens {tokens(stats, calls)}"
         )
     lines.append("")
     return "\n".join(lines)

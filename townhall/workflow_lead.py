@@ -1,6 +1,6 @@
 """Read-only lead colleague adapter over Town Hall's CLI/HTTP adapters (AI-01).
 
-Reuses `ParticipantAdapter` (`cli_adapters.py` + `disposable_worktree`) so a real
+Reuses prompt-only participant transports and host-supplied artifact snapshots so a real
 model can recommend an initial lead, propose validated initial plans or bounded
 amendments, propose handoffs, and review incoming handoff offers as strict
 structured JSON. Models can only *propose*; Town Hall binds trusted workflow
@@ -11,15 +11,18 @@ and lets `WorkflowCoordinator` enforce mandate authority.
 from __future__ import annotations
 
 import json
+import math
 import re
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Mapping, Sequence
 
 from .adapter import ParticipantAdapter
 from .cli_adapters import build_default_adapters
 from .models import Participant, TurnRequest, TurnResult
 from .prompts import MAX_COMBINED_PROMPT_CHARS
-from .sandbox import disposable_worktree
 from .workflow import (
     VERSION,
     Artifact,
@@ -36,14 +39,48 @@ from .workflow import (
     Task,
     TaskCriterion,
     TaskOutput,
+    WorkflowState,
     require_text,
     validate_plan,
 )
+from .workflow_policy import covers, validate_artifact_path
 from .workflow_store import WorkflowView
 
-# Providers whose CLI lacks a strict read-only flag and therefore require an
-# isolated disposable git worktree whenever given a filesystem workspace.
-EDIT_CAPABLE_PROVIDERS = frozenset({"gemini"})
+# The trusted host supplies text snapshots keyed by resource and logical artifact path.
+# A raw directory is never a read boundary, including a detached Git checkout.
+TurnWorkspace = Mapping[Artifact, str] | str
+
+
+def require_prompt_only(adapter: ParticipantAdapter) -> None:
+    if getattr(adapter, "prompt_only", False) is not True:
+        raise LeadTurnRefusedError("Colleague turns require a prompt-only transport with no filesystem tools.")
+
+
+def _granted_inputs(workspace: TurnWorkspace, grants: Sequence[Capability], objective: Objective) -> str:
+    if not isinstance(workspace, Mapping):
+        if workspace:
+            raise LeadTurnRefusedError("A filesystem path cannot confine a colleague. Supply artifact snapshots.")
+        return ""
+    reads = [g for g in grants if g.operation == Operation.READ_ARTIFACT and g.resource in objective.resources]
+    for grant in reads:
+        covers(grant, grant)  # Reject unsafe scopes even when there are no matching files.
+    blocks = []
+    remaining = MAX_COMBINED_PROMPT_CHARS
+    for artifact in workspace:
+        if remaining <= 0:
+            break
+        try:
+            validate_artifact_path(artifact.path)
+        except ValueError:
+            continue  # Folder grants never include policy-excluded descendants.
+        cap = Capability(Operation.READ_ARTIFACT, artifact.resource, artifact.path)
+        if any(covers(grant, cap) for grant in reads):
+            block = json.dumps({"resource": artifact.resource.key, "kind": artifact.resource.kind,
+                                "path": artifact.path, "text": workspace[artifact][:remaining]}, ensure_ascii=False)
+            blocks.append(block)
+            remaining -= len(block)
+    return _fence_untrusted("granted_artifacts", "\n".join(blocks)) if blocks else ""
+
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 _BRACE_RE = re.compile(r"\{.*\}", re.DOTALL)
@@ -63,9 +100,15 @@ _MAX_HANDOFF_TTL_SECONDS = 86400
 class LeadAdapterError(ValueError):
     """Base error for read-only lead adapter failures."""
 
+    turn: TurnResult | None = None
+
 
 class LeadProviderUnavailableError(LeadAdapterError):
     """The configured provider is missing, errored, timed out, or unsafe to run."""
+
+
+class LeadTurnRefusedError(LeadProviderUnavailableError):
+    """Admission failed before a model call was made."""
 
 
 class LeadOutputError(LeadAdapterError):
@@ -82,8 +125,8 @@ class LeadRecommendationProposal:
     model: str
     duration_seconds: float
     raw_content: str
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: int | None = None
+    tokens_out: int | None = None
 
 
 @dataclass(frozen=True)
@@ -96,8 +139,8 @@ class PlanProposal:
     model: str
     duration_seconds: float
     raw_content: str
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: int | None = None
+    tokens_out: int | None = None
 
 
 @dataclass(frozen=True)
@@ -112,8 +155,8 @@ class HandoffProposal:
     model: str
     duration_seconds: float
     raw_content: str
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: int | None = None
+    tokens_out: int | None = None
 
 
 @dataclass(frozen=True)
@@ -126,8 +169,8 @@ class HandoffReview:
     model: str
     duration_seconds: float
     raw_content: str
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: int | None = None
+    tokens_out: int | None = None
 
 
 def _reject_json_constant(token: str) -> Any:
@@ -366,73 +409,89 @@ class ReadOnlyLeadAdapter:
         *,
         timeout_seconds: float = 120.0,
         isolate_workspace: bool = True,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
-        if timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be > 0")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be finite and > 0")
         self._adapters: ParticipantAdapter | Mapping[str, ParticipantAdapter] = (
             adapters if adapters is not None else build_default_adapters()
         )
         self.timeout_seconds = timeout_seconds
-        self.isolate_workspace = isolate_workspace
+        self.clock = clock or (lambda: datetime.now(UTC))
+        self.isolate_workspace = isolate_workspace  # Compatibility only; scope enforcement is unconditional.
 
     def _resolve_adapter(self, participant: Participant) -> ParticipantAdapter:
         if isinstance(self._adapters, Mapping):
             for key in (participant.id, participant.provider, "default"):
                 if key in self._adapters:
                     return self._adapters[key]
-            raise LeadProviderUnavailableError(
+            raise LeadTurnRefusedError(
                 f"No read-only adapter registered for participant {participant.id!r} "
                 f"(provider {participant.provider!r})."
             )
         return self._adapters
 
+    def _mandate_reads(self, view: WorkflowView, workspace: TurnWorkspace) -> Sequence[Capability]:
+        if not workspace:
+            return ()
+        if view.state != WorkflowState.ACTIVE or view.policy_hold or view.mandate is None:
+            raise LeadTurnRefusedError("Reading artifacts requires an active mandate.")
+        denial = view.mandate_denial(self.clock())
+        if denial:
+            raise LeadTurnRefusedError(denial)
+        return view.mandate.grants
+
+    @contextmanager
     def _run_readonly_turn(
         self,
         participant: Participant,
         *,
-        objective_id: str,
+        objective: Objective,
+        grants: Sequence[Capability],
         phase: str,
         system_prompt: str,
         user_prompt: str,
-        workspace: str = "",
-    ) -> TurnResult:
+        workspace: TurnWorkspace = "",
+    ) -> Iterator[TurnResult]:
         adapter = self._resolve_adapter(participant)
+        require_prompt_only(adapter)
+        inputs = _granted_inputs(workspace, grants, objective)
+        if inputs:
+            user_prompt += "\n\n" + inputs
         budget = max(500, MAX_COMBINED_PROMPT_CHARS - len(system_prompt) - 64)
         if len(user_prompt) > budget:
             user_prompt = user_prompt[: budget - 24].rstrip() + "\n... [truncated]"
 
-        with disposable_worktree(workspace, enabled=self.isolate_workspace) as ws_ctx:
-            if workspace and not ws_ctx.isolated and participant.provider in EDIT_CAPABLE_PROVIDERS:
-                raise LeadProviderUnavailableError(
-                    f"Provider {participant.provider!r} requires an isolated read-only worktree "
-                    f"and cannot inspect unisolated workspace {workspace!r}."
-                )
-            request = TurnRequest(
-                session_id=f"wf-{objective_id}",
-                phase=phase,
-                round_num=1,
-                participant=participant,
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                workspace=ws_ctx.path,
-                timeout_seconds=self.timeout_seconds,
-            )
-            try:
-                result = adapter.run_turn(request)
-            except Exception as exc:
-                raise LeadProviderUnavailableError(
-                    f"Provider {participant.provider!r} failed during {phase}: {exc}"
-                ) from exc
-
-        if result.error:
+        request = TurnRequest(
+            session_id=f"wf-{objective.objective_id}",
+            phase=phase,
+            round_num=1,
+            participant=participant,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            workspace="",
+            timeout_seconds=self.timeout_seconds,
+        )
+        try:
+            result = adapter.run_turn(request)
+        except Exception as exc:
             raise LeadProviderUnavailableError(
-                f"Provider {participant.provider!r} unavailable during {phase}: {result.error}"
-            )
-        if not result.content.strip():
-            raise LeadOutputError(
-                f"Provider {participant.provider!r} returned an empty response during {phase}."
-            )
-        return result
+                f"Provider {participant.provider!r} failed during {phase}: {exc}"
+            ) from exc
+
+        try:
+            if result.error:
+                raise LeadProviderUnavailableError(
+                    f"Provider {participant.provider!r} unavailable during {phase}: {result.error}"
+                )
+            if not result.content.strip():
+                raise LeadOutputError(
+                    f"Provider {participant.provider!r} returned an empty response during {phase}."
+                )
+            yield result
+        except LeadAdapterError as exc:
+            exc.turn = result
+            raise
 
     def recommend_initial_lead(
         self,
@@ -440,7 +499,8 @@ class ReadOnlyLeadAdapter:
         objective: Objective,
         eligible_candidates: Sequence[str],
         *,
-        workspace: str = "",
+        workspace: TurnWorkspace = "",
+        grants: Sequence[Capability] = (),
         context: str = "",
     ) -> LeadRecommendationProposal:
         """Ask a read-only colleague to recommend one eligible initial lead with rationale."""
@@ -461,22 +521,22 @@ class ReadOnlyLeadAdapter:
         ]
         if context:
             parts.append(_fence_untrusted("context", context))
-        result = self._run_readonly_turn(
+        with self._run_readonly_turn(
             advisor,
-            objective_id=objective.objective_id,
+            objective=objective, grants=grants,
             phase="lead_recommend",
             system_prompt=system,
             user_prompt="\n\n".join(parts),
             workspace=workspace,
-        )
-        data = _extract_strict_json_object(result.content)
-        chosen = _require_nonempty_str(data, "recommended_lead_id", "recommended lead ID")
-        if chosen not in candidates:
-            raise LeadOutputError(f"Recommended lead {chosen!r} is not in eligible candidates {candidates!r}.")
-        rationale = _require_nonempty_str(data, "rationale", "lead recommendation rationale")
-        return LeadRecommendationProposal(
-            chosen, rationale, advisor.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out,
-        )
+        ) as result:
+            data = _extract_strict_json_object(result.content)
+            chosen = _require_nonempty_str(data, "recommended_lead_id", "recommended lead ID")
+            if chosen not in candidates:
+                raise LeadOutputError(f"Recommended lead {chosen!r} is not in eligible candidates {candidates!r}.")
+            rationale = _require_nonempty_str(data, "rationale", "lead recommendation rationale")
+            return LeadRecommendationProposal(
+                chosen, rationale, advisor.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out,
+            )
 
     def propose_plan(
         self,
@@ -484,7 +544,8 @@ class ReadOnlyLeadAdapter:
         objective: Objective,
         *,
         lead_epoch: int = 1,
-        workspace: str = "",
+        workspace: TurnWorkspace = "",
+        grants: Sequence[Capability] = (),
         context: str = "",
     ) -> PlanProposal:
         """Ask the confirmed read-only lead to propose a validated initial Plan (revision 1)."""
@@ -505,31 +566,31 @@ class ReadOnlyLeadAdapter:
         ]
         if context:
             parts.append(_fence_untrusted("context", context))
-        result = self._run_readonly_turn(
+        with self._run_readonly_turn(
             lead,
-            objective_id=objective.objective_id,
+            objective=objective, grants=grants,
             phase="lead_plan",
             system_prompt=system,
             user_prompt="\n\n".join(parts),
             workspace=workspace,
-        )
-        data = _extract_strict_json_object(result.content)
-        plan, rationale = _parse_plan_payload(
-            data,
-            objective=objective,
-            proposer_id=lead.id,
-            revision=1,
-            parent_revision=None,
-            lead_epoch=lead_epoch,
-        )
-        return PlanProposal(plan, rationale, lead.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out)
+        ) as result:
+            data = _extract_strict_json_object(result.content)
+            plan, rationale = _parse_plan_payload(
+                data,
+                objective=objective,
+                proposer_id=lead.id,
+                revision=1,
+                parent_revision=None,
+                lead_epoch=lead_epoch,
+            )
+            return PlanProposal(plan, rationale, lead.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out)
 
     def propose_amendment(
         self,
         lead: Participant,
         view: WorkflowView,
         *,
-        workspace: str = "",
+        workspace: TurnWorkspace = "",
         context: str = "",
     ) -> PlanProposal:
         """Ask the active read-only lead to propose a bounded in-mandate plan amendment."""
@@ -553,24 +614,24 @@ class ReadOnlyLeadAdapter:
         ]
         if context:
             parts.append(_fence_untrusted("context", context))
-        result = self._run_readonly_turn(
+        with self._run_readonly_turn(
             lead,
-            objective_id=view.objective.objective_id,
+            objective=view.objective, grants=self._mandate_reads(view, workspace),
             phase="lead_amend",
             system_prompt=system,
             user_prompt="\n\n".join(parts),
             workspace=workspace,
-        )
-        data = _extract_strict_json_object(result.content)
-        plan, rationale = _parse_plan_payload(
-            data,
-            objective=view.objective,
-            proposer_id=lead.id,
-            revision=next_revision,
-            parent_revision=view.plan.revision,
-            lead_epoch=view.active_lead_epoch,
-        )
-        return PlanProposal(plan, rationale, lead.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out)
+        ) as result:
+            data = _extract_strict_json_object(result.content)
+            plan, rationale = _parse_plan_payload(
+                data,
+                objective=view.objective,
+                proposer_id=lead.id,
+                revision=next_revision,
+                parent_revision=view.plan.revision,
+                lead_epoch=view.active_lead_epoch,
+            )
+            return PlanProposal(plan, rationale, lead.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out)
 
     def propose_handoff(
         self,
@@ -578,7 +639,7 @@ class ReadOnlyLeadAdapter:
         view: WorkflowView,
         eligible_successors: Sequence[str],
         *,
-        workspace: str = "",
+        workspace: TurnWorkspace = "",
         context: str = "",
         max_ttl_seconds: int = _MAX_HANDOFF_TTL_SECONDS,
     ) -> HandoffProposal:
@@ -606,38 +667,38 @@ class ReadOnlyLeadAdapter:
         ]
         if context:
             parts.append(_fence_untrusted("context", context))
-        result = self._run_readonly_turn(
+        with self._run_readonly_turn(
             lead,
-            objective_id=view.objective.objective_id,
+            objective=view.objective, grants=self._mandate_reads(view, workspace),
             phase="lead_handoff_offer",
             system_prompt=system,
             user_prompt="\n\n".join(parts),
             workspace=workspace,
-        )
-        data = _extract_strict_json_object(result.content)
-        should_handoff = data.get("should_handoff")
-        if type(should_handoff) is not bool:
-            raise LeadOutputError("should_handoff must be a boolean.")
-        reason = _require_nonempty_str(data, "reason", "handoff rationale")
-        ttl = data.get("ttl_seconds", _DEFAULT_HANDOFF_TTL_SECONDS)
-        if type(ttl) is not int or ttl < _MIN_HANDOFF_TTL_SECONDS or ttl > max_ttl_seconds:
-            raise LeadOutputError(
-                f"ttl_seconds must be an integer between {_MIN_HANDOFF_TTL_SECONDS} and {max_ttl_seconds}."
-            )
-        incoming = data.get("incoming_lead_id")
-        if should_handoff:
-            if not isinstance(incoming, str) or incoming.strip() not in successors:
+        ) as result:
+            data = _extract_strict_json_object(result.content)
+            should_handoff = data.get("should_handoff")
+            if type(should_handoff) is not bool:
+                raise LeadOutputError("should_handoff must be a boolean.")
+            reason = _require_nonempty_str(data, "reason", "handoff rationale")
+            ttl = data.get("ttl_seconds", _DEFAULT_HANDOFF_TTL_SECONDS)
+            if type(ttl) is not int or ttl < _MIN_HANDOFF_TTL_SECONDS or ttl > max_ttl_seconds:
                 raise LeadOutputError(
-                    f"incoming_lead_id {incoming!r} must be one of eligible successors {successors!r}."
+                    f"ttl_seconds must be an integer between {_MIN_HANDOFF_TTL_SECONDS} and {max_ttl_seconds}."
                 )
-            incoming_id: str | None = incoming.strip()
-        else:
-            if incoming is not None and incoming != "":
-                raise LeadOutputError("incoming_lead_id must be null when should_handoff is false.")
-            incoming_id = None
-        return HandoffProposal(
-            should_handoff, incoming_id, reason, ttl, lead.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out,
-        )
+            incoming = data.get("incoming_lead_id")
+            if should_handoff:
+                if not isinstance(incoming, str) or incoming.strip() not in successors:
+                    raise LeadOutputError(
+                        f"incoming_lead_id {incoming!r} must be one of eligible successors {successors!r}."
+                    )
+                incoming_id: str | None = incoming.strip()
+            else:
+                if incoming is not None and incoming != "":
+                    raise LeadOutputError("incoming_lead_id must be null when should_handoff is false.")
+                incoming_id = None
+            return HandoffProposal(
+                should_handoff, incoming_id, reason, ttl, lead.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out,
+            )
 
     def decide_handoff(
         self,
@@ -645,7 +706,7 @@ class ReadOnlyLeadAdapter:
         view: WorkflowView,
         offer: HandoffOffer,
         *,
-        workspace: str = "",
+        workspace: TurnWorkspace = "",
         context: str = "",
     ) -> HandoffReview:
         """Ask the named read-only successor to accept or decline an open HandoffOffer."""
@@ -681,28 +742,28 @@ class ReadOnlyLeadAdapter:
         ]
         if context:
             parts.append(_fence_untrusted("context", context))
-        result = self._run_readonly_turn(
+        with self._run_readonly_turn(
             successor,
-            objective_id=offer.objective_id,
+            objective=view.objective, grants=self._mandate_reads(view, workspace),
             phase="lead_handoff_decide",
             system_prompt=system,
             user_prompt="\n\n".join(parts),
             workspace=workspace,
-        )
-        data = _extract_strict_json_object(result.content)
-        accepted = data.get("accepted")
-        if type(accepted) is not bool:
-            raise LeadOutputError("accepted must be a boolean.")
-        rationale = _require_nonempty_str(data, "reason", "handoff decision rationale")
-        # Bind authoritative IDs and observed checkpoint sequence from trusted workflow state.
-        decision = HandoffDecision(
-            offer_id=offer.offer_id,
-            objective_id=offer.objective_id,
-            successor_id=successor.id,
-            accepted=accepted,
-            observed_sequence=view.sequence,
-            reason=rationale,
-        )
-        return HandoffReview(
-            decision, rationale, successor.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out,
-        )
+        ) as result:
+            data = _extract_strict_json_object(result.content)
+            accepted = data.get("accepted")
+            if type(accepted) is not bool:
+                raise LeadOutputError("accepted must be a boolean.")
+            rationale = _require_nonempty_str(data, "reason", "handoff decision rationale")
+            # Bind authoritative IDs and observed checkpoint sequence from trusted workflow state.
+            decision = HandoffDecision(
+                offer_id=offer.offer_id,
+                objective_id=offer.objective_id,
+                successor_id=successor.id,
+                accepted=accepted,
+                observed_sequence=view.sequence,
+                reason=rationale,
+            )
+            return HandoffReview(
+                decision, rationale, successor.id, result.model, result.duration_seconds, result.content, result.tokens_in, result.tokens_out,
+            )

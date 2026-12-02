@@ -243,6 +243,9 @@ attempts and the full event timeline.
 
 ## AI-01 read-only lead adapter
 
+`HU-07` supersedes the original workspace and transport policy described below.
+See [scoped colleague turns](#hu-07-scoped-colleague-turns-and-usage).
+
 `townhall.workflow_lead.ReadOnlyLeadAdapter` reuses the existing read-only
 `ParticipantAdapter` registry (`cli_adapters.py` + `disposable_worktree`) so a
 real model can propose:
@@ -387,7 +390,7 @@ budgeted from these adapters. Successful calls record the model's own duration;
 failed calls record pilot-side wall time, which includes the disposable
 worktree setup.
 
-**Provider limits and risks observed.**
+**Provider limits and risks observed in the December 1 runs.**
 
 - *Read scope is not enforced inside a colleague's own turn.* Both CLIs ran in a
   disposable worktree with their read-only modes (no writes, and the worktree
@@ -404,6 +407,49 @@ worktree setup.
 - *No quota signal.* In standalone mode provider readiness and quota are
   assumed and failures surface only as call errors; Huo's quota signals
   (AD-01) remain the source of truth.
+
+## HU-07 scoped colleague turns and usage
+
+The pilot accepts a trusted host's text snapshots through the Python API. For example,
+pass `workspace={Artifact(repo, "README.md"): readme_text}` and a matching
+`Capability(Operation.READ_ARTIFACT, repo, "README.md")`. During recommendation
+and initial planning the host supplies the owner's read grants. An amendment or
+handoff uses the grants in the current workflow view's active mandate. Before
+looking up any snapshot value, Town Hall matches the resource kind, key and path
+and applies the artifact path exclusions. Folder scopes include eligible
+descendants. Reviewers and their council receive host-resolved evidence and
+workflow records directly in the prompt.
+
+The host resolves snapshot contents and their provenance before calling Town Hall.
+Keys are logical artifact paths. Town Hall never opens them. Each model sees only
+the bounded prompt and has no workspace handle. The built-in HTTP transport sends
+messages without tools. Use an endpoint that does not independently grant access to
+the host. A trusted test callback can declare this contract with
+`CallableAdapter(fn, prompt_only=True)`. Setting the flag on a wrapper around a
+local CLI would violate the contract. Raw directories and ordinary CLI transports
+cannot enforce this boundary and are refused, including detached worktrees.
+
+Pass `provider_signals(participant_id)` to `run_readonly_pilot`. It must return
+current `ProviderSignals` with affirmative automation, readiness, isolation and
+quota and the exact pilot quote `{"lead_turns": 1}`. Town Hall rechecks the
+selected colleague before each call. There are at most four calls, each with a
+finite timeout. A launched call consumes one turn even when the response is
+invalid. A refusal before launch consumes none. The standalone CLI lacks a host
+signal source and stops before calling its first model.
+
+Pilot report version 2 records input and output tokens independently. Missing or
+invalid counters appear as JSON `null` and Markdown `unknown`. An explicit zero
+stays zero. A provider total is unknown for any counter missing on even one of
+its calls. The per-call entries retain the measurements that are available.
+Claude's input counter measures uncached input tokens. Price and quota percentage
+cannot be inferred from these counts. On upgrade, SQLite preserves positive
+legacy counters and treats ambiguous legacy zeros as unknown. Archived version 1
+pilot files retain their original values.
+
+The loopback HTTP regression runs all four phases and inspects every request.
+Separate fixtures cover missing signals, a quota change between phases, an
+unsupported reservation unit, mixed telemetry and reopening a legacy database.
+Huo worker containment and budget integration are tracked under HU-08.
 
 ## RL-01 standalone execution backend
 

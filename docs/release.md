@@ -80,11 +80,11 @@ What the CLI does to warn you:
   login: anyone who reaches the address can read saved sessions and start runs
   with your CLI logins. Keep the default `127.0.0.1`, or put it behind your own
   authenticated proxy.
-- The orchestration lead adapter (AI-01) refuses edit-capable providers on
-  non-repository work folders that are not isolated.
-- `workflow-pilot` asks before confirming the lead and approving the mandate
-  unless you pass `--confirm-lead`/`--approve-mandate yes`. Those flags skip the
-  human check for that run only.
+- Orchestration colleagues require a prompt-only transport. To run the pilot,
+  an embedding host supplies granted text snapshots, live provider signals and
+  the owner confirmation and mandate callbacks. The standalone `workflow-pilot`
+  command records a refusal before launching a provider because it has no source
+  of these signals. [Pilot integration](orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)
 
 The standalone execution backend (RL-01) is a Python API, not a CLI command. Its
 only worker copies bytes between declared artifacts in a registered work folder.

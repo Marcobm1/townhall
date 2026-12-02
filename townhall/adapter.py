@@ -21,7 +21,9 @@ class ParticipantAdapter(Protocol):
 class CallableAdapter:
     """Wrap any `(TurnRequest) -> str` callable as a ParticipantAdapter."""
 
-    def __init__(self, fn: Callable[[TurnRequest], str]):
+    def __init__(self, fn: Callable[[TurnRequest], str], *, prompt_only: bool = False):
+        # Trusted host contract: the callback gives the model no tools or local process.
+        self.prompt_only = prompt_only
         self._fn = fn
 
     def run_turn(self, request: TurnRequest) -> TurnResult:

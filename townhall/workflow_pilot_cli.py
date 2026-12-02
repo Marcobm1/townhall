@@ -18,7 +18,7 @@ OWNER = "owner"
 def add_pilot_parser(sub: argparse._SubParsersAction) -> None:
     pilot = sub.add_parser(
         "workflow-pilot",
-        help="Run the read-only orchestration pilot with two real model families (no edits, no execution).",
+        help="Check the read-only pilot (standalone calls stop without host provider signals).",
     )
     pilot.add_argument("--workspace", required=True, help="Repository or folder the colleagues may read.")
     pilot.add_argument(

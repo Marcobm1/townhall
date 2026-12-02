@@ -2,8 +2,31 @@
 
 from __future__ import annotations
 
+import sqlite3
+from dataclasses import replace
+
 from townhall.cli import main
-from townhall.store import TownHallStore, render_markdown
+from townhall.store import SCHEMA, TownHallStore, render_markdown
+
+
+def test_legacy_turns_migrate_and_new_zero_survives_reopen(tmp_path):
+    db = tmp_path / "legacy.sqlite3"
+    legacy = SCHEMA.replace("tokens_in INTEGER,", "tokens_in INTEGER NOT NULL DEFAULT 0,").replace(
+        "tokens_out INTEGER,", "tokens_out INTEGER NOT NULL DEFAULT 0,")
+    with sqlite3.connect(db) as conn:
+        conn.executescript(legacy)
+        conn.execute("""INSERT INTO sessions(id, topic, mode, status, participants_json, started_at)
+                        VALUES ('s', 'topic', 'council', 'completed', '[]', 1)""")
+        conn.execute("""INSERT INTO turns(session_id, phase, round_num, participant_id, participant_name,
+                        model, content, tokens_out) VALUES ('s', 'p', 1, 'a', 'A', 'model', 'reply', 5)""")
+    store = TownHallStore(db)
+    session = store.get("s")
+    turn, = session.turns
+    assert (turn.content, turn.tokens_in, turn.tokens_out) == ("reply", None, 5)
+    session.turns = [replace(turn, tokens_in=0, tokens_out=None)]
+    store.save(session)
+    reopened, = TownHallStore(db).get("s").turns
+    assert (reopened.tokens_in, reopened.tokens_out) == (0, None)
 
 
 def test_cli_demo_list_show_export_and_sqlite_roundtrip(tmp_path, capsys):

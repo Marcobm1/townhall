@@ -255,7 +255,7 @@ def test_enqueue_is_never_completion_and_work_folder_reconciles_with_ai02_review
                 "summary": "File contains Total: 12.",
             }
         ],
-    }))
+    }), prompt_only=True)
     ev_bridge = EvidenceReviewerAdapter(
         EvidenceReviewer(reviewer_model),
         REVIEWER_CLAUDE,
@@ -333,7 +333,7 @@ def test_repo_reconciliation_validates_commit_sha_artifacts_and_checks(tmp_path)
                 "summary": "Rounding tests passed on head commit.",
             }
         ],
-    }))
+    }), prompt_only=True)
     ev_bridge = EvidenceReviewerAdapter(
         EvidenceReviewer(reviewer_model),
         REVIEWER_CLAUDE,
@@ -462,7 +462,7 @@ def test_restart_reconciles_lost_reply_and_host_crash_retry_without_duplicate_di
         "findings": [
             {"criterion_id": "exact_total", "passed": True, "evidence_ids": ["ev:artifact:res:huo-job-1:1"], "summary": "12."}
         ],
-    }))
+    }), prompt_only=True)
     ev_bridge = EvidenceReviewerAdapter(
         EvidenceReviewer(reviewer_model),
         REVIEWER_CLAUDE,
@@ -565,7 +565,7 @@ def test_huo_bridge_client_duck_types_policy_execution_bridge_without_importing_
         "findings": [
             {"criterion_id": "exact_total", "passed": True, "evidence_ids": ["ev:artifact:result:queue-101:1"], "summary": "ok"}
         ],
-    }))
+    }), prompt_only=True)
     ev_bridge = EvidenceReviewerAdapter(
         EvidenceReviewer(reviewer_model),
         REVIEWER_CLAUDE,

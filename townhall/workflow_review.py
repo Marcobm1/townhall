@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -29,7 +30,6 @@ from .cli_adapters import build_default_adapters
 from .engine import TownHallEngine
 from .models import Participant, SessionConfig, SessionRecord, TurnRequest, TurnResult
 from .prompts import MAX_COMBINED_PROMPT_CHARS
-from .sandbox import disposable_worktree
 from .store import TownHallStore
 from .workflow import (
     VERSION,
@@ -44,10 +44,10 @@ from .workflow import (
     require_version,
 )
 from .workflow_lead import (
-    EDIT_CAPABLE_PROVIDERS,
     LeadOutputError,
     _extract_strict_json_object,
     _fence_untrusted,
+    require_prompt_only,
 )
 from .workflow_store import (
     AttemptRecord,
@@ -430,8 +430,8 @@ class EvidenceReviewer:
         timeout_seconds: float = 120.0,
         isolate_workspace: bool = True,
     ) -> None:
-        if timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be > 0")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be finite and > 0")
         self._adapters: ParticipantAdapter | Mapping[str, ParticipantAdapter] = (
             adapters if adapters is not None else build_default_adapters()
         )
@@ -463,23 +463,18 @@ class EvidenceReviewer:
         budget = max(500, MAX_COMBINED_PROMPT_CHARS - len(system_prompt) - 64)
         if len(user_prompt) > budget:
             user_prompt = user_prompt[: budget - 24].rstrip() + "\n... [truncated]"
-        with disposable_worktree(workspace, enabled=self.isolate_workspace) as ws_ctx:
-            if workspace and not ws_ctx.isolated and reviewer.provider in EDIT_CAPABLE_PROVIDERS:
-                raise ValueError(
-                    f"Reviewer provider {reviewer.provider!r} requires an isolated read-only worktree "
-                    f"and cannot inspect unisolated workspace {workspace!r}."
-                )
-            req = TurnRequest(
-                session_id=f"review-{objective_id}",
-                phase=phase,
-                round_num=1,
-                participant=reviewer,
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                workspace=ws_ctx.path,
-                timeout_seconds=self.timeout_seconds,
-            )
-            return adapter.run_turn(req)
+        require_prompt_only(adapter)
+        req = TurnRequest(
+            session_id=f"review-{objective_id}",
+            phase=phase,
+            round_num=1,
+            participant=reviewer,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            workspace="",
+            timeout_seconds=self.timeout_seconds,
+        )
+        return adapter.run_turn(req)
 
     def review_result(
         self,
@@ -720,24 +715,6 @@ class EvidenceReviewer:
                 None,
             )
 
-        # Refuse edit-capable providers on an unisolated workspace before launching the council.
-        if workspace:
-            with disposable_worktree(workspace, enabled=self.isolate_workspace) as ws_check:
-                if not ws_check.isolated:
-                    unsafe = [p.provider for p in member_list if p.provider in EDIT_CAPABLE_PROVIDERS]
-                    if unsafe:
-                        err = f"Council includes edit-capable provider(s) {unsafe!r} on unisolated workspace."
-                        findings = tuple(
-                            CriterionFinding(cid, FindingStatus.REVIEWER_ERROR, (), err) for cid in criteria_ids
-                        )
-                        return (
-                            ReviewVerdict(
-                                vid, task.objective_id, "result", settlement.result_id,
-                                f"council:{moderator.id}", False, findings, summary=err,
-                            ),
-                            None,
-                        )
-
         evidence_summary = json.dumps(
             [
                 {"evidence_id": ev.item.evidence_id, "kind": str(ev.item.kind), "locator": ev.item.locator, "content": ev.content[:1500]}
@@ -755,7 +732,7 @@ class EvidenceReviewer:
             topic=topic,
             participants=member_list,
             mode="council",
-            workspace=workspace,
+            workspace="",
             debate_rounds=debate_rounds,
             max_duration_seconds=max_duration_seconds,
             turn_timeout_seconds=turn_timeout_seconds,
@@ -764,7 +741,11 @@ class EvidenceReviewer:
             isolate_workspace=self.isolate_workspace,
         )
         try:
-            engine = TownHallEngine(self._adapters)
+            council_adapters = {member.id: self._resolve_adapter(member) for member in member_list}
+            for adapter in council_adapters.values():
+                require_prompt_only(adapter)
+            require_prompt_only(self._resolve_adapter(moderator))
+            engine = TownHallEngine(council_adapters)
             record = engine.run(config)
             if store is not None:
                 store.save(record)

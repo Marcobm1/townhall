@@ -40,6 +40,11 @@ Production Docker enforcement and live provider behavior remain unverified.
 
 ### HU-07 · Town Hall scoped turns and metering
 
+Closed in Town Hall on 2026-12-02. A four-turn loopback HTTP run verified the
+granted snapshot payloads and partial usage reports. The standalone CLI refuses
+calls without host signals. Huo integration and the write-pilot gate remain
+under HU-08 and HU-04. [Implementation and limits](orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)
+
 - **Read grants and model turns.** AI-03 confirms that `read_artifact` scopes
   govern proposed tasks. The model's own turn sees the workspace exposed to its
   CLI. In one saved run the Codex advisor cited `STATUS.md` outside the grants.

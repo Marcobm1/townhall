@@ -18,6 +18,22 @@ from .models import (
     TurnResult,
 )
 
+TURNS_TABLE = """CREATE TABLE IF NOT EXISTS turns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    phase TEXT NOT NULL,
+    round_num INTEGER NOT NULL,
+    participant_id TEXT NOT NULL,
+    participant_name TEXT NOT NULL,
+    model TEXT NOT NULL,
+    content TEXT NOT NULL,
+    duration_seconds REAL NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT '',
+    tokens_in INTEGER,
+    tokens_out INTEGER,
+    created_at REAL NOT NULL DEFAULT 0
+)"""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -54,21 +70,7 @@ CREATE TABLE IF NOT EXISTS votes (
     valid INTEGER NOT NULL DEFAULT 1
 );
 
-CREATE TABLE IF NOT EXISTS turns (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    phase TEXT NOT NULL,
-    round_num INTEGER NOT NULL,
-    participant_id TEXT NOT NULL,
-    participant_name TEXT NOT NULL,
-    model TEXT NOT NULL,
-    content TEXT NOT NULL,
-    duration_seconds REAL NOT NULL DEFAULT 0,
-    error TEXT NOT NULL DEFAULT '',
-    tokens_in INTEGER NOT NULL DEFAULT 0,
-    tokens_out INTEGER NOT NULL DEFAULT 0,
-    created_at REAL NOT NULL DEFAULT 0
-);
+""" + TURNS_TABLE + """;
 
 CREATE TABLE IF NOT EXISTS schedules (
     id TEXT PRIMARY KEY,
@@ -107,6 +109,20 @@ class TownHallStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+
+            # Older versions used zero for both missing and measured counters.
+            conn.execute("BEGIN IMMEDIATE")
+            columns = conn.execute("PRAGMA table_info(turns)").fetchall()
+            if any(col["name"] == "tokens_in" and col["notnull"] for col in columns):
+                conn.execute("ALTER TABLE turns RENAME TO turns_legacy")
+                conn.execute(TURNS_TABLE)
+                conn.execute("""INSERT INTO turns
+                                SELECT id, session_id, phase, round_num, participant_id, participant_name,
+                                       model, content, duration_seconds, error,
+                                       CASE WHEN tokens_in > 0 THEN tokens_in END,
+                                       CASE WHEN tokens_out > 0 THEN tokens_out END, created_at FROM turns_legacy""")
+                conn.execute("DROP TABLE turns_legacy")
+                conn.execute("CREATE INDEX idx_turns_session ON turns(session_id, id)")
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=15.0)
