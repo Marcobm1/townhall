@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Recheck the repaired write-pilot controls
+next: Connect OpenCode quota to Huo pilot admission
 updated: 2026-12-02
-updated_by: baton
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -19,17 +19,22 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: HU-11 rechecked folder recovery, deletion evidence and both Docker profiles; OpenCode quota admission still blocks HU-05 ([report](docs/hu-11-recheck.md)).
 - 2026-12-02: HU-09: all-or-nothing folder publication with a journal and undo, and deletion verified only with positive proof ([baton #203](https://github.com/Marcobm1/baton/pull/203)).
 - 2026-12-02: HU-08: Huo workers run on a copy of their granted files, results need checked evidence and an AI-02 review, quota keeps a floor ([baton #187](https://github.com/Marcobm1/baton/pull/187)).
-- 2026-12-02: HU-06: Huo fences orchestration attempts (approval at start and publication, durable queue binding, Stop recovery) ([baton #186](https://github.com/Marcobm1/baton/pull/186)).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
 ### Huo execution, repo and non-repo (HU)
-- [ ] [HU-11] Recheck the repaired write-pilot controls (after: HU-09, HU-10)
-  Independently repeat the HU-04 checks on the integrated revision and verify the pilot configuration. Record the gate decision.
+- [x] [HU-11] 2026-12-02 Rechecked the repaired write-pilot controls (after: HU-09, HU-10). [Findings](docs/hu-11-recheck.md).
+- [ ] [HU-12] Connect OpenCode quota to Huo pilot admission (after: HU-11)
+  Wire the OpenCode Go window into the application quota lookup. Test real app admission with known, missing and insufficient quota, shared reservations and a distinct eligible worker and reviewer. Keep writes locked.
+  Repo: Marcobm1/baton
+  Recommended: codex, gpt-6.2-sol, medium
+- [ ] [HU-13] Recheck integrated pilot admission and quota assumptions (after: HU-12)
+  Repeat the HU-11 app probe and Docker checks on the intended locked profile. Record the provider pair, effective non-secret settings, and evidence for the per-turn quote and floor before deciding HU-05.
   Recommended: codex, gpt-6.2-astra, high
-- [ ] [HU-05] (Marco) Approve and run the first controlled write pilot (after: HU-11)
+- [ ] [HU-05] (Marco) Approve and run the first controlled write pilot (after: HU-13)
   One disposable repo and one scratch work folder (document/data task). Check autonomous in-scope work, refused expansion, agreed handoff, verified artefacts or diff/tests/PR, cancellation. No production auto-merge.
 
 ### Later: adaptive selection and release (RL)
@@ -40,7 +45,7 @@ links:
   Review usefulness and safety evidence; publish only with explicit approval.
 
 ## Blockers
-- HU-05 remains blocked on HU-09 through HU-11. Keep Huo orchestration writes disabled. See the [audit findings](docs/hu-04-audit.md#findings-that-block-hu-05).
+- HU-05 remains blocked on OpenCode quota admission and verification of the pilot budget (HU-12, HU-13). Keep Huo orchestration writes disabled. See the [HU-11 recheck](docs/hu-11-recheck.md).
 
 ## Decisions
 - 2026-12-02 (claude-code): HU-07 admits colleague and reviewer turns only on prompt-only transports with host-supplied granted snapshots and provider signals; standalone `workflow-pilot` stops before calling a model ([journal](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)).
@@ -53,9 +58,9 @@ links:
 - 2026-12-01 (antigravity): AI-01 refuses edit-capable providers (`gemini`) on unisolated non-repo workspaces and binds authoritative workflow IDs/epochs outside model JSON ([journal](docs/orchestration-journal.md#ai-01-read-only-lead-adapter)).
 
 ## Log
+- 2026-12-02 (codex): HU-11 passed both live egress probes and confirmed OpenCode quota is lost at host admission; HU-05 stays blocked ([report](docs/hu-11-recheck.md)).
 - 2026-12-02 (claude-code): HU-09 closed after baton #203 (merged by hand after a doc conflict, so Baton did not tick it here).
 - 2026-12-02 (codex): HU-04 rechecked the merged host and kept the pilot blocked on publication recovery, deletion evidence and provider limits. See the [report](docs/hu-04-audit.md).
 - 2026-12-02 (claude-code): HU-08 closed after baton #187 (ticked by hand: a "Continue" follow-up, before baton GN-97 kept map links); HU-04's recheck is next.
 - 2026-12-02 (claude-code): HU-06 closed after baton #186; ticked by hand because the run was a "Continue" follow-up without its map link (baton GN-97).
 - 2026-12-02 (claude-code): HU-07 finished from Codex's WIP branch: reviewed it, fixed granted inputs being cut mid-JSON by the prompt budget, refused malformed snapshots and unsafe grants, added tests and docs (241 tests pass).
-- 2026-12-01 (codex): HU-04 reviewed both repositories and recorded write-pilot blockers and verification gaps in the [audit](docs/hu-04-audit.md).

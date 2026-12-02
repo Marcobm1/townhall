@@ -3,6 +3,11 @@
 Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 (one line per item; see `AGENTS.md`). Newest first.
 
+## Archived during HU-11 (2026-12-02)
+
+- Done, 2026-12-02: HU-06 fenced Huo orchestration attempts at start and publication, bound queue delivery durably and recovered Stop ([baton #186](https://github.com/Marcobm1/baton/pull/186)).
+- Log, 2026-12-01 (codex): HU-04 reviewed both repositories and recorded write-pilot blockers and verification gaps in the [audit](hu-04-audit.md).
+
 ## Done (2026-11-27)
 - 2026-11-27: Resilience & Windows hardening — excluded core participant models from `guest_pool`, added automatic Borda fallback (up to 2 alternates, dropping unreachable guests from later debate rounds) when a consensus guest fails in Round 1 (e.g. OpenCode Go regional restriction), added safe ~22 KB prompt budgeting to stay below Windows `CreateProcessW`'s 32,767-char CLI arg limit, added immediate process-tree cancellation via `TurnRequest.cancel_event`, isolated empty-workspace runs in a clean temp directory, and added `--skip-git-repo-check` for Codex without a git workspace (`tests/test_engine.py`, `tests/test_cli_adapters.py`).
 - 2026-11-27: Phase 4 — Mounted `ai-townhall` inside Huo (`Marcobm1/baton` PR #86, commit `8e2ec25`) at `/townhall` and `/townhall/{id}` with allowlisted workspaces, Neon/Astra/Opus + OpenCode Go defaults, live SSE streaming, recurring schedules in `_quota_tick()`, Telegram completion notices, **Convert to task →**, and **Open in Chat**.
