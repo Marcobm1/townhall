@@ -38,6 +38,7 @@ to these IDs; agents do not need to read it.
 - [x] [HU-07] 2026-12-02 Scope Town Hall turns and report unknown usage ([journal](orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)) (after: AI-03)
 - [x] [HU-06] 2026-12-02 Fence Huo attempts and recover run state ([baton #186](https://github.com/Marcobm1/baton/pull/186)) (after: HU-03)
 - [x] [HU-08] 2026-12-02 Enforce Huo containment and evidence review ([baton #187](https://github.com/Marcobm1/baton/pull/187)) (after: HU-06, HU-07)
+- [x] [HU-04] 2026-12-02 Independent audit completed. HU-05 remains blocked by [integrated findings](docs/hu-04-audit.md#integrated-recheck-2026-12-02).
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)

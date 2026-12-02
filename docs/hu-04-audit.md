@@ -1,5 +1,72 @@
 # HU-04 permissions and recovery audit
 
+## Integrated recheck, 2026-12-02
+
+**HU-04 complete. HU-05 remains blocked.** Keep Huo orchestration writes
+disabled. Two checks on disposable data exposed failures in folder publication
+and deletion evidence. Provider network and budget limits also need verification
+before Marco can approve a pilot.
+
+We reviewed [Baton at 1c82531](https://github.com/Marcobm1/baton/tree/1c82531fd5acc5abf7b1c3ef99be1a8e0d680584)
+after [HU-06](https://github.com/Marcobm1/baton/pull/186) and
+[HU-08](https://github.com/Marcobm1/baton/pull/187). The host pins Town Hall
+`fcf464abd251de4a0c95d055a0863bfd824c3231`. We ran against Town Hall
+`686dab706fd3b95e9803f37c5e5defb80d3a93df` after confirming with
+`git diff` that its package and tests match that pin.
+
+| Control | What the integrated checks established |
+| --- | --- |
+| Approval and Stop | The default interface refuses write approval. The bridge checks queued approval expiry and authority at launch and publication. A managed repo write stays on its assigned local branch. Managed push, PR and auto-merge stay disabled. |
+| Queue recovery | The tests cover atomic gated submission, repeat delivery, a legacy binding missing its queue row, recovery across both Stop write orders and unresolved legacy publication. Folder publication still has the failure described below. |
+| Containment | Tests ran repo and folder workers on staged grants, rejected out-of-scope changes and withheld folder publication after worker failure or Stop. Colleague command tests used an empty read-only workspace and checked provider readiness. Network enforcement on a deployed sandbox remains open. |
+| Evidence | Both service paths completed with scripted workers and an independent scripted reviewer. The service rejected missing or changed evidence and reused a journaled verdict. Deletion evidence has a separate unresolved case below. |
+| Budget | With 32% remaining and a 25% floor, the bridge admitted one 4% worker reservation and refused a second. Unknown quota refused admission. Pre-launch refusal records zero and Town Hall charges the reservation for unknown usage. The 1% default per turn is an estimate. |
+
+### Findings that block HU-05
+
+1. **Partial folder publication.** We staged two ordinary file updates and
+   injected an I/O error on the second replacement in `publish`. The first
+   file contained the new bytes and the second still contained the old bytes.
+   Preflight detects existing conflicts, but each replacement is atomic only
+   for that file. On the runner path a normal I/O exception becomes a failed
+   task. Recovery's unresolved-effects rule targets interrupted jobs. Require
+   recoverable multi-file publication and verify that retry or restart cannot
+   repeat ambiguous effects or overwrite later owner edits.
+   [Publication](https://github.com/Marcobm1/baton/blob/1c82531fd5acc5abf7b1c3ef99be1a8e0d680584/baton/attempt_workspace.py#L183),
+   [settlement](https://github.com/Marcobm1/baton/blob/1c82531fd5acc5abf7b1c3ef99be1a8e0d680584/baton/workflow_bridge.py#L1392)
+2. **Deletion evidence when storage is unavailable.** A direct check of
+   `HostEvidenceReader.resolve` with a recorded deletion and an unavailable
+   work-folder root returned `verified_digest=True` and no failure. The reader
+   conflates inability to read a file with confirmed absence. This observation
+   concerns the deterministic evidence check. The independent model verdict
+   was outside this probe. Require a readable, matching resource or revision
+   and positive verification of absence before sending a deletion for review.
+   [Host evidence reader](https://github.com/Marcobm1/baton/blob/1c82531fd5acc5abf7b1c3ef99be1a8e0d680584/baton/orchestration_review.py#L80)
+3. **Provider network and budget.** Offline workers get Docker networking
+   disabled. Provider mode supplies no destination allowlist, and contained
+   colleagues always request that mode. Worker reservations account for other
+   active attempts, while colleague readiness checks only the current quota
+   against the floor. The worker command sets a timeout and passes a native
+   turn limit to Claude. The other command builders expose no equivalent
+   enforced turn cap in the inspected code. Before admission, verify allowed
+   destinations and denied unrelated destinations on the intended sandbox,
+   effective turn limits for the chosen providers, and a defensible quote
+   and floor across simultaneous worker and colleague calls.
+   [Network policy](https://github.com/Marcobm1/baton/blob/1c82531fd5acc5abf7b1c3ef99be1a8e0d680584/baton/sandbox.py#L551),
+   [colleague transport](https://github.com/Marcobm1/baton/blob/1c82531fd5acc5abf7b1c3ef99be1a8e0d680584/baton/colleague_transport.py#L106),
+   [commands and quota checks](https://github.com/Marcobm1/baton/blob/1c82531fd5acc5abf7b1c3ef99be1a8e0d680584/baton/workflow_bridge.py#L307)
+
+On Windows with Python 3.13.15, Town Hall passed Ruff and all 241 tests.
+Baton passed 65 tests across `tests/test_workflow_bridge.py`,
+`tests/test_orchestration.py` and `tests/test_hu08_containment.py`, excluding
+only the browser layout test. Starlette emitted one TestClient deprecation
+warning. These checks exercised the service, queue and local Git with simulated
+providers. They did not exercise a live Docker worker, provider account or
+deployed configuration. The next independent review must cover the findings
+above on the repaired host revision before the owner can authorize HU-05.
+
+## Initial review, 2026-12-01
+
 **2026-12-01 · Pilot blocked.** Keep Huo's orchestration write setting disabled.
 Close the findings and recheck the deployed integration before the owner can
 approve HU-05. No write pilot was run.
