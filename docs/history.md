@@ -74,7 +74,9 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Done recently
+- 2026-12-01: RL-02: release guide with install/demo/export, permission warnings, threat model, secrets, licenses, limitations and rollback; loopback web UI now blocks DNS rebinding ([release guide](docs/release.md)).
 - 2026-12-01: RL-01: standalone host copies approved work-folder artifacts with per-attempt isolation and SHA-256 evidence ([journal](docs/orchestration-journal.md#rl-01-standalone-execution-backend)).
 
 ### Log
+- 2026-12-01 (claude-code): AI-03 added `townhall workflow-pilot` (`workflow_pilot.py`), ran 6 real Claude Code/Codex pilots (2 full handoffs, 4 fail-closed stops), fixed lead prompt shapes/TTL/checkpoint wording, saved evidence in `docs/pilots/ai-03/`.
 - 2026-12-01 (antigravity): HU-02 added `townhall/workflow_host.py` (`HostRunnerAdapter`, `HuoBridgeClient`, versioned `HostObservation`/`HostEvidencePayload`), generalized `WorkflowCoordinator` reconciliation, and verified restart/Stop/evidence/standalone tests.
