@@ -26,6 +26,28 @@ from townhall import (
     sanitize_env,
 )
 from townhall.cli import main
+from townhall.cli_adapters import _parse_agy_stream_json, _parse_claude_output
+
+
+@pytest.mark.parametrize(("usage", "expected"), [
+    ({}, (None, None)),
+    ({"input_tokens": 0}, (0, None)),
+    ({"output_tokens": 0}, (None, 0)),
+    ({"input_tokens": True, "output_tokens": -2}, (None, None)),
+    ({"input_tokens": 1.5, "output_tokens": "unknown"}, (None, None)),
+])
+def test_optional_cli_meters(usage, expected):
+    assert _parse_claude_output(json.dumps({"result": "ok", "usage": usage})) == ("ok", *expected)
+    event = {"event": "result", "result": {"response": "ok", "usage": usage}}
+    assert _parse_agy_stream_json(json.dumps(event)) == ("ok", *expected)
+    assert _parse_claude_output("plain output") == ("plain output", None, None)
+
+
+def test_agy_preferred_counter_can_be_zero():
+    event = {"event": "result", "result": {
+        "response": "ok", "usage": {"input_tokens": 0, "prompt_tokens": 21, "completion_tokens": 4},
+    }}
+    assert _parse_agy_stream_json(json.dumps(event)) == ("ok", 0, 4)
 
 
 def _write_fake_cli(tmp_path: Path, name: str, body: str) -> list[str]:

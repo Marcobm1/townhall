@@ -1,12 +1,17 @@
+import http.server
 import json
+import threading
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from townhall.adapter import CallableAdapter
 from townhall.cli import main
+from townhall.cli_adapters import OpenAIHTTPAdapter
 from townhall.models import Participant, TurnRequest
-from townhall.workflow import Capability, Criterion, Objective, Operation, Resource, ResourceKind
+from townhall.workflow import Artifact, Capability, Criterion, Objective, Operation, Resource, ResourceKind
+from townhall.workflow_host import ProviderSignals
 from townhall.workflow_lead import ReadOnlyLeadAdapter
 from townhall.workflow_pilot import model_family, run_readonly_pilot, write_pilot_outputs
 from townhall.workflow_store import EventKind, WorkflowJournal
@@ -53,7 +58,7 @@ def _scripted(responses: dict[tuple[str, str], str], seen: list[TurnRequest]) ->
         if reply == "RAISE":
             raise RuntimeError("quota exhausted (429)")
         return reply
-    return CallableAdapter(fn)
+    return CallableAdapter(fn, prompt_only=True)
 
 
 def _happy(accept: bool = True, handoff: bool = True) -> dict[tuple[str, str], str]:
@@ -68,12 +73,18 @@ def _happy(accept: bool = True, handoff: bool = True) -> dict[tuple[str, str], s
     }
 
 
-def _run(tmp_path, responses, *, confirm=lambda rec, why, cands: rec, approve=lambda m, p: True, oid="pilot-test"):
+def _signals(_):
+    return ProviderSignals(True, True, True, True, {"lead_turns": 1})
+
+
+def _run(tmp_path, responses, *, signals=_signals, workspace="", confirm=lambda rec, why, cands: rec, approve=lambda m, p: True, oid="pilot-test"):
     seen: list[TurnRequest] = []
-    adapter = ReadOnlyLeadAdapter(_scripted(responses, seen), isolate_workspace=False)
+    clock = Clock()
+    adapter = ReadOnlyLeadAdapter(_scripted(responses, seen), isolate_workspace=False, clock=clock)
     result = run_readonly_pilot(
         _objective(oid), (CLAUDE, CODEX), GRANTS, db_path=tmp_path / "pilot.sqlite3",
-        confirm_lead=confirm, approve_mandate=approve, adapter=adapter, clock=Clock(),
+        confirm_lead=confirm, approve_mandate=approve, adapter=adapter, clock=clock,
+        provider_signals=signals, workspace=workspace,
     )
     return result, seen
 
@@ -191,6 +202,139 @@ def test_reports_are_written_and_replay_from_journal(tmp_path):
     assert "Model calls" in md_path.read_text(encoding="utf-8")
     events = WorkflowJournal(tmp_path / "pilot.sqlite3").events("pilot-test")
     assert len(events) == data["trace"]["summary"]["events_total"]
+
+
+def test_scoped_pilot_over_local_http_with_partial_meters(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "guide.md").write_text("Granted fixture text.")
+    (root / "private.md").write_text("Unrelated fixture text.")
+    # The trusted host supplies snapshots. A read of any ungranted value fails the test.
+    allowed = Artifact(REPO, "docs/guide.md")
+
+    class Inputs(dict):
+        def __getitem__(self, artifact):
+            assert artifact == allowed
+            return super().__getitem__(artifact)
+
+    inputs = Inputs({
+        allowed: (root / "guide.md").read_text(),
+        Artifact(REPO, "private.md"): (root / "private.md").read_text(),
+        Artifact(REPO, "docs-extra/guide.md"): "Similar prefix",
+        Artifact(REPO, "docs/.git/config"): "Excluded metadata",
+        Artifact(REPO, "docs/../private.md"): "Invalid path",
+        Artifact(Resource(ResourceKind.WORK_FOLDER, REPO.key), allowed.path): "Other resource",
+    })
+    requests = []
+    responses = iter(zip(_happy().values(), [
+        {"prompt_tokens": 0}, {"completion_tokens": 7}, {"completion_tokens": 0}, None,
+    ], strict=True))
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            answer, meters = next(responses)
+            body = {"choices": [{"message": {"content": answer}}]}
+            if meters is not None:
+                body["usage"] = meters
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(body).encode())
+
+        def log_message(self, *_):
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            transport = OpenAIHTTPAdapter(f"http://127.0.0.1:{server.server_port}")
+            result = run_readonly_pilot(
+                _objective(), (CLAUDE, CODEX), GRANTS, db_path=tmp_path / "pilot.sqlite3",
+                workspace=inputs, provider_signals=_signals, adapter=ReadOnlyLeadAdapter(transport),
+                confirm_lead=lambda rec, *_: rec, approve_mandate=lambda *_: True,
+            )
+        finally:
+            server.shutdown()
+            thread.join()
+    assert result.succeeded, result.failure
+    assert len(requests) == 4
+    for payload in requests:
+        assert payload.keys() == {"messages", "model", "stream"}
+        prompt = payload["messages"][1]["content"]
+        assert allowed.path in prompt and "Granted fixture text." in prompt
+        assert str(root) not in prompt and "Unrelated fixture text." not in prompt
+    assert [(c.tokens_in, c.tokens_out) for c in result.calls] == [(0, None), (None, 7), (None, 0), (None, None)]
+    data_path, md_path = write_pilot_outputs(result, tmp_path)
+    report = json.loads(data_path.read_text())["report"]
+    assert report["reservation_unit"] == "lead_turns" and report["turn_limit"] == 4
+    assert report["per_provider"]["claude-code"]["tokens_in"] is None
+    assert report["per_provider"]["codex"]["tokens_out"] == 7
+    assert "0/unknown" in md_path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("signals", [
+    None, lambda _: None, lambda _: replace(_signals(None), ready=False),
+    lambda _: replace(_signals(None), quota_available=None),
+    lambda _: replace(_signals(None), automation=None),
+    lambda _: replace(_signals(None), isolated=False),
+    lambda _: replace(_signals(None), cost_per_turn={"tokens": 1}),
+    lambda _: replace(_signals(None), cost_per_turn={"lead_turns": 0}),
+])
+def test_missing_or_unsupported_signals_refuse_before_call(tmp_path, signals):
+    result, seen = _run(tmp_path, _happy(), signals=signals)
+    assert result.failure_stage == "lead_recommend"
+    assert result.calls == seen == []
+
+
+def test_changed_quota_refuses_next_turn(tmp_path):
+    available = True
+
+    def approve(*_):
+        nonlocal available
+        available = False
+        return True
+
+    result, seen = _run(tmp_path, _happy(), approve=approve,
+                        signals=lambda _: replace(_signals(None), quota_available=available))
+    assert not result.succeeded and "quota" in result.failure.lower()
+    assert [r.phase for r in seen] == ["lead_recommend", "lead_plan"]
+
+
+def test_raw_workspace_never_reaches_transport(tmp_path):
+    result, seen = _run(tmp_path, _happy(), workspace=str(tmp_path))
+    assert "filesystem path" in result.failure
+    assert result.calls == seen == []
+
+
+def test_standalone_cli_stops_without_host_signals(tmp_path, capsys):
+    rc = main([
+        "--db", str(tmp_path / "cli.sqlite3"), "workflow-pilot", "--workspace", str(tmp_path),
+        "--participant", "a=codex", "--participant", "b=claude-code",
+        "--goal", "Read the guide.", "--read-scope", "guide.md", "--output-dir", str(tmp_path),
+    ])
+    assert rc == 1
+    assert "facts unavailable" in capsys.readouterr().out
+    report = json.loads(next(tmp_path.glob("*.pilot.json")).read_text())["report"]
+    assert report["failure_stage"] == "lead_recommend" and report["calls"] == []
+
+
+def test_invalid_model_output_preserves_measured_zero(tmp_path):
+    class MalformedReply:
+        prompt_only = True
+
+        def run_turn(self, req):
+            return replace(CallableAdapter(lambda _: "malformed").run_turn(req), tokens_in=0)
+
+    result = run_readonly_pilot(
+        _objective(), (CLAUDE, CODEX), GRANTS, db_path=tmp_path / "invalid.sqlite3",
+        provider_signals=_signals, adapter=ReadOnlyLeadAdapter(MalformedReply()),
+        confirm_lead=lambda *_: None, approve_mandate=lambda *_: False,
+    )
+    call, = result.calls
+    assert call.error_kind == "invalid_output"
+    stats = result.to_dict()["per_provider"]["claude-code"]
+    assert stats["tokens_in"] == 0 and stats["tokens_out"] is None
 
 
 def test_cli_rejects_same_family_without_calling_models(tmp_path, capsys):

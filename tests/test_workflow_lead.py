@@ -1,17 +1,15 @@
 import json
-import subprocess
-import sys
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
-from textwrap import dedent
 
 import pytest
 
 from townhall.adapter import CallableAdapter
-from townhall.cli_adapters import ClaudeCLIAdapter, CodexCLIAdapter
+from townhall.cli_adapters import CodexCLIAdapter
 from townhall.models import Participant, TurnRequest, TurnResult
 from townhall.prompts import MAX_COMBINED_PROMPT_CHARS
 from townhall.workflow import (
+    Artifact,
     BudgetLimits,
     Capability,
     Criterion,
@@ -30,7 +28,9 @@ from townhall.workflow_fake import FakeHost, FakeProvider
 from townhall.workflow_lead import (
     LeadOutputError,
     LeadProviderUnavailableError,
+    LeadTurnRefusedError,
     ReadOnlyLeadAdapter,
+    _granted_inputs,
 )
 from townhall.workflow_policy import GateDecision, request_digest
 from townhall.workflow_store import EventKind, WorkflowJournal
@@ -167,7 +167,14 @@ def test_real_lead_adapter_recommends_plans_hands_off_and_records_rationales(tmp
             ],
         }),
     }
-    lead_adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda req: responses[req.phase]))
+    def respond(req):
+        if req.phase == "lead_amend":
+            assert "Permitted input contents" in req.user_prompt
+            assert "Write-only contents" not in req.user_prompt
+            assert not req.workspace
+        return responses[req.phase]
+
+    lead_adapter = ReadOnlyLeadAdapter(CallableAdapter(respond, prompt_only=True), clock=clock)
 
     # 1. Recommendation + owner confirmation with recorded rationale.
     rec_proposal = lead_adapter.recommend_initial_lead(CLAUDE_LEAD, objective, ("claude", "codex"))
@@ -226,7 +233,9 @@ def test_real_lead_adapter_recommends_plans_hands_off_and_records_rationales(tmp
     assert journal.events(OBJECTIVE)[-1].reason == review.rationale
 
     # 5. Bounded in-mandate amendment from new lead at epoch 2 with recorded rationale.
-    amend_prop = lead_adapter.propose_amendment(CODEX_LEAD, handed_off)
+    snapshot = {Artifact(BRIEFS, "counts.csv"): "Permitted input contents",
+                Artifact(BRIEFS, "summary.md"): "Write-only contents"}
+    amend_prop = lead_adapter.propose_amendment(CODEX_LEAD, handed_off, workspace=snapshot)
     amended = coordinator.propose_amendment(amend_prop.plan, actor_id="codex", reason=amend_prop.rationale)
     assert amended.plan_revision == 2 and amended.state == WorkflowState.ACTIVE
     assert journal.events(OBJECTIVE)[-1].reason == amend_prop.rationale
@@ -245,7 +254,7 @@ def test_handoff_retain_and_decline_preserve_rationales(tmp_path):
         recommendation_id="rec-1",
     )
     coordinator.confirm_lead(OBJECTIVE, "rec-1", owner_id=OWNER, decision_id="c-1")
-    valid_plan = ReadOnlyLeadAdapter(CallableAdapter(lambda _: _valid_plan_json())).propose_plan(
+    valid_plan = ReadOnlyLeadAdapter(CallableAdapter(lambda _: _valid_plan_json(), prompt_only=True)).propose_plan(
         CLAUDE_LEAD,
         Objective(OBJECTIVE, OWNER, "Goal.", (Criterion("brief_ready", "Check."),), (BRIEFS,)),
     )
@@ -279,7 +288,7 @@ def test_handoff_retain_and_decline_preserve_rationales(tmp_path):
         "incoming_lead_id": None,
         "reason": "Current context is small and Claude can finish cleanly.",
         "ttl_seconds": 120,
-    })))
+    }), prompt_only=True))
     retain = retain_adapter.propose_handoff(CLAUDE_LEAD, active, ("codex",))
     assert retain.should_handoff is False and retain.incoming_lead_id is None
     assert "finish cleanly" in retain.reason
@@ -291,7 +300,7 @@ def test_handoff_retain_and_decline_preserve_rationales(tmp_path):
     decline_adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda _: json.dumps({
         "accepted": False,
         "reason": "Missing domain context for this folder.",
-    })))
+    }), prompt_only=True))
     review = decline_adapter.decide_handoff(CODEX_LEAD, offered, offered.handoffs["h-decline"].offer)
     assert review.decision.accepted is False
     paused = coord2.respond_to_handoff(review.decision)
@@ -343,7 +352,7 @@ def test_handoff_retain_and_decline_preserve_rationales(tmp_path):
 ])
 def test_invalid_plan_outputs_fail_closed(raw_output):
     objective = Objective(OBJECTIVE, OWNER, "Summarize counts.", (Criterion("brief_ready", "Verify."),), (BRIEFS,))
-    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda _: raw_output))
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda _: raw_output, prompt_only=True))
     with pytest.raises(LeadOutputError):
         adapter.propose_plan(CLAUDE_LEAD, objective)
 
@@ -365,7 +374,7 @@ def test_invalid_recommendation_and_handoff_outputs_fail_closed(tmp_path, phase,
     objective = Objective(OBJECTIVE, OWNER, "Goal.", (Criterion("brief_ready", "Verify."),), (BRIEFS,))
     journal.append(OBJECTIVE, EventKind.OBJECTIVE_REGISTERED, asdict(objective),
                    event_id=new_id(), actor_id=OWNER, expected_sequence=0)
-    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda _: raw_output))
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda _: raw_output, prompt_only=True))
 
     if phase == "recommend":
         with pytest.raises(LeadOutputError):
@@ -379,7 +388,7 @@ def test_invalid_recommendation_and_handoff_outputs_fail_closed(tmp_path, phase,
         recommendation_id="rec-1",
     )
     coordinator.confirm_lead(OBJECTIVE, "rec-1", owner_id=OWNER, decision_id="c-1")
-    valid = ReadOnlyLeadAdapter(CallableAdapter(lambda _: _valid_plan_json())).propose_plan(CLAUDE_LEAD, objective)
+    valid = ReadOnlyLeadAdapter(CallableAdapter(lambda _: _valid_plan_json(), prompt_only=True)).propose_plan(CLAUDE_LEAD, objective)
     coordinator.install_plan(valid.plan, actor_id="claude")
     mandate = Mandate(
         OBJECTIVE, "m-1", 1, 1, OWNER, "mg-1", (clock() + timedelta(minutes=30)).isoformat(),
@@ -413,22 +422,23 @@ def test_unavailable_provider_and_unisolated_edit_capable_workspace_fail_closed(
     with pytest.raises(LeadProviderUnavailableError, match="No read-only adapter registered"):
         empty_registry.propose_plan(CLAUDE_LEAD, objective)
 
-    # 2. Real CLI adapter whose binary is missing on host.
-    monkeypatch.setattr("townhall.cli_adapters.find_codex", lambda: None)
+    # 2. Refuse filesystem-capable CLIs before looking up or spawning their binary.
+    monkeypatch.setattr("townhall.cli_adapters.find_codex", lambda: pytest.fail("unexpected CLI lookup"))
     missing_cli = ReadOnlyLeadAdapter({"codex": CodexCLIAdapter()})
-    with pytest.raises(LeadProviderUnavailableError, match="Codex CLI not found"):
+    with pytest.raises(LeadProviderUnavailableError, match="prompt-only transport"):
         missing_cli.propose_plan(CODEX_LEAD, objective)
 
     # 3. Adapter raising an unexpected runtime error.
     class ExplodingAdapter:
+        prompt_only = True
+
         def run_turn(self, request: TurnRequest) -> TurnResult:
             raise RuntimeError("subprocess crashed")
 
     with pytest.raises(LeadProviderUnavailableError, match="subprocess crashed"):
         ReadOnlyLeadAdapter(ExplodingAdapter()).propose_plan(CLAUDE_LEAD, objective)
 
-    # 4. Non-repo folder: edit-capable provider (gemini) is refused without worktree isolation,
-    # while read-only CLI provider (claude-code) is permitted.
+    # 4. A raw directory is refused even by a prompt-only provider.
     plain_folder = tmp_path / "briefs"
     plain_folder.mkdir()
     seen_workspaces: list[str] = []
@@ -437,14 +447,11 @@ def test_unavailable_provider_and_unisolated_edit_capable_workspace_fail_closed(
         seen_workspaces.append(req.workspace)
         return _valid_plan_json()
 
-    adapter = ReadOnlyLeadAdapter(CallableAdapter(capture))
-    with pytest.raises(LeadProviderUnavailableError, match="isolated read-only worktree"):
-        adapter.propose_plan(GEMINI_LEAD, objective, workspace=str(plain_folder))
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True))
+    for participant in (GEMINI_LEAD, CLAUDE_LEAD):
+        with pytest.raises(LeadProviderUnavailableError, match="filesystem path"):
+            adapter.propose_plan(participant, objective, workspace=str(plain_folder))
     assert seen_workspaces == []
-
-    proposal = adapter.propose_plan(CLAUDE_LEAD, objective, workspace=str(plain_folder))
-    assert proposal.plan.revision == 1
-    assert seen_workspaces == [str(plain_folder.resolve())]
 
 
 def test_prompts_fence_untrusted_data_and_respect_windows_prompt_budget():
@@ -462,7 +469,7 @@ def test_prompts_fence_untrusted_data_and_respect_windows_prompt_budget():
         (BRIEFS,),
     )
     huge_context = "A" * 40000
-    ReadOnlyLeadAdapter(CallableAdapter(capture)).propose_plan(CLAUDE_LEAD, objective, context=huge_context)
+    ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True)).propose_plan(CLAUDE_LEAD, objective, context=huge_context)
 
     assert len(captured) == 1
     req = captured[0]
@@ -471,71 +478,57 @@ def test_prompts_fence_untrusted_data_and_respect_windows_prompt_budget():
     assert len(req.system_prompt) + len(req.user_prompt) <= MAX_COMBINED_PROMPT_CHARS
 
 
-def test_real_claude_cli_adapter_runs_in_disposable_worktree_with_sanitized_env(tmp_path, monkeypatch):
-    # Create a real git repository to verify disposable_worktree isolation end-to-end.
-    repo_dir = tmp_path / "repo"
-    repo_dir.mkdir()
-    (repo_dir / "README.md").write_text("# Demo\n", encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=repo_dir, check=True)
-    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo_dir, check=True)
-    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo_dir, check=True)
-    subprocess.run(["git", "add", "README.md"], cwd=repo_dir, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo_dir, check=True)
+def _inputs_block(prompt: str) -> list[dict]:
+    start = prompt.index('<<<UNTRUSTED_DATA source="granted_artifacts">>>\n')
+    end = prompt.index("\n<<<END_UNTRUSTED_DATA>>>", start)
+    body = prompt[start:end].split("\n", 1)[1]
+    return [json.loads(line) for line in body.splitlines()]
 
-    probe_file = tmp_path / "probe.json"
-    fake_cli = tmp_path / "fake_claude.py"
-    fake_cli.write_text(
-        dedent(f"""
-            import json, os, sys
-            from pathlib import Path
 
-            payload = {{
-                "argv": sys.argv[1:],
-                "cwd": os.getcwd(),
-                "has_github_token": "GITHUB_TOKEN" in os.environ,
-                "has_baton_secret": "BATON_SECRET" in os.environ,
-                "has_anthropic_key": "ANTHROPIC_API_KEY" in os.environ,
-                "stdin_len": len(sys.stdin.read()),
-            }}
-            Path({str(probe_file)!r}).write_text(json.dumps(payload), encoding="utf-8")
-            print(json.dumps({{
-                "rationale": "Propose minimal read-only check on repository:demo.",
-                "tasks": [{{
-                    "task_id": "check_readme",
-                    "instruction": "Read README.md in repository:demo.",
-                    "depends_on": [],
-                    "inputs": [{{"resource": {{"kind": "repository", "key": "demo"}}, "path": "README.md"}}],
-                    "capabilities": [
-                        {{"operation": "read_artifact", "resource": {{"kind": "repository", "key": "demo"}}, "scope": "README.md"}}
-                    ],
-                    "outputs": [{{"output_id": "notes"}}],
-                    "criteria": [{{"criterion_id": "ok", "verify": "Check README.", "output_id": "notes"}}]
-                }}],
-                "completion": [{{"criterion_id": "readme_checked", "outputs": [{{"task_id": "check_readme", "output_id": "notes"}}]}}]
-            }}))
-        """),
-        encoding="utf-8",
-    )
+def test_large_snapshots_keep_whole_entries_inside_the_prompt_budget():
+    captured: list[TurnRequest] = []
 
-    monkeypatch.setenv("GITHUB_TOKEN", "secret-gh-token")
-    monkeypatch.setenv("BATON_SECRET", "secret-baton")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-anthropic")
+    def capture(req: TurnRequest) -> str:
+        captured.append(req)
+        return _valid_plan_json()
 
-    objective = Objective(
-        OBJECTIVE, OWNER, "Inspect README.md.", (Criterion("readme_checked", "Verify README."),), (REPO,),
-    )
-    cli_adapter = ClaudeCLIAdapter(binary=[sys.executable, str(fake_cli)])
-    lead_adapter = ReadOnlyLeadAdapter({"claude-code": cli_adapter})
+    objective = Objective(OBJECTIVE, OWNER, "Summarize.", (Criterion("brief_ready", "Verify."),), (BRIEFS,))
+    grants = (Capability(Operation.READ_ARTIFACT, BRIEFS, "notes/"),)
+    # Quotes and newlines expand when JSON-encoded; the cut must still fit.
+    big = 'line "quoted"\n' * 3000
+    snapshot = {
+        Artifact(BRIEFS, "notes/a.md"): big,
+        Artifact(BRIEFS, "notes/b.md"): "second",
+        Artifact(BRIEFS, "other.md"): "not granted",
+    }
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True))
+    adapter.propose_plan(CLAUDE_LEAD, objective, workspace=snapshot, grants=grants)
 
-    proposal = lead_adapter.propose_plan(CLAUDE_LEAD, objective, workspace=str(repo_dir))
-    assert proposal.plan.tasks[0].task_id == "check_readme"
-    assert proposal.rationale == "Propose minimal read-only check on repository:demo."
+    req, = captured
+    assert len(req.system_prompt) + len(req.user_prompt) <= MAX_COMBINED_PROMPT_CHARS
+    assert req.user_prompt.rstrip().endswith("<<<END_UNTRUSTED_DATA>>>")
+    entries = _inputs_block(req.user_prompt)
+    assert entries[0]["path"] == "notes/a.md" and entries[0]["truncated"] is True
+    assert big.startswith(entries[0]["text"]) and entries[0]["text"]
+    assert "not granted" not in req.user_prompt
 
-    probe = json.loads(probe_file.read_text(encoding="utf-8"))
-    assert "--permission-mode" in probe["argv"] and "plan" in probe["argv"]
-    assert "Read,Glob,Grep" in probe["argv"]
-    assert probe["cwd"] != str(repo_dir.resolve())  # Ran inside disposable detached worktree!
-    assert probe["has_github_token"] is False
-    assert probe["has_baton_secret"] is False
-    assert probe["has_anthropic_key"] is False
-    assert probe["stdin_len"] > 0
+    # With almost no room left, whole entries are counted as omitted instead of cut mid-JSON.
+    tight = _granted_inputs(snapshot, grants, objective, 400)
+    assert len(tight) <= 400
+    entries = _inputs_block(tight)
+    assert [e.get("path") for e in entries[:-1]] == ["notes/a.md"]
+    assert entries[-1] == {"omitted_artifacts": 1, "reason": "prompt budget"}
+
+
+def test_malformed_snapshots_and_unsafe_grants_refuse_before_the_call():
+    objective = Objective(OBJECTIVE, OWNER, "Summarize.", (Criterion("brief_ready", "Verify."),), (BRIEFS,))
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda _: pytest.fail("model called"), prompt_only=True))
+    grant = (Capability(Operation.READ_ARTIFACT, BRIEFS, "notes/"),)
+    cases = [
+        ({"notes/a.md": "text"}, grant, "keyed by Artifact"),
+        ({Artifact(BRIEFS, "notes/a.md"): b"bytes"}, grant, "must be text"),
+        ({}, (Capability(Operation.READ_ARTIFACT, BRIEFS, ".git/"),), "Unsafe read grant"),
+    ]
+    for snapshot, grants, message in cases:
+        with pytest.raises(LeadTurnRefusedError, match=message):
+            adapter.propose_plan(CLAUDE_LEAD, objective, workspace=snapshot, grants=grants)

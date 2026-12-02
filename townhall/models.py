@@ -74,8 +74,8 @@ class TurnResult:
     content: str
     duration_seconds: float = 0.0
     error: str = ""
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: int | None = None
+    tokens_out: int | None = None
     created_at: float = 0.0
 
     @property

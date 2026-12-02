@@ -144,7 +144,7 @@ def test_evidence_reviewer_accepts_verified_file_evidence_and_records_verdict(tm
             {"criterion_id": "exact_total", "passed": True, "evidence_ids": ["ev-summary"], "summary": "Total is 12."},
             {"criterion_id": "no_extra_noise", "passed": True, "evidence_ids": ["ev-summary"], "summary": "One line."},
         ],
-    }))
+    }), prompt_only=True)
     reviewer = EvidenceReviewer(adapter)
 
     bridge = EvidenceReviewerAdapter(reviewer, REVIEWER_CLAUDE, journal, lambda _t, _a: ((ev,), reader))
@@ -184,7 +184,7 @@ def test_false_success_evidence_cases_always_reject(tmp_path, scenario):
             {"criterion_id": "exact_total", "passed": True, "evidence_ids": ["ev-1"], "summary": "ok"},
             {"criterion_id": "no_extra_noise", "passed": True, "evidence_ids": ["ev-1"], "summary": "ok"},
         ],
-    })))
+    }), prompt_only=True))
 
     if scenario == "no_evidence":
         items, reader, expected_status = (), StaticEvidenceReader({}), FindingStatus.MISSING_EVIDENCE
@@ -280,7 +280,7 @@ def test_reviewer_cannot_rubber_stamp_missing_or_unusable_citations(tmp_path, fi
         "ev-ok": ResolvedEvidence(ev_ok, content="Total: 12\n", verified_digest=True),
         "ev-stale": ResolvedEvidence(ev_stale, content="pass", verified_digest=True, expected_revision="head"),
     })
-    reviewer = EvidenceReviewer(CallableAdapter(lambda _: json.dumps({"summary": "Done.", "findings": findings_payload})))
+    reviewer = EvidenceReviewer(CallableAdapter(lambda _: json.dumps({"summary": "Done.", "findings": findings_payload}), prompt_only=True))
     verdict = reviewer.review_result(REVIEWER_CLAUDE, task, attempt, (ev_ok, ev_stale), reader=reader)
     assert verdict.accepted is False
     assert {f.status for f in verdict.findings} == expected_statuses
@@ -291,7 +291,7 @@ def test_reviewer_cannot_rubber_stamp_missing_or_unusable_citations(tmp_path, fi
     "empty_output",
     "bad_json",
     "exception",
-    "unisolated_edit_capable",
+    "filesystem_capable_transport",
 ])
 def test_reviewer_failure_always_fails_closed(tmp_path, failure_mode):
     _, _, _, _, _, task, attempt = _setup_single_task_workflow(tmp_path)
@@ -302,15 +302,19 @@ def test_reviewer_failure_always_fails_closed(tmp_path, failure_mode):
 
     if failure_mode == "provider_error":
         class ErrAdapter:
+            prompt_only = True
+
             def run_turn(self, req: TurnRequest) -> TurnResult:
                 return TurnResult(req.participant.id, req.participant.name, req.participant.model, req.phase, 1, "", error="CLI timeout")
         adapter = ErrAdapter()
     elif failure_mode == "empty_output":
-        adapter = CallableAdapter(lambda _: "   ")
+        adapter = CallableAdapter(lambda _: "   ", prompt_only=True)
     elif failure_mode == "bad_json":
-        adapter = CallableAdapter(lambda _: "I think it looks great!")
+        adapter = CallableAdapter(lambda _: "I think it looks great!", prompt_only=True)
     elif failure_mode == "exception":
         class BoomAdapter:
+            prompt_only = True
+
             def run_turn(self, req: TurnRequest) -> TurnResult:
                 raise OSError("broken pipe")
         adapter = BoomAdapter()
@@ -319,7 +323,7 @@ def test_reviewer_failure_always_fails_closed(tmp_path, failure_mode):
         plain_dir.mkdir()
         workspace = str(plain_dir)
         participant = REVIEWER_GEMINI
-        adapter = CallableAdapter(lambda _: json.dumps({"summary": "ok", "findings": []}))
+        adapter = CallableAdapter(lambda _: pytest.fail("unconfined provider launched"), prompt_only=False)
 
     verdict = EvidenceReviewer(adapter).review_result(participant, task, attempt, (ev_ok,), reader=reader, workspace=workspace)
     assert verdict.accepted is False
@@ -329,7 +333,7 @@ def test_reviewer_failure_always_fails_closed(tmp_path, failure_mode):
 def test_reviewer_independence_and_verdict_invariants(tmp_path):
     _, _, objective, plan, _, task, attempt = _setup_single_task_workflow(tmp_path)
     same_actor = Participant(id=FakeHost.worker_id, name="Worker", provider="codex", model="m", role="core")
-    reviewer = EvidenceReviewer(CallableAdapter(lambda _: "{}"))
+    reviewer = EvidenceReviewer(CallableAdapter(lambda _: "{}", prompt_only=True))
 
     with pytest.raises(ValueError, match="different actor"):
         reviewer.review_result(same_actor, task, attempt, (), reader=StaticEvidenceReader({}))
@@ -365,14 +369,14 @@ def test_plan_review_records_disagreements_and_fails_closed_on_error(tmp_path):
                 "disagreement": "Header validation is implicit.",
             }
         ],
-    }))
+    }), prompt_only=True)
     verdict = EvidenceReviewer(adapter).review_plan(REVIEWER_CODEX, objective, plan, mandate=mandate)
     assert verdict.accepted is True
     assert len(verdict.disagreements) == 2
     ev = record_review_verdict(journal, verdict)
     assert ev.payload["review_verdict"]["disagreements"] == list(verdict.disagreements)
 
-    broken = EvidenceReviewer(CallableAdapter(lambda _: "not json")).review_plan(REVIEWER_CODEX, objective, plan)
+    broken = EvidenceReviewer(CallableAdapter(lambda _: "not json", prompt_only=True)).review_plan(REVIEWER_CODEX, objective, plan)
     assert broken.accepted is False
     assert broken.findings[0].status == FindingStatus.REVIEWER_ERROR
 
@@ -388,6 +392,7 @@ def test_council_bridge_persists_session_records_disagreements_and_requires_task
     demo = DemoAdapter()
 
     def council_and_verdict(req: TurnRequest) -> str:
+        assert req.workspace == ""
         if req.phase == "review_result":
             return json.dumps({
                 "summary": "Council verified summary.md with one dissent noted.",
@@ -399,7 +404,7 @@ def test_council_bridge_persists_session_records_disagreements_and_requires_task
             })
         return demo.run_turn(req).content
 
-    reviewer = EvidenceReviewer(CallableAdapter(council_and_verdict))
+    reviewer = EvidenceReviewer(CallableAdapter(council_and_verdict, prompt_only=True))
     verdict, session = reviewer.review_result_with_council(
         (REVIEWER_CLAUDE, REVIEWER_CODEX),
         REVIEWER_CLAUDE,
@@ -407,6 +412,7 @@ def test_council_bridge_persists_session_records_disagreements_and_requires_task
         attempt,
         (ev_summary,),
         reader=reader,
+        workspace=str(tmp_path),
         store=store,
     )
     assert session is not None and session.status == "completed"
@@ -447,7 +453,7 @@ def test_council_bridge_persists_session_records_disagreements_and_requires_task
             })
         return demo.run_turn(req).content
 
-    rubber_stamp_verdict, _ = EvidenceReviewer(CallableAdapter(council_only_citation)).review_result_with_council(
+    rubber_stamp_verdict, _ = EvidenceReviewer(CallableAdapter(council_only_citation, prompt_only=True)).review_result_with_council(
         (REVIEWER_CLAUDE, REVIEWER_CODEX),
         REVIEWER_CLAUDE,
         task,

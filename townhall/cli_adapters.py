@@ -406,18 +406,26 @@ class ClaudeCLIAdapter:
         )
 
 
-def _parse_claude_output(raw: str) -> tuple[str, int, int]:
+def _token_count(usage: dict, *names: str) -> int | None:
+    for name in names:
+        if name in usage:
+            value = usage[name]
+            return value if type(value) is int and value >= 0 else None
+    return None
+
+
+def _parse_claude_output(raw: str) -> tuple[str, int | None, int | None]:
     try:
         data = json.loads(raw)
     except ValueError:
-        return raw, 0, 0
+        return raw, None, None
     if isinstance(data, dict):
         result = str(data.get("result") or data.get("content") or "").strip()
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
-        tok_in = int(usage.get("input_tokens") or 0)
-        tok_out = int(usage.get("output_tokens") or 0)
+        tok_in = _token_count(usage, "input_tokens")
+        tok_out = _token_count(usage, "output_tokens")
         return result or raw, tok_in, tok_out
-    return raw, 0, 0
+    return raw, None, None
 
 
 # ----------------------------------------------------------- Codex
@@ -519,7 +527,7 @@ class GeminiCLIAdapter:
         )
 
 
-def _parse_agy_stream_json(output: str) -> tuple[str, int, int]:
+def _parse_agy_stream_json(output: str) -> tuple[str, int | None, int | None]:
     """Extract `result.response` and token usage from agy's NDJSON stream."""
     last_result: dict = {}
     for line in output.splitlines():
@@ -533,11 +541,11 @@ def _parse_agy_stream_json(output: str) -> tuple[str, int, int]:
         if isinstance(ev, dict) and ev.get("event") == "result" and isinstance(ev.get("result"), dict):
             last_result = ev["result"]
     if not last_result:
-        return output, 0, 0
+        return output, None, None
     response = str(last_result.get("response") or "").strip()
     usage = last_result.get("usage") if isinstance(last_result.get("usage"), dict) else {}
-    tok_in = int(usage.get("input_tokens") or usage.get("prompt_tokens") or 0)
-    tok_out = int(usage.get("output_tokens") or usage.get("completion_tokens") or 0)
+    tok_in = _token_count(usage, "input_tokens", "prompt_tokens")
+    tok_out = _token_count(usage, "output_tokens", "completion_tokens")
     return response or output, tok_in, tok_out
 
 
@@ -596,6 +604,8 @@ class OpenAIHTTPAdapter:
     Ideal for local `llama-server`, Ollama, LM Studio, or any self-hosted endpoint.
     """
 
+    prompt_only = True  # No local process or tool dispatch.
+
     def __init__(self, base_url: str, *, api_key: str = ""):
         url = (base_url or "").strip().rstrip("/")
         if not url.startswith(("http://", "https://")):
@@ -645,8 +655,8 @@ class OpenAIHTTPAdapter:
             msg = choice.get("message") or {}
             content = str(msg.get("content") or "").strip()
             usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
-            tok_in = int(usage.get("prompt_tokens") or 0)
-            tok_out = int(usage.get("completion_tokens") or 0)
+            tok_in = _token_count(usage, "prompt_tokens")
+            tok_out = _token_count(usage, "completion_tokens")
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             return _error_result(request, f"Malformed JSON response: {exc}", dur)
 
