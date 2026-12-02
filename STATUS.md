@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Repair folder publication and deletion evidence
+next: Enforce pilot provider network and budget limits
 updated: 2026-12-02
-updated_by: codex
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -19,17 +19,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: HU-09: all-or-nothing folder publication with a journal and undo, and deletion verified only with positive proof ([baton #203](https://github.com/Marcobm1/baton/pull/203)).
 - 2026-12-02: HU-08: Huo workers run on a copy of their granted files, results need checked evidence and an AI-02 review, quota keeps a floor ([baton #187](https://github.com/Marcobm1/baton/pull/187)).
 - 2026-12-02: HU-06: Huo fences orchestration attempts (approval at start and publication, durable queue binding, Stop recovery) ([baton #186](https://github.com/Marcobm1/baton/pull/186)).
-- 2026-12-02: HU-07: colleague turns read only host-supplied granted snapshots over prompt-only transports, gated by live provider signals; reports keep unknown usage distinct from zero ([journal](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)).
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
 ### Huo execution, repo and non-repo (HU)
-- [ ] [HU-09] Repair folder publication and deletion evidence (after: HU-04)
-  Make multi-file publication recoverable and distinguish confirmed deletion from unavailable storage. Test a mid-publication I/O failure, restart, retry and unavailable folder or commit through the host service.
-  Repo: Marcobm1/baton
-  Recommended: codex, gpt-6.2-astra, high
 - [ ] [HU-10] Enforce pilot provider network and budget limits (after: HU-04)
   Verify restricted destinations, turn caps and quota headroom for workers and colleagues sharing a provider. Record the pilot profile and evidence with writes locked.
   Repo: Marcobm1/baton
@@ -61,9 +57,9 @@ links:
 - 2026-12-01 (antigravity): AI-01 refuses edit-capable providers (`gemini`) on unisolated non-repo workspaces and binds authoritative workflow IDs/epochs outside model JSON ([journal](docs/orchestration-journal.md#ai-01-read-only-lead-adapter)).
 
 ## Log
+- 2026-12-02 (claude-code): HU-09 closed after baton #203 (merged by hand after a doc conflict, so Baton did not tick it here).
 - 2026-12-02 (codex): HU-04 rechecked the merged host and kept the pilot blocked on publication recovery, deletion evidence and provider limits. See the [report](docs/hu-04-audit.md).
 - 2026-12-02 (claude-code): HU-08 closed after baton #187 (ticked by hand: a "Continue" follow-up, before baton GN-97 kept map links); HU-04's recheck is next.
 - 2026-12-02 (claude-code): HU-06 closed after baton #186; ticked by hand because the run was a "Continue" follow-up without its map link (baton GN-97).
 - 2026-12-02 (claude-code): HU-07 finished from Codex's WIP branch: reviewed it, fixed granted inputs being cut mid-JSON by the prompt budget, refused malformed snapshots and unsafe grants, added tests and docs (241 tests pass).
 - 2026-12-01 (codex): HU-04 reviewed both repositories and recorded write-pilot blockers and verification gaps in the [audit](docs/hu-04-audit.md).
-- 2026-12-01 (claude-code): HU-03 closed after baton PRs #171 and #173; it had stayed open here and was run three times (#172 closed as a duplicate).
