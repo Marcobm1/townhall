@@ -40,6 +40,10 @@ to these IDs; agents do not need to read it.
 - [x] [HU-08] 2026-12-02 Enforce Huo containment and evidence review ([baton #187](https://github.com/Marcobm1/baton/pull/187)) (after: HU-06, HU-07)
 - [x] [HU-04] 2026-12-02 Independent audit completed. HU-05 remains blocked by [integrated findings](docs/hu-04-audit.md#integrated-recheck-2026-12-02).
 - [x] [HU-09] 2026-12-02 Repair folder publication and deletion evidence ([baton #203](https://github.com/Marcobm1/baton/pull/203)) (after: HU-04)
+- [x] [HU-10] 2026-12-02 Enforce pilot provider network and budget limits ([Marcobm1/baton#209](https://github.com/Marcobm1/baton/pull/209)) (after: HU-04)
+  Verify restricted destinations, turn caps and quota headroom for workers and colleagues sharing a provider. Record the pilot profile and evidence with writes locked.
+  Repo: Marcobm1/baton
+  Recommended: codex, gpt-6.2-astra, high
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)

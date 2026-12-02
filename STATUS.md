@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Enforce pilot provider network and budget limits
+next: Recheck the repaired write-pilot controls
 updated: 2026-12-02
-updated_by: claude-code
+updated_by: baton
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -26,10 +26,6 @@ links:
 
 ## Next
 ### Huo execution, repo and non-repo (HU)
-- [ ] [HU-10] Enforce pilot provider network and budget limits (after: HU-04)
-  Verify restricted destinations, turn caps and quota headroom for workers and colleagues sharing a provider. Record the pilot profile and evidence with writes locked.
-  Repo: Marcobm1/baton
-  Recommended: codex, gpt-6.2-astra, high
 - [ ] [HU-11] Recheck the repaired write-pilot controls (after: HU-09, HU-10)
   Independently repeat the HU-04 checks on the integrated revision and verify the pilot configuration. Record the gate decision.
   Recommended: codex, gpt-6.2-astra, high
