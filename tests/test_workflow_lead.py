@@ -28,7 +28,9 @@ from townhall.workflow_fake import FakeHost, FakeProvider
 from townhall.workflow_lead import (
     LeadOutputError,
     LeadProviderUnavailableError,
+    LeadTurnRefusedError,
     ReadOnlyLeadAdapter,
+    _granted_inputs,
 )
 from townhall.workflow_policy import GateDecision, request_digest
 from townhall.workflow_store import EventKind, WorkflowJournal
@@ -474,3 +476,59 @@ def test_prompts_fence_untrusted_data_and_respect_windows_prompt_budget():
     assert '<<<UNTRUSTED_DATA source="objective">>>' in req.user_prompt
     assert "[END_UNTRUSTED_DATA]" in req.user_prompt
     assert len(req.system_prompt) + len(req.user_prompt) <= MAX_COMBINED_PROMPT_CHARS
+
+
+def _inputs_block(prompt: str) -> list[dict]:
+    start = prompt.index('<<<UNTRUSTED_DATA source="granted_artifacts">>>\n')
+    end = prompt.index("\n<<<END_UNTRUSTED_DATA>>>", start)
+    body = prompt[start:end].split("\n", 1)[1]
+    return [json.loads(line) for line in body.splitlines()]
+
+
+def test_large_snapshots_keep_whole_entries_inside_the_prompt_budget():
+    captured: list[TurnRequest] = []
+
+    def capture(req: TurnRequest) -> str:
+        captured.append(req)
+        return _valid_plan_json()
+
+    objective = Objective(OBJECTIVE, OWNER, "Summarize.", (Criterion("brief_ready", "Verify."),), (BRIEFS,))
+    grants = (Capability(Operation.READ_ARTIFACT, BRIEFS, "notes/"),)
+    # Quotes and newlines expand when JSON-encoded; the cut must still fit.
+    big = 'line "quoted"\n' * 3000
+    snapshot = {
+        Artifact(BRIEFS, "notes/a.md"): big,
+        Artifact(BRIEFS, "notes/b.md"): "second",
+        Artifact(BRIEFS, "other.md"): "not granted",
+    }
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True))
+    adapter.propose_plan(CLAUDE_LEAD, objective, workspace=snapshot, grants=grants)
+
+    req, = captured
+    assert len(req.system_prompt) + len(req.user_prompt) <= MAX_COMBINED_PROMPT_CHARS
+    assert req.user_prompt.rstrip().endswith("<<<END_UNTRUSTED_DATA>>>")
+    entries = _inputs_block(req.user_prompt)
+    assert entries[0]["path"] == "notes/a.md" and entries[0]["truncated"] is True
+    assert big.startswith(entries[0]["text"]) and entries[0]["text"]
+    assert "not granted" not in req.user_prompt
+
+    # With almost no room left, whole entries are counted as omitted instead of cut mid-JSON.
+    tight = _granted_inputs(snapshot, grants, objective, 400)
+    assert len(tight) <= 400
+    entries = _inputs_block(tight)
+    assert [e.get("path") for e in entries[:-1]] == ["notes/a.md"]
+    assert entries[-1] == {"omitted_artifacts": 1, "reason": "prompt budget"}
+
+
+def test_malformed_snapshots_and_unsafe_grants_refuse_before_the_call():
+    objective = Objective(OBJECTIVE, OWNER, "Summarize.", (Criterion("brief_ready", "Verify."),), (BRIEFS,))
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda _: pytest.fail("model called"), prompt_only=True))
+    grant = (Capability(Operation.READ_ARTIFACT, BRIEFS, "notes/"),)
+    cases = [
+        ({"notes/a.md": "text"}, grant, "keyed by Artifact"),
+        ({Artifact(BRIEFS, "notes/a.md"): b"bytes"}, grant, "must be text"),
+        ({}, (Capability(Operation.READ_ARTIFACT, BRIEFS, ".git/"),), "Unsafe read grant"),
+    ]
+    for snapshot, grants, message in cases:
+        with pytest.raises(LeadTurnRefusedError, match=message):
+            adapter.propose_plan(CLAUDE_LEAD, objective, workspace=snapshot, grants=grants)

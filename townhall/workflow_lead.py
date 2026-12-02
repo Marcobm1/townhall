@@ -56,30 +56,68 @@ def require_prompt_only(adapter: ParticipantAdapter) -> None:
         raise LeadTurnRefusedError("Colleague turns require a prompt-only transport with no filesystem tools.")
 
 
-def _granted_inputs(workspace: TurnWorkspace, grants: Sequence[Capability], objective: Objective) -> str:
+# Room for the fence markers and the trailing omitted-artifacts line.
+_INPUTS_OVERHEAD = 160
+
+
+def _granted_inputs(
+    workspace: TurnWorkspace, grants: Sequence[Capability], objective: Objective, max_chars: int,
+) -> str:
+    """Render the granted snapshot entries as one fenced block of at most `max_chars` characters.
+
+    Entries are whole JSON lines: text that does not fit is cut and marked `truncated`, and
+    entries with no room left are counted as omitted, so the fence and JSON always stay intact.
+    """
     if not isinstance(workspace, Mapping):
         if workspace:
             raise LeadTurnRefusedError("A filesystem path cannot confine a colleague. Supply artifact snapshots.")
         return ""
     reads = [g for g in grants if g.operation == Operation.READ_ARTIFACT and g.resource in objective.resources]
-    for grant in reads:
-        covers(grant, grant)  # Reject unsafe scopes even when there are no matching files.
-    blocks = []
-    remaining = MAX_COMBINED_PROMPT_CHARS
+    try:
+        for grant in reads:
+            covers(grant, grant)  # Reject unsafe scopes even when there are no matching files.
+    except ValueError as exc:
+        raise LeadTurnRefusedError(f"Unsafe read grant: {exc}") from exc
+    blocks: list[str] = []
+    omitted = 0
+    remaining = max_chars - _INPUTS_OVERHEAD
     for artifact in workspace:
-        if remaining <= 0:
-            break
+        if not isinstance(artifact, Artifact):
+            raise LeadTurnRefusedError("Artifact snapshots must be keyed by Artifact values.")
         try:
             validate_artifact_path(artifact.path)
         except ValueError:
             continue  # Folder grants never include policy-excluded descendants.
         cap = Capability(Operation.READ_ARTIFACT, artifact.resource, artifact.path)
-        if any(covers(grant, cap) for grant in reads):
-            block = json.dumps({"resource": artifact.resource.key, "kind": artifact.resource.kind,
-                                "path": artifact.path, "text": workspace[artifact][:remaining]}, ensure_ascii=False)
-            blocks.append(block)
-            remaining -= len(block)
-    return _fence_untrusted("granted_artifacts", "\n".join(blocks)) if blocks else ""
+        if not any(covers(grant, cap) for grant in reads):
+            continue
+        text = workspace[artifact]
+        if not isinstance(text, str):
+            raise LeadTurnRefusedError(f"Snapshot for {artifact.path!r} must be text.")
+        entry = {"resource": artifact.resource.key, "kind": str(artifact.resource.kind), "path": artifact.path}
+        full = len(text)
+        text = text[: max(0, remaining)]
+        while True:
+            block = json.dumps({**entry, "text": text, "truncated": len(text) < full}, ensure_ascii=False)
+            overflow = len(block) + 1 - remaining
+            if overflow <= 0 or not text:
+                break
+            # Each character encodes to at least one JSON character, so this loop ends quickly.
+            text = text[: max(0, len(text) - overflow)]
+        if overflow > 0:
+            omitted += 1
+            continue
+        blocks.append(block)
+        remaining -= len(block) + 1
+    if omitted:
+        blocks.append(json.dumps({"omitted_artifacts": omitted, "reason": "prompt budget"}))
+    if not blocks:
+        return ""
+    content = "\n".join(blocks)
+    fenced = _fence_untrusted("granted_artifacts", content, max_chars=len(content))
+    if len(fenced) > max_chars:
+        raise LeadTurnRefusedError("Granted inputs do not fit in the remaining prompt budget.")
+    return fenced
 
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
@@ -455,12 +493,13 @@ class ReadOnlyLeadAdapter:
     ) -> Iterator[TurnResult]:
         adapter = self._resolve_adapter(participant)
         require_prompt_only(adapter)
-        inputs = _granted_inputs(workspace, grants, objective)
-        if inputs:
-            user_prompt += "\n\n" + inputs
         budget = max(500, MAX_COMBINED_PROMPT_CHARS - len(system_prompt) - 64)
         if len(user_prompt) > budget:
             user_prompt = user_prompt[: budget - 24].rstrip() + "\n... [truncated]"
+        # Inputs go last and get only the remaining room, so their fence is never cut.
+        inputs = _granted_inputs(workspace, grants, objective, budget - len(user_prompt) - 2)
+        if inputs:
+            user_prompt += "\n\n" + inputs
 
         request = TurnRequest(
             session_id=f"wf-{objective.objective_id}",

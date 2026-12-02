@@ -53,7 +53,7 @@ townhall show <session-id>                 # print the report
 townhall export <session-id> -o report.md  # summary, conclusion, plan and full transcript
 ```
 
-`workflow-pilot --output-dir` writes the AI-03 pilot trace and report, and
+`workflow-pilot --output-dir` writes the pilot trace and report (standalone, a refusal record), and
 `workflow-demo --output-dir` writes the demo traces. Exports contain everything
 the models wrote, including any file contents they quoted from the workspace.
 Read them before sharing them.
