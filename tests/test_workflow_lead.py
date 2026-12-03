@@ -528,6 +528,36 @@ def test_plan_prompt_spells_out_the_artifact_shape_and_a_bare_string_is_refused(
         adapter.propose_plan(CLAUDE_LEAD, _summary_objective())
 
 
+@pytest.mark.parametrize(("operation", "scope", "message"), [
+    ("run_check", "./", "invalid named check"),
+    ("commit", "pilot/", "needs a branch-aware host"),
+])
+def test_a_scope_the_mandate_would_refuse_is_refused_when_the_plan_is_drafted(operation, scope, message):
+    # HU-05 pilot: "run_check ./" passed planning and was only refused at mandate approval.
+    plan = json.loads(_valid_plan_json().removeprefix("```json\n").removesuffix("\n```"))
+    plan["tasks"][0]["capabilities"].append(
+        {"operation": operation, "resource": {"kind": "work_folder", "key": "briefs"}, "scope": scope})
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda req: json.dumps(plan), prompt_only=True))
+    with pytest.raises(LeadOutputError, match=message):
+        adapter.propose_plan(CLAUDE_LEAD, _summary_objective())
+
+
+def test_a_named_check_is_accepted_and_the_prompt_explains_the_scope():
+    captured: list[TurnRequest] = []
+    plan = json.loads(_valid_plan_json().removeprefix("```json\n").removesuffix("\n```"))
+    plan["tasks"][0]["capabilities"].append(
+        {"operation": "run_check", "resource": {"kind": "work_folder", "key": "briefs"}, "scope": "unit-tests"})
+
+    def capture(req: TurnRequest) -> str:
+        captured.append(req)
+        return json.dumps(plan)
+
+    proposal = ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True)).propose_plan(
+        CLAUDE_LEAD, _summary_objective())
+    assert any(c.operation == Operation.RUN_CHECK for c in proposal.plan.tasks[0].capabilities)
+    assert 'a check name such as "unit-tests"' in captured[0].system_prompt
+
+
 def _inputs_block(prompt: str) -> list[dict]:
     start = prompt.index('<<<UNTRUSTED_DATA source="granted_artifacts">>>\n')
     end = prompt.index("\n<<<END_UNTRUSTED_DATA>>>", start)
