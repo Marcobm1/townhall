@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Connect OpenCode quota to Huo pilot admission
-updated: 2026-12-02
-updated_by: codex
+next: Recheck integrated pilot admission and quota assumptions
+updated: 2026-12-03
+updated_by: baton
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -26,11 +26,6 @@ links:
 
 ## Next
 ### Huo execution, repo and non-repo (HU)
-- [x] [HU-11] 2026-12-02 Rechecked the repaired write-pilot controls (after: HU-09, HU-10). [Findings](docs/hu-11-recheck.md).
-- [ ] [HU-12] Connect OpenCode quota to Huo pilot admission (after: HU-11)
-  Wire the OpenCode Go window into the application quota lookup. Test real app admission with known, missing and insufficient quota, shared reservations and a distinct eligible worker and reviewer. Keep writes locked.
-  Repo: Marcobm1/baton
-  Recommended: codex, gpt-6.2-sol, medium
 - [ ] [HU-13] Recheck integrated pilot admission and quota assumptions (after: HU-12)
   Repeat the HU-11 app probe and Docker checks on the intended locked profile. Record the provider pair, effective non-secret settings, and evidence for the per-turn quote and floor before deciding HU-05.
   Recommended: codex, gpt-6.2-astra, high

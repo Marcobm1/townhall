@@ -44,6 +44,11 @@ to these IDs; agents do not need to read it.
   Verify restricted destinations, turn caps and quota headroom for workers and colleagues sharing a provider. Record the pilot profile and evidence with writes locked.
   Repo: Marcobm1/baton
   Recommended: codex, gpt-6.2-astra, high
+- [x] [HU-11] 2026-12-02 Rechecked the repaired write-pilot controls (after: HU-09, HU-10). [Findings](docs/hu-11-recheck.md).
+- [x] [HU-12] 2026-12-03 Connect OpenCode quota to Huo pilot admission ([Marcobm1/baton#214](https://github.com/Marcobm1/baton/pull/214)) (after: HU-11)
+  Wire the OpenCode Go window into the application quota lookup. Test real app admission with known, missing and insufficient quota, shared reservations and a distinct eligible worker and reviewer. Keep writes locked.
+  Repo: Marcobm1/baton
+  Recommended: codex, gpt-6.2-sol, medium
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)
