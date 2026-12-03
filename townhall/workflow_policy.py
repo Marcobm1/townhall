@@ -62,7 +62,8 @@ def _scope(cap: Capability) -> str:
     if cap.operation == Operation.RUN_CHECK:
         if _CHECK_NAME.fullmatch(value):
             return value
-        raise ValueError("invalid named check")
+        raise ValueError("invalid named check: run_check's scope is a check name such as \"unit-tests\" "
+                         "(letters, digits, '-' or '_'), not a path")
     if cap.operation == Operation.NETWORK_FETCH:
         if _HOST_NAME.fullmatch(value):
             return value.lower()
@@ -72,6 +73,11 @@ def _scope(cap: Capability) -> str:
 
     _validate_path_scope(value)
     return value
+
+
+def validate_capability_scope(cap: Capability) -> None:
+    """Refuse a scope the mandate check would refuse, so a plan fails when it is drafted."""
+    _scope(cap)
 
 
 def validate_artifact_path(path: str) -> None:

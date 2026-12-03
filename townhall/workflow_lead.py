@@ -43,7 +43,7 @@ from .workflow import (
     require_text,
     validate_plan,
 )
-from .workflow_policy import covers, validate_artifact_path
+from .workflow_policy import covers, validate_artifact_path, validate_capability_scope
 from .workflow_store import WorkflowView
 
 # The trusted host supplies text snapshots keyed by resource and logical artifact path.
@@ -122,15 +122,17 @@ def _granted_inputs(
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 _BRACE_RE = re.compile(r"\{.*\}", re.DOTALL)
-# Every shape is spelled out: a guess such as "read" for an operation or a bare
-# string for an artifact fails validation and the whole plan is refused (both
-# found in the HU-05 pilot, 2026-12-03).
+# Every shape is spelled out: a guess such as "read" for an operation, a bare
+# string for an artifact or a path as a check name fails validation and the
+# whole plan is refused (all three found in the HU-05 pilot, 2026-12-03).
 _OPERATION_NAMES = ", ".join(f'"{op.value}"' for op in Operation)
 _PLAN_SHAPES = (
     "Shapes: a resource is {\"kind\": \"repository\"|\"work_folder\", \"key\": \"<name>\"}; "
     "each inputs item is {\"resource\": <resource>, \"path\": \"<relative path>\"} (never a bare string); "
     "each capabilities item is {\"operation\": \"<operation>\", \"resource\": <resource>, "
-    "\"scope\": \"<relative path or folder/>\"}, where <operation> is exactly one of "
+    "\"scope\": <scope>}, where <scope> is a relative path or folder/ for the *_artifact operations, "
+    "a check name such as \"unit-tests\" (letters, digits, - or _; never a path) for run_check, and a "
+    "host name for network_fetch, and <operation> is exactly one of "
     + _OPERATION_NAMES + " (no other spelling; never request \"commit\" or \"open_pr\": the host "
     "commits written files itself, and a plan asking for them cannot be approved); an outputs item's optional artifact (only for a file "
     "the task writes) is an object with the same shape as an inputs item, "
@@ -298,9 +300,14 @@ def _parse_capability(raw: Any, label: str) -> Capability:
     resource = _parse_resource(data.get("resource"), f"{label}.resource")
     scope = _require_nonempty_str(data, "scope", f"{label}.scope")
     try:
-        return Capability(Operation(data.get("operation")), resource, scope)
+        capability = Capability(Operation(data.get("operation")), resource, scope)
     except (ValueError, TypeError) as exc:
         raise LeadOutputError(f"Invalid {label}: {exc} (valid operations: {_OPERATION_NAMES})") from exc
+    try:
+        validate_capability_scope(capability)
+    except ValueError as exc:
+        raise LeadOutputError(f"Invalid {label}: {exc}") from exc
+    return capability
 
 
 def _parse_task(raw: Any, objective_id: str, index: int) -> Task:
