@@ -494,6 +494,8 @@ def test_plan_prompt_names_every_operation_exactly():
 
     for op in Operation:
         assert f'"{op.value}"' in captured[0].system_prompt
+    # Policy refuses commit/open_pr at the mandate (no branch-aware host), so say so.
+    assert 'never request "commit" or "open_pr"' in captured[0].system_prompt
 
 
 def test_a_guessed_operation_name_is_still_refused_and_the_error_lists_the_valid_ones():
@@ -506,6 +508,24 @@ def test_a_guessed_operation_name_is_still_refused_and_the_error_lists_the_valid
 
     assert "'read' is not a valid Operation" in str(info.value)
     assert '"read_artifact"' in str(info.value)
+
+
+def test_plan_prompt_spells_out_the_artifact_shape_and_a_bare_string_is_refused():
+    # HU-05 pilot: the lead wrote the artifact as a bare path string.
+    captured: list[TurnRequest] = []
+
+    def capture(req: TurnRequest) -> str:
+        captured.append(req)
+        return _valid_plan_json()
+
+    ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True)).propose_plan(CLAUDE_LEAD, _summary_objective())
+    assert "artifact (only for a file the task writes) is an object" in captured[0].system_prompt
+
+    plan = json.loads(_valid_plan_json().removeprefix("```json\n").removesuffix("\n```"))
+    plan["tasks"][0]["outputs"][0]["artifact"] = "summary.md"
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda req: json.dumps(plan), prompt_only=True))
+    with pytest.raises(LeadOutputError, match="artifact must be a JSON object"):
+        adapter.propose_plan(CLAUDE_LEAD, _summary_objective())
 
 
 def _inputs_block(prompt: str) -> list[dict]:
