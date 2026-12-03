@@ -53,6 +53,7 @@ links:
 - 2026-12-01 (antigravity): AI-01 refuses edit-capable providers (`gemini`) on unisolated non-repo workspaces and binds authoritative workflow IDs/epochs outside model JSON ([journal](docs/orchestration-journal.md#ai-01-read-only-lead-adapter)).
 
 ## Log
+- 2026-12-03 (claude-code): HU-05 pilot found the plan prompt never named the valid operations, so the lead wrote "read" and the plan was refused; the prompt and the error now list them (still strict).
 - 2026-12-03 (claude-code): HU-16 wrote `docs/hu-05-runbook.md` (docs only); a managed job never pushes or opens a PR, so the runbook leaves the PR as a manual step.
 - 2026-12-03 (claude-code): added HU-16 (HU-05 pilot runbook, docs only).
 - 2026-12-03 (claude-code): HU-13 rechecked admission on Baton ef70b2d and both egress profiles; added HU-14 (stale quota readings) and HU-15 (Go refresh) before HU-05 ([report](docs/hu-13-recheck.md)).

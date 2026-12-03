@@ -478,6 +478,36 @@ def test_prompts_fence_untrusted_data_and_respect_windows_prompt_budget():
     assert len(req.system_prompt) + len(req.user_prompt) <= MAX_COMBINED_PROMPT_CHARS
 
 
+def _summary_objective() -> Objective:
+    return Objective(OBJECTIVE, OWNER, "Summarize counts.", (Criterion("brief_ready", "Verify."),), (BRIEFS,))
+
+
+def test_plan_prompt_names_every_operation_exactly():
+    # HU-05 pilot: the lead guessed "read" because the prompt only said <operation>.
+    captured: list[TurnRequest] = []
+
+    def capture(req: TurnRequest) -> str:
+        captured.append(req)
+        return _valid_plan_json()
+
+    ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True)).propose_plan(CLAUDE_LEAD, _summary_objective())
+
+    for op in Operation:
+        assert f'"{op.value}"' in captured[0].system_prompt
+
+
+def test_a_guessed_operation_name_is_still_refused_and_the_error_lists_the_valid_ones():
+    plan = json.loads(_valid_plan_json().removeprefix("```json\n").removesuffix("\n```"))
+    plan["tasks"][0]["capabilities"][0]["operation"] = "read"
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(lambda req: json.dumps(plan), prompt_only=True))
+
+    with pytest.raises(LeadOutputError) as info:
+        adapter.propose_plan(CLAUDE_LEAD, _summary_objective())
+
+    assert "'read' is not a valid Operation" in str(info.value)
+    assert '"read_artifact"' in str(info.value)
+
+
 def _inputs_block(prompt: str) -> list[dict]:
     start = prompt.index('<<<UNTRUSTED_DATA source="granted_artifacts">>>\n')
     end = prompt.index("\n<<<END_UNTRUSTED_DATA>>>", start)
