@@ -50,6 +50,11 @@ to these IDs; agents do not need to read it.
   Repo: Marcobm1/baton
   Recommended: codex, gpt-6.2-sol, medium
 - [x] [HU-13] 2026-12-03 Recheck integrated pilot admission and quota assumptions ([report](hu-13-recheck.md))
+- [x] [HU-14] 2026-12-03 Refuse stale quota readings in pilot admission ([Marcobm1/baton#217](https://github.com/Marcobm1/baton/pull/217)) (after: HU-13)
+  Repo: Marcobm1/baton
+  In `create_app`'s `quota_left`, treat a five-hour reading as unknown when older than a short limit (e.g. 15 min) or when its reset passed after it was taken; leave the Quotas page as is.
+  Verify with `create_app` tests on real quota files (fresh admitted; 4 h old and expired refused, workers and colleagues) and the two probes in [HU-13](docs/hu-13-recheck.md). Keep writes locked.
+  Recommended: codex, gpt-6.2-astra, medium
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)

@@ -3,9 +3,9 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Refuse stale quota readings in pilot admission
+next: Quota/ranking-aware recommendations and benchmark
 updated: 2026-12-03
-updated_by: claude-code
+updated_by: baton
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -26,11 +26,6 @@ links:
 
 ## Next
 ### Huo execution, repo and non-repo (HU)
-- [ ] [HU-14] Refuse stale quota readings in pilot admission (after: HU-13)
-  Repo: Marcobm1/baton
-  In `create_app`'s `quota_left`, treat a five-hour reading as unknown when older than a short limit (e.g. 15 min) or when its reset passed after it was taken; leave the Quotas page as is.
-  Verify with `create_app` tests on real quota files (fresh admitted; 4 h old and expired refused, workers and colleagues) and the two probes in [HU-13](docs/hu-13-recheck.md). Keep writes locked.
-  Recommended: codex, gpt-6.2-astra, medium
 - [ ] [HU-15] (Marco) Restore the OpenCode Go usage refresh on the host (after: HU-13)
   The stored Go reading is 179 h old: open Huo's Quotas page, read the OpenCode Go error and fix the key or subscription until the reading is minutes old.
 - [ ] [HU-05] (Marco) Approve and run the first controlled write pilot (after: HU-14, HU-15)
