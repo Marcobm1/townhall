@@ -122,11 +122,15 @@ def _granted_inputs(
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 _BRACE_RE = re.compile(r"\{.*\}", re.DOTALL)
+# The lead must use these exact names: a guess such as "read" fails validation
+# and the whole plan is refused (found in the HU-05 pilot, 2026-12-03).
+_OPERATION_NAMES = ", ".join(f'"{op.value}"' for op in Operation)
 _PLAN_SHAPES = (
     "Shapes: a resource is {\"kind\": \"repository\"|\"work_folder\", \"key\": \"<name>\"}; "
     "each inputs item is {\"resource\": <resource>, \"path\": \"<relative path>\"} (never a bare string); "
     "each capabilities item is {\"operation\": \"<operation>\", \"resource\": <resource>, "
-    "\"scope\": \"<relative path or folder/>\"}; depends_on is an array of task_id strings. "
+    "\"scope\": \"<relative path or folder/>\"}, where <operation> is exactly one of "
+    + _OPERATION_NAMES + " (no other spelling); depends_on is an array of task_id strings. "
     "Every task needs at least one output and at least one criterion whose output_id names one of "
     "that task's outputs."
 )
@@ -291,7 +295,7 @@ def _parse_capability(raw: Any, label: str) -> Capability:
     try:
         return Capability(Operation(data.get("operation")), resource, scope)
     except (ValueError, TypeError) as exc:
-        raise LeadOutputError(f"Invalid {label}: {exc}") from exc
+        raise LeadOutputError(f"Invalid {label}: {exc} (valid operations: {_OPERATION_NAMES})") from exc
 
 
 def _parse_task(raw: Any, objective_id: str, index: int) -> Task:
