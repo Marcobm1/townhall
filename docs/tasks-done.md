@@ -49,6 +49,7 @@ to these IDs; agents do not need to read it.
   Wire the OpenCode Go window into the application quota lookup. Test real app admission with known, missing and insufficient quota, shared reservations and a distinct eligible worker and reviewer. Keep writes locked.
   Repo: Marcobm1/baton
   Recommended: codex, gpt-6.2-sol, medium
+- [x] [HU-13] 2026-12-03 Recheck integrated pilot admission and quota assumptions ([report](hu-13-recheck.md))
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)
