@@ -97,4 +97,5 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-12-02: HU-08: Huo workers run on a copy of their granted files, results need checked evidence and an AI-02 review, quota keeps a floor ([baton #187](https://github.com/Marcobm1/baton/pull/187)).
 
 ### Log
+- 2026-12-02 (claude-code): HU-06 closed after baton #186; ticked by hand because the run was a "Continue" follow-up without its map link (baton GN-97).
 - 2026-12-02 (claude-code): HU-07 finished from Codex's WIP branch: reviewed it, fixed granted inputs being cut mid-JSON by the prompt budget, refused malformed snapshots and unsafe grants, added tests and docs (241 tests pass).
