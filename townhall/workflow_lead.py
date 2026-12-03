@@ -122,15 +122,20 @@ def _granted_inputs(
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 _BRACE_RE = re.compile(r"\{.*\}", re.DOTALL)
-# The lead must use these exact names: a guess such as "read" fails validation
-# and the whole plan is refused (found in the HU-05 pilot, 2026-12-03).
+# Every shape is spelled out: a guess such as "read" for an operation or a bare
+# string for an artifact fails validation and the whole plan is refused (both
+# found in the HU-05 pilot, 2026-12-03).
 _OPERATION_NAMES = ", ".join(f'"{op.value}"' for op in Operation)
 _PLAN_SHAPES = (
     "Shapes: a resource is {\"kind\": \"repository\"|\"work_folder\", \"key\": \"<name>\"}; "
     "each inputs item is {\"resource\": <resource>, \"path\": \"<relative path>\"} (never a bare string); "
     "each capabilities item is {\"operation\": \"<operation>\", \"resource\": <resource>, "
     "\"scope\": \"<relative path or folder/>\"}, where <operation> is exactly one of "
-    + _OPERATION_NAMES + " (no other spelling); depends_on is an array of task_id strings. "
+    + _OPERATION_NAMES + " (no other spelling; never request \"commit\" or \"open_pr\": the host "
+    "commits written files itself, and a plan asking for them cannot be approved); an outputs item's optional artifact (only for a file "
+    "the task writes) is an object with the same shape as an inputs item, "
+    "{\"resource\": <resource>, \"path\": \"<relative path>\"}, never a bare string; "
+    "depends_on is an array of task_id strings. "
     "Every task needs at least one output and at least one criterion whose output_id names one of "
     "that task's outputs."
 )
