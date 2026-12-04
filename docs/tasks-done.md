@@ -55,6 +55,7 @@ to these IDs; agents do not need to read it.
   In `create_app`'s `quota_left`, treat a five-hour reading as unknown when older than a short limit (e.g. 15 min) or when its reset passed after it was taken; leave the Quotas page as is.
   Verify with `create_app` tests on real quota files (fresh admitted; 4 h old and expired refused, workers and colleagues) and the two probes in [HU-13](docs/hu-13-recheck.md). Keep writes locked.
   Recommended: codex, gpt-6.2-astra, medium
+- [x] [HU-16] 2026-12-03 Write the HU-05 pilot runbook (after: HU-14). [Runbook](docs/hu-05-runbook.md).
 
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)
