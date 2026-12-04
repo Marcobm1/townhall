@@ -99,3 +99,11 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ### Log
 - 2026-12-02 (claude-code): HU-06 closed after baton #186; ticked by hand because the run was a "Continue" follow-up without its map link (baton GN-97).
 - 2026-12-02 (claude-code): HU-07 finished from Codex's WIP branch: reviewed it, fixed granted inputs being cut mid-JSON by the prompt budget, refused malformed snapshots and unsafe grants, added tests and docs (241 tests pass).
+
+## Archived from STATUS.md on 2026-12-04 (baton status compact)
+
+### Log
+- 2026-12-03 (claude-code): HU-13 rechecked admission on Baton ef70b2d and both egress profiles; added HU-14 (stale quota readings) and HU-15 (Go refresh) before HU-05 ([report](docs/hu-13-recheck.md)).
+- 2026-12-02 (codex): HU-11 passed both live egress probes and confirmed OpenCode quota is lost at host admission; HU-05 stays blocked ([report](docs/hu-11-recheck.md)).
+- 2026-12-02 (claude-code): HU-09 closed after baton #203 (merged by hand after a doc conflict, so Baton did not tick it here).
+- 2026-12-02 (codex): HU-04 rechecked the merged host and kept the pilot blocked on publication recovery, deletion evidence and provider limits. See the [report](docs/hu-04-audit.md).
