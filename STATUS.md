@@ -4,7 +4,7 @@ status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
 next: Run HU-05 objective A again after Baton GN-129
-updated: 2026-12-04
+updated: 2026-12-07
 updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
@@ -32,6 +32,8 @@ links:
   The 2026-12-04 pilot passed B, C and Stop, but A could not finish: "python -m pytest -q passes" had only the worker's
   word ([report](docs/hu-05-pilot-report.md)). Once Baton GN-129 runs named checks and attaches their output as evidence,
   repeat objective A exactly as in the runbook (writes on only with Marco's OK, then off) and update the report's first row.
+  2026-12-07: Marco approved the re-run, and Baton GN-130 set up `unit-tests` for `Marcobm1/pilot-sandbox`. It waits for a reviewer
+  from a second provider: Codex once its week resets (2026-12-10), or OpenCode after Baton GN-137.
   Repo: Marcobm1/baton (GN-129 first)
   Recommended: claude-code, opus, high
 - [ ] [HU-05] (Marco) Approve and run the first controlled write pilot (after: HU-14, HU-15). Follow the [runbook](docs/hu-05-runbook.md).
@@ -59,9 +61,9 @@ links:
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 
 ## Log
+- 2026-12-07 (claude-code): HU-17 note: re-run approved by Marco; named checks ready (Baton GN-130); waits for a second-provider reviewer.
 - 2026-12-04 (claude-code): ran the HU-05 pilot; B, C and Stop passed, A blocked on host-run checks; ten findings fixed in townhall #37–39 and Baton #239, #241, #242; added HU-17 ([report](docs/hu-05-pilot-report.md)).
 - 2026-12-03 (claude-code): HU-05 pilot, mandate refused "run_check ./" (invalid named check); the plan prompt explains each scope and scopes the mandate would refuse are now refused when the plan is drafted.
 - 2026-12-03 (claude-code): HU-05 pilot, second plan refused for a bare-string artifact; the plan prompt now spells out the artifact shape and says not to request commit/open_pr (the policy always refuses them at the mandate).
 - 2026-12-03 (claude-code): HU-05 pilot found the plan prompt never named the valid operations, so the lead wrote "read" and the plan was refused; the prompt and the error now list them (still strict).
 - 2026-12-03 (claude-code): HU-16 wrote `docs/hu-05-runbook.md` (docs only); a managed job never pushes or opens a PR, so the runbook leaves the PR as a manual step.
-- 2026-12-03 (claude-code): added HU-16 (HU-05 pilot runbook, docs only).

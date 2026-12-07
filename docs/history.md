@@ -107,3 +107,8 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-12-02 (codex): HU-11 passed both live egress probes and confirmed OpenCode quota is lost at host admission; HU-05 stays blocked ([report](docs/hu-11-recheck.md)).
 - 2026-12-02 (claude-code): HU-09 closed after baton #203 (merged by hand after a doc conflict, so Baton did not tick it here).
 - 2026-12-02 (codex): HU-04 rechecked the merged host and kept the pilot blocked on publication recovery, deletion evidence and provider limits. See the [report](docs/hu-04-audit.md).
+
+## Archived from STATUS.md on 2026-12-07 (baton status compact)
+
+### Log
+- 2026-12-03 (claude-code): added HU-16 (HU-05 pilot runbook, docs only).
