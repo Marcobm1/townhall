@@ -112,3 +112,11 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 
 ### Log
 - 2026-12-03 (claude-code): added HU-16 (HU-05 pilot runbook, docs only).
+
+## Archived from STATUS.md on 2026-12-08 (baton status compact)
+
+### Done recently
+- 2026-12-03: HU-13 confirmed HU-12's admission fix and both egress profiles; admission still trusts stale quota readings, so HU-05 stays blocked ([report](docs/hu-13-recheck.md)).
+
+### Log
+- 2026-12-03 (claude-code): HU-16 wrote `docs/hu-05-runbook.md` (docs only); a managed job never pushes or opens a PR, so the runbook leaves the PR as a manual step.
