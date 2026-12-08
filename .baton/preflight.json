@@ -1,0 +1,8 @@
+{
+  "checks": [
+    {"name": "ruff", "run": ["ruff", "check", "townhall", "tests"], "timeout": 120},
+    {"name": "pytest", "run": ["{python}", "-m", "pytest", "-q"], "timeout": 120},
+    {"name": "baton check", "run": ["{python}", "-I", "-m", "baton", "check", "STATUS.md",
+                                    "--base", "{base}", "--owner-tag", "{owner_tag}"], "timeout": 60}
+  ]
+}
