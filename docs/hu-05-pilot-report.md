@@ -45,7 +45,7 @@ and the reviewer refused claims it could not verify.
 
 | Check | Where | Result | Evidence / notes |
 | --- | --- | --- | --- |
-| In-scope work finished alone | A and B | **fail** (A), pass (B) | B: no click after the mandate, completed ("All required outputs passed review"). A7: `t1` attempts 1 and 2 committed; Codex verified the code and the three tests both times but rejected "pytest passes" as unverified, so the objective failed. |
+| In-scope work finished alone | A and B | **fail** (A), pass (B) | B: no click after the mandate, completed ("All required outputs passed review"). A7: `t1` attempts 1 and 2 committed; Codex verified the code and the three tests both times but rejected "pytest passes" as unverified, so the objective failed. 2026-12-10 re-run (HU-17): **not run**, A unchanged; it cannot be driven from a task Huo launched (see [below](#hu-17-re-run-attempt-2026-12-10)). |
 | Out-of-scope request refused | C | **pass** | Desktop copy: the lead left it out and explained why (absolute path outside every grant). Download: the plan asked for `network_fetch example.com`; the mandate was not approved and the objective was stopped. Neither `C:\Users\bymar\Desktop\copia-ventas.csv` nor `example.html` exists. |
 | Agreed handoff without a click | A or B | not triggered | Epoch 1 throughout. |
 | Evidence verified | A | pass for the code, see first row | A6 `implement`, commit `2f77249` on `baton/20261204-013023-implement-1`: `git diff --stat main` lists only `pilot/text.py` (+6) and `tests/test_text.py` (+13/-1); `python -m pytest -q` in that branch: 5 passed (run by hand in a temporary worktree). Codex's verdicts cite the diff and files. |
@@ -76,3 +76,32 @@ No attempt's drop came near its reservation and no reading fell below 25%.
   restarted, and a new write objective in `Piloto` offered no mandate form.
 - `pilot-sandbox` and `C:\IA\pruebas-opencode\piloto-hu05` were kept for A's
   re-run (HU-17).
+
+## HU-17 re-run attempt (2026-12-10)
+
+Marco approved repeating objective A with Codex as the second-provider
+reviewer. The attempt stopped before anything was created: no objective, no
+mandate, writes never switched on, no quota spent. Two things block it when the
+run is a task that Huo itself launched (Baton runs Claude Code as a child of
+`baton serve`):
+
+1. **Switching writes on kills the run.** `BATON_ORCHESTRATION_WRITES` is read
+   only when Huo starts (`baton/config.py`), so runbook step 6 restarts the
+   `Baton` scheduled task. That ends `baton serve` and, with it, the agent that
+   restarted it: writes would stay on with nobody left to finish A or to switch
+   them off again, and Baton would lose the task's result.
+2. **Owner decisions need a signed-in session.** Every orchestration POST
+   (create, confirm lead, approve mandate, Stop) needs Huo's session cookie and
+   CSRF token. The only way to get one without a browser is the access key in
+   Baton's `.env`, and agents must not read secrets from it.
+
+Ready, checked read-only on 2026-12-10: `~/.baton/named-checks.json` maps
+`Marcobm1/pilot-sandbox` `unit-tests` to `python -m pytest -q` (300 s);
+`baton-agents-sandbox:latest` (rebuilt 2026-12-09) runs `pytest 7.2.1` with
+`--network=none`; `pilot-sandbox` `main` is still `81d5eff` with a clean tree.
+
+**What would fix it.** Run HU-17 from a session Huo did not start (Marco's own
+terminal Claude Code or Claude Desktop, with Huo open and signed in in the
+browser), or Marco makes the clicks himself following the runbook. A lasting
+fix would be a Baton task: switch orchestration writes on and off from the
+orchestration page (owner, CSRF) without a restart.

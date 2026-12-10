@@ -120,3 +120,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 
 ### Log
 - 2026-12-03 (claude-code): HU-16 wrote `docs/hu-05-runbook.md` (docs only); a managed job never pushes or opens a PR, so the runbook leaves the PR as a manual step.
+
+## Archived from STATUS.md on 2026-12-10
+
+- 2026-12-03 (claude-code): HU-05 pilot found the plan prompt never named the valid operations, so the lead wrote "read" and the plan was refused; the prompt and the error now list them (still strict).

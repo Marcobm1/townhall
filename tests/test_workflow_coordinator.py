@@ -137,7 +137,8 @@ def test_process_restart_reconciles_one_dispatch(tmp_path, crash_point):
         WorkflowCoordinator(CrashHost(WorkflowJournal(sys.argv[1]))).advance("brief")
     """)
     child = subprocess.run([sys.executable, "-c", crash_program, str(journal.db_path), crash_point],
-                           capture_output=True, text=True, timeout=20)
+                           capture_output=True, text=True, timeout=20,
+                           stdin=subprocess.DEVNULL)
     assert child.returncode == 51, child.stderr
 
     class CountingHost(FakeHost):

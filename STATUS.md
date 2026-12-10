@@ -3,8 +3,8 @@ name: Town Hall
 status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
-next: Run HU-05 objective A again after Baton GN-129
-updated: 2026-12-08
+next: Run HU-05 objective A again after Baton runs named checks
+updated: 2026-12-10
 updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
@@ -34,7 +34,10 @@ links:
   repeat objective A exactly as in the runbook (writes on only with Marco's OK, then off) and update the report's first row.
   2026-12-07: Marco approved the re-run, and Baton GN-130 set up `unit-tests` for `Marcobm1/pilot-sandbox`. It waits for a reviewer
   from a second provider: Codex once its week resets (2026-12-10), or OpenCode after Baton GN-137.
-  Repo: Marcobm1/baton (GN-129 first)
+  2026-12-10: not run from a Baton task: restarting Huo to switch writes on kills the task (it is Huo's child),
+  and approving needs Huo's signed-in session ([report](docs/hu-05-pilot-report.md#hu-17-re-run-attempt-2026-12-10)).
+  Run it from Marco's own Claude Code/Desktop session with Huo signed in in the browser (or Marco clicks).
+  Check: report's first row updated, writes off again afterwards.
   Recommended: claude-code, opus, high
 - [ ] [HU-05] (Marco) Approve and run the first controlled write pilot (after: HU-14, HU-15). Follow the [runbook](docs/hu-05-runbook.md).
   One disposable repo and one scratch work folder (document/data task). Check autonomous in-scope work, refused expansion, agreed handoff, verified artefacts or diff/tests/PR, cancellation. No production auto-merge.
@@ -48,7 +51,7 @@ links:
   Review usefulness and safety evidence; publish only with explicit approval.
 
 ## Blockers
-- HU-05 is not a clean pass: objective A needs Huo to run named checks itself (Baton GN-129, then HU-17). Huo orchestration writes are off again. OpenCode is off in orchestration (no sandbox credentials, Baton GN-128). See the [pilot report](docs/hu-05-pilot-report.md).
+- HU-05 is not a clean pass: objective A must be re-run (HU-17) from an interactive session, not a Huo-launched task. Huo orchestration writes are off again. OpenCode is off in orchestration (no sandbox credentials, Baton GN-128). See the [pilot report](docs/hu-05-pilot-report.md).
 
 ## Decisions
 - 2026-12-04 (claude-code): HU-05 pilot keeps the 25% floor and per-turn quotes (no attempt neared its reservation; readings are whole percents) and Codex replaces OpenCode as reviewer until GN-128 ([report](docs/hu-05-pilot-report.md)).
@@ -61,9 +64,9 @@ links:
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 
 ## Log
+- 2026-12-10 (claude-code): HU-17 stopped before starting: a Huo-launched task cannot switch writes on (restart kills it) or sign in; documented in the [report](docs/hu-05-pilot-report.md#hu-17-re-run-attempt-2026-12-10).
 - 2026-12-08 (claude-code): Baton GN-184: added `.baton/preflight.json` (ruff, pytest, `baton check STATUS.md`); all pass on main, ~50 s.
 - 2026-12-07 (claude-code): HU-17 note: re-run approved by Marco; named checks ready (Baton GN-130); waits for a second-provider reviewer.
 - 2026-12-04 (claude-code): ran the HU-05 pilot; B, C and Stop passed, A blocked on host-run checks; ten findings fixed in townhall #37–39 and Baton #239, #241, #242; added HU-17 ([report](docs/hu-05-pilot-report.md)).
 - 2026-12-03 (claude-code): HU-05 pilot, mandate refused "run_check ./" (invalid named check); the plan prompt explains each scope and scopes the mandate would refuse are now refused when the plan is drafted.
 - 2026-12-03 (claude-code): HU-05 pilot, second plan refused for a bare-string artifact; the plan prompt now spells out the artifact shape and says not to request commit/open_pr (the policy always refuses them at the mandate).
-- 2026-12-03 (claude-code): HU-05 pilot found the plan prompt never named the valid operations, so the lead wrote "read" and the plan was refused; the prompt and the error now list them (still strict).

@@ -91,7 +91,13 @@ def _init_git_repo(repo: Path) -> None:
         ["add", "."],
         ["commit", "-m", "initial"],
     ):
-        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True)
+        subprocess.run(
+            ["git", "-C", str(repo), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+        )
 
 
 def test_sanitize_env_strips_secrets_without_mutating_host_env():
@@ -287,6 +293,7 @@ def test_disposable_worktree_isolates_and_discards_stray_writes_on_git_repo(tmp_
         check=True,
         capture_output=True,
         text=True,
+        stdin=subprocess.DEVNULL,
     ).stdout.strip()
     assert status == ""
 
