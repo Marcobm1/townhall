@@ -364,8 +364,10 @@ class TownHallEngine:
             record.conclusion = parse_conclusion(moderator, synth_res.content)
         else:
             # Never lose the deliberation if only the moderator failed.
+            # A failed final round must not erase a participant's earlier position.
+            latest = {turn.participant_id: turn for turn in substantive}
             fallback_text = "\n\n".join(
-                f"{t.participant_name}: {t.content.strip()[:240]}" for t in substantive[-len(participants):]
+                f"{t.participant_name}: {t.content.strip()[:240]}" for t in latest.values()
             )
             record.conclusion = Conclusion(
                 moderator_id=moderator.id,
