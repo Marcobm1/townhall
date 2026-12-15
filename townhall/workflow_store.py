@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
+from collections import OrderedDict
+from copy import deepcopy
 from contextlib import closing
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -582,10 +585,19 @@ def _event_from_row(row: sqlite3.Row) -> JournalEvent:
     return JournalEvent(**(dict(row) | {"kind": EventKind(row["kind"]), "payload": json.loads(row["payload"])}))
 
 
+@dataclass(frozen=True)
+class WorkflowUpdate:
+    sequence: int
+    state: WorkflowState
+    events: tuple[JournalEvent, ...]
+
+
 class WorkflowJournal:
     """Versioned append-only journal that can share a TownHallStore database."""
 
     def __init__(self, db_path: Path | str, *, clock: Callable[[], datetime] | None = None):
+        self._cache: OrderedDict[str, tuple[str, int, WorkflowView]] = OrderedDict()
+        self._cache_lock = threading.Lock()
         self.db_path = Path(db_path)
         self.clock = clock if clock is not None else lambda: datetime.now(UTC)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -631,10 +643,63 @@ class WorkflowJournal:
         with closing(self._connect()) as conn:
             return tuple(self._events(conn, objective_id, after))
 
+    def _projection(self, conn: sqlite3.Connection, objective_id: str) -> WorkflowView | None:
+        """Private, read-only snapshot. Writes still validate the complete journal."""
+        conn.execute("BEGIN")
+        head = conn.execute(
+            "SELECT sequence, event_id FROM workflow_events WHERE objective_id=? ORDER BY sequence DESC LIMIT 1",
+            (objective_id,),
+        ).fetchone()
+        if head is None:
+            return None
+        sequence, last_id = head
+        with self._cache_lock:
+            entry = self._cache.get(objective_id)
+            if entry:
+                self._cache.move_to_end(objective_id)
+        view = None
+        if entry:
+            cached_id, stamp, cached = entry
+            # The cache is process-local. Detect accidental mutation and database replacement.
+            if (cached.objective.objective_id == objective_id and cached.sequence <= sequence
+                    and hash(repr(cached)) == stamp):
+                if cached.sequence == sequence and cached_id == last_id:
+                    return cached
+                if cached.sequence < sequence and conn.execute(
+                    "SELECT 1 FROM workflow_events WHERE objective_id=? AND sequence=? AND event_id=?",
+                    (objective_id, cached.sequence, cached_id),
+                ).fetchone():
+                    view = deepcopy(cached)
+                    for event in self._events(conn, objective_id, cached.sequence):
+                        view._apply(event)
+        if view is None:
+            view = replay(self._events(conn, objective_id))
+        if view is None or view.sequence != sequence:
+            raise ValueError("Invalid workflow projection")
+        stamp = hash(repr(view))
+        with self._cache_lock:
+            current = self._cache.get(objective_id)
+            if not current or current is entry or current[2].sequence <= sequence:
+                self._cache[objective_id] = (last_id, stamp, view)
+                if len(self._cache) > 128:
+                    self._cache.popitem(last=False)
+        return view
+
     def load(self, objective_id: str) -> WorkflowView | None:
         require_text(objective_id, "objective ID")
         with closing(self._connect()) as conn:
-            return replay(self._events(conn, objective_id))
+            return deepcopy(self._projection(conn, objective_id))
+
+    def poll(self, objective_id: str, *, after: int = 0) -> WorkflowUpdate | None:
+        """Return state and the requested suffix from one consistent SQLite snapshot."""
+        require_text(objective_id, "objective ID")
+        require_integer(after, "event cursor", minimum=0)
+        with closing(self._connect()) as conn:
+            view = self._projection(conn, objective_id)
+            if view is None:
+                return None
+            events = tuple(self._events(conn, objective_id, after)) if after < view.sequence else ()
+            return WorkflowUpdate(view.sequence, view.state, events)
 
     def append(
         self,

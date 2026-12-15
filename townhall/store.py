@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS schedules (
 
 CREATE INDEX IF NOT EXISTS idx_turns_session ON turns(session_id, id);
 CREATE INDEX IF NOT EXISTS idx_votes_session ON votes(session_id, id);
-CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_page ON sessions(started_at DESC, id DESC);
 """
 
 
@@ -310,19 +310,29 @@ class TownHallStore:
             error=row["error"],
         )
 
-    def list_sessions(self, *, limit: int = 30) -> list[dict[str, Any]]:
+    def list_sessions(self, *, limit: int = 30, offset: int = 0) -> list[dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
                 """
                 SELECT id, topic, mode, status, guest_model, summary,
                        started_at, finished_at, budget_reached
                 FROM sessions
-                ORDER BY started_at DESC
-                LIMIT ?
+                ORDER BY started_at DESC, id DESC
+                LIMIT ? OFFSET ?
                 """,
-                (max(1, int(limit)),),
+                (max(1, int(limit)), max(0, int(offset))),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    def session_statuses(self, ids: list[str]) -> dict[str, str]:
+        """Only read statuses for the small set of visible sessions."""
+        if not ids:
+            return {}
+        if len(ids) > 50:
+            raise ValueError("At most 50 sessions per query")
+        marks = ",".join("?" for _ in ids)
+        with self._connect() as conn:
+            return dict(conn.execute(f"SELECT id, status FROM sessions WHERE id IN ({marks})", ids))
 
     # ------------------------------------------------------------ schedules
     def save_schedule(self, spec: ScheduleSpec) -> None:

@@ -91,3 +91,15 @@ Pass `checkpoints=store` to the engine and save the final record as usual. Compl
 For Huo TC-04 the host must retain the exact original configuration, revalidate the workspace, obtain explicit consent for a fresh time window, and atomically claim the interrupted session. Load the claimed running record from the store and call `engine.resume(config, record, approved=True)` with the same checkpoint store. Save the returned record as usual.
 
 The engine rebuilds the protocol in order. A committed result, including a failed turn, is reused by phase, round, participant ID and model. This also distinguishes alternate guest models. A saved synthesis can be finalized offline. Uncommitted in-flight calls may be retried. Cancellation preserves the saved transcript. A changed repository may supply different context to remaining turns.
+
+## Journal measurements
+
+2026-12-15, synthetic local SQLite, Python 3.12. One objective registration followed by notes. Median milliseconds over 50 warm calls after five warmups at each size.
+
+| Events | Previous events + load | New idle poll | Previous load | New load |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0.216 | 0.103 | 0.118 | 0.159 |
+| 50 | 0.557 | 0.092 | 0.433 | 0.145 |
+| 300 | 2.241 | 0.098 | 2.252 | 0.171 |
+
+The read cache holds 128 objectives per journal in memory. Reads validate the head, extend from the previous event ID or rebuild and return detached copies. A mutation check guards derived data. Appends always validate full replay. A cold read after restart still rebuilds from SQLite. Poll returns events, sequence and state from one transaction. Timings exclude transport and model calls. The extra copying can cost more on very short journals.
