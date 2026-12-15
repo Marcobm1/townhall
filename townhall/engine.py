@@ -89,6 +89,7 @@ class TownHallEngine:
         clock: ClockFn | None = None,
         checkpoints: TownHallStore | None = None,
     ):
+        self._saved: dict[tuple[str, int, str, str], TurnResult] = {}
         self._adapters = adapter
         self._checkpoints = checkpoints
         self._on_event = on_event
@@ -124,7 +125,16 @@ class TownHallEngine:
             # Observers must never crash a deliberation.
             pass
 
+    @staticmethod
+    def _key(turn: TurnResult) -> tuple[str, int, str, str]:
+        return turn.phase, turn.round_num, turn.participant_id, turn.model
+
     def _run_one(self, request: TurnRequest) -> TurnResult:
+        saved = self._saved.get((request.phase, request.round_num, request.participant.id, request.participant.model))
+        if saved is not None:
+            self._emit(request.session_id, "turn_restored", participant_name=saved.participant_name,
+                       phase=saved.phase, round_num=saved.round_num)
+            return saved
         self._emit(
             request.session_id,
             "turn_started",
@@ -207,6 +217,48 @@ class TownHallEngine:
         with disposable_worktree(config.workspace, enabled=config.isolate_workspace) as ws:
             return self._run_in_workspace(config, sid, cancel, ws.path, ws.isolated)
 
+    def resume(
+        self, config: SessionConfig, record: SessionRecord, *, approved: bool = False,
+        cancel_event: threading.Event | None = None,
+    ) -> SessionRecord:
+        """Continue a host-claimed checkpoint with its original config and a fresh time window.
+
+        The host owns the exclusive transition from interrupted to running, the
+        original configuration, workspace admission and the final transaction.
+        """
+        if approved is not True or self._checkpoints is None or record.status != "running":
+            raise ValueError("An approved running checkpoint is required")
+        core = [p for p in record.participants if p.role != "guest"]
+        if (record != self._checkpoints.get(record.id) or core != config.participants
+                or record.topic != config.topic.strip() or record.mode != config.mode
+                or record.workspace != config.workspace or record.language != config.language):
+            raise ValueError("Checkpoint or configuration changed")
+        # A separate engine keeps concurrent and subsequent sessions independent.
+        replay = TownHallEngine(self._adapters, on_event=self._on_event, clock=self._clock,
+                                checkpoints=self._checkpoints)
+        replay._saved = {self._key(t): t for t in record.turns}
+        if len(replay._saved) != len(record.turns):
+            raise ValueError("Ambiguous checkpoint")
+        cancel = cancel_event or threading.Event()
+        if record.turns and record.turns[-1].phase == "synthesis" and not cancel.is_set():
+            last = record.turns[-1]
+            moderator = next((p for p in record.participants
+                              if p.id == last.participant_id and p.model == last.model), None)
+            if moderator is None:
+                raise ValueError("Unknown moderator")
+            return replay._finish_synthesis(replace(record), moderator, last)
+        with disposable_worktree(config.workspace, enabled=config.isolate_workspace) as ws:
+            result = replay._run_in_workspace(config, record.id, cancel, ws.path, ws.isolated, prior=record)
+        return replay._preserve(result)
+
+    def _preserve(self, record: SessionRecord) -> SessionRecord:
+        """A cancellation or guest metadata save can precede replay of later turns."""
+        if not self._saved:
+            return record
+        present = {self._key(t) for t in record.turns}
+        missing = [v for k, v in self._saved.items() if k not in present]
+        return replace(record, turns=[*record.turns, *missing]) if missing else record
+
     def retry_synthesis(
         self, record: SessionRecord, *, approved: bool = False, timeout_seconds: float = 120,
         cancel_event: threading.Event | None = None,
@@ -247,6 +299,7 @@ class TownHallEngine:
         cancel: threading.Event,
         effective_workspace: str,
         workspace_isolated: bool,
+        prior: SessionRecord | None = None,
     ) -> SessionRecord:
         start_mono = self._clock()
         deadline = start_mono + config.max_duration_seconds
@@ -265,9 +318,9 @@ class TownHallEngine:
             workspace=config.workspace,
             language=config.language,
             participants=participants,
-            started_at=time.time(),
+            started_at=prior.started_at if prior else time.time(),
         )
-        if self._checkpoints is not None:
+        if self._checkpoints is not None and prior is None:
             previous = self._checkpoints.get(sid)
             if previous and (previous.turns or previous.status != "running"):
                 raise ValueError("Cannot overwrite a checkpointed session")
@@ -335,7 +388,7 @@ class TownHallEngine:
             guest = _make_guest_participant(selection.chosen_model, config.guest_provider)
             participants.append(guest)
             if self._checkpoints is not None:
-                self._checkpoints.save(record)
+                self._checkpoints.save(self._preserve(record))
             self._emit(
                 sid,
                 "guest_selected",
@@ -408,12 +461,18 @@ class TownHallEngine:
         record.turns.append(synth_res)
         if cancel.is_set():
             return mark_cancelled()
+        return self._finish_synthesis(record, moderator, synth_res)
+
+    def _finish_synthesis(
+        self, record: SessionRecord, moderator: Participant, synth_res: TurnResult,
+    ) -> SessionRecord:
         if synth_res.ok:
             record.conclusion = parse_conclusion(moderator, synth_res.content)
         else:
             # Never lose the deliberation if only the moderator failed.
             # A failed final round must not erase a participant's earlier position.
-            latest = {turn.participant_id: turn for turn in substantive}
+            latest = {t.participant_id: t for t in record.turns
+                      if t.ok and t.phase not in ("vote_guest", "synthesis")}
             fallback_text = "\n\n".join(
                 f"{t.participant_name}: {t.content.strip()[:240]}" for t in latest.values()
             )
@@ -427,7 +486,7 @@ class TownHallEngine:
         record.status = "completed"
         record.finished_at = time.time()
         self._emit(
-            sid,
+            record.id,
             "session_completed",
             status=record.status,
             budget_reached=record.budget_reached,
@@ -497,7 +556,7 @@ class TownHallEngine:
                         latest_round[idx] = alt_res
                         break
                 if self._checkpoints is not None:
-                    self._checkpoints.save(record)
+                    self._checkpoints.save(self._preserve(record))
                 self._emit(
                     record.id,
                     "guest_fallback",
