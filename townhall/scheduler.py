@@ -89,7 +89,7 @@ class TownHallScheduler:
         cancel_event: threading.Event | None = None,
     ) -> SessionRecord:
         """Run one schedule immediately, persisting both the session and the updated schedule timestamp."""
-        engine = TownHallEngine(self.adapter, on_event=self._on_event)
+        engine = TownHallEngine(self.adapter, on_event=self._on_event, checkpoints=self.store)
         record = engine.run(schedule.to_session_config(), cancel_event=cancel_event)
         self.store.save(record)
         run_ts = time.time() if now_ts is None else float(now_ts)

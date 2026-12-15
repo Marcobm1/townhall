@@ -208,31 +208,32 @@ class TownHallStore:
                     ],
                 )
             conn.execute("DELETE FROM turns WHERE session_id = ?", (record.id,))
-            conn.executemany(
-                """
-                INSERT INTO turns (
-                    session_id, phase, round_num, participant_id, participant_name,
-                    model, content, duration_seconds, error, tokens_in, tokens_out, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                [
-                    (
-                        record.id,
-                        t.phase,
-                        t.round_num,
-                        t.participant_id,
-                        t.participant_name,
-                        t.model,
-                        t.content,
-                        t.duration_seconds,
-                        t.error,
-                        t.tokens_in,
-                        t.tokens_out,
-                        t.created_at,
-                    )
-                    for t in record.turns
-                ],
-            )
+            for turn in record.turns:
+                self._insert_turn(conn, record.id, turn)
+
+    @staticmethod
+    def _insert_turn(conn: sqlite3.Connection, sid: str, t: TurnResult) -> None:
+        conn.execute(
+            """INSERT INTO turns (session_id, phase, round_num, participant_id, participant_name,
+                   model, content, duration_seconds, error, tokens_in, tokens_out, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (sid, t.phase, t.round_num, t.participant_id, t.participant_name, t.model,
+             t.content, t.duration_seconds, t.error, t.tokens_in, t.tokens_out, t.created_at),
+        )
+
+    def checkpoint_turn(self, sid: str, turn: TurnResult) -> None:
+        """Commit before the completion event, serializing parallel writers and duplicate delivery."""
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT status FROM sessions WHERE id=?", (sid,)).fetchone()
+            if not row or row["status"] != "running":
+                raise ValueError("A checkpoint needs a running session")
+            if not conn.execute(
+                """SELECT 1 FROM turns WHERE session_id=? AND phase=? AND round_num=?
+                   AND participant_id=? AND model=?""",
+                (sid, turn.phase, turn.round_num, turn.participant_id, turn.model),
+            ).fetchone():
+                self._insert_turn(conn, sid, turn)
 
     def get(self, session_id: str) -> SessionRecord | None:
         with self._connect() as conn:

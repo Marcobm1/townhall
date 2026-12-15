@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import tempfile
 import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import replace
 from typing import Callable
+
+from .store import TownHallStore
 
 from . import prompts
 from .adapter import ParticipantAdapter
@@ -83,8 +87,10 @@ class TownHallEngine:
         *,
         on_event: EventCallback | None = None,
         clock: ClockFn | None = None,
+        checkpoints: TownHallStore | None = None,
     ):
         self._adapters = adapter
+        self._checkpoints = checkpoints
         self._on_event = on_event
         self._clock: ClockFn = clock or time.monotonic
 
@@ -143,6 +149,8 @@ class TownHallEngine:
                 error=str(exc) or exc.__class__.__name__,
                 created_at=time.time(),
             )
+        if self._checkpoints is not None:
+            self._checkpoints.checkpoint_turn(request.session_id, res)
         self._emit(
             request.session_id,
             "turn_completed",
@@ -199,6 +207,39 @@ class TownHallEngine:
         with disposable_worktree(config.workspace, enabled=config.isolate_workspace) as ws:
             return self._run_in_workspace(config, sid, cancel, ws.path, ws.isolated)
 
+    def retry_synthesis(
+        self, record: SessionRecord, *, approved: bool = False, timeout_seconds: float = 120,
+        cancel_event: threading.Event | None = None,
+    ) -> SessionRecord:
+        """Retry the same moderator on a detached copy. The caller commits the result."""
+        if approved is not True or record.status != "completed" or not record.synthesis_failed:
+            raise ValueError("Retry requires approval and a completed session with failed synthesis")
+        if timeout_seconds <= 0 or self._checkpoints is not None:
+            raise ValueError("Use a positive timeout and a separate engine without live checkpoints")
+        cancel = cancel_event or threading.Event()
+        if cancel.is_set():
+            raise ValueError("Retry cancelled")
+        previous = next(t for t in reversed(record.turns) if t.phase == "synthesis")
+        moderator = next((p for p in record.participants
+                          if p.id == previous.participant_id and p.model == previous.model), None)
+        if moderator is None:
+            raise ValueError("Original moderator unavailable")
+        turns = [t for t in record.turns if t.phase != "synthesis"]
+        system, user = prompts.synthesis_prompts(
+            record.topic, moderator, turns, record.guest_selection, record.budget_reached, record.language,
+        )
+        # Synthesis needs only the transcript. Do not reopen an old workspace path.
+        with tempfile.TemporaryDirectory(prefix="townhall-retry-") as workspace:
+            result = self._run_one(TurnRequest(
+                session_id=record.id, phase="synthesis", round_num=previous.round_num + 1,
+                participant=moderator, system_prompt=system, user_prompt=user, workspace=workspace,
+                timeout_seconds=timeout_seconds, read_only=True, cancel_event=cancel,
+            ))
+        if cancel.is_set():
+            return record
+        conclusion = parse_conclusion(moderator, result.content) if result.ok else record.conclusion
+        return replace(record, turns=[*record.turns, result], conclusion=conclusion, finished_at=time.time())
+
     def _run_in_workspace(
         self,
         config: SessionConfig,
@@ -226,6 +267,11 @@ class TownHallEngine:
             participants=participants,
             started_at=time.time(),
         )
+        if self._checkpoints is not None:
+            previous = self._checkpoints.get(sid)
+            if previous and (previous.turns or previous.status != "running"):
+                raise ValueError("Cannot overwrite a checkpointed session")
+            self._checkpoints.save(record)
         self._emit(
             sid,
             "session_started",
@@ -288,6 +334,8 @@ class TownHallEngine:
             guest_candidates = rank_candidates(selection, effective_guest_pool)
             guest = _make_guest_participant(selection.chosen_model, config.guest_provider)
             participants.append(guest)
+            if self._checkpoints is not None:
+                self._checkpoints.save(record)
             self._emit(
                 sid,
                 "guest_selected",
@@ -448,6 +496,8 @@ class TownHallEngine:
                     if turn.participant_id == alt_guest.id:
                         latest_round[idx] = alt_res
                         break
+                if self._checkpoints is not None:
+                    self._checkpoints.save(record)
                 self._emit(
                     record.id,
                     "guest_fallback",

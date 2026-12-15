@@ -239,6 +239,20 @@ class SessionRecord:
     budget_reached: bool = False
     error: str = ""
 
+    @property
+    def missing_participant_ids(self) -> list[str]:
+        heard = {t.participant_id for t in self.turns if t.ok and t.phase not in ("vote_guest", "synthesis")}
+        return [p.id for p in self.participants if p.id not in heard]
+
+    @property
+    def synthesis_failed(self) -> bool:
+        last = next((t for t in reversed(self.turns) if t.phase == "synthesis"), None)
+        return last is not None and not last.ok
+
+    @property
+    def partial(self) -> bool:
+        return self.status == "completed" and (self.synthesis_failed or bool(self.missing_participant_ids))
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -252,6 +266,9 @@ class SessionRecord:
             "finished_at": self.finished_at,
             "guest_selection": self.guest_selection.to_dict() if self.guest_selection else None,
             "turns": [t.to_dict() for t in self.turns],
+            "missing_participant_ids": self.missing_participant_ids,
+            "synthesis_failed": self.synthesis_failed,
+            "partial": self.partial,
             "conclusion": self.conclusion.to_dict() if self.conclusion else None,
             "budget_reached": self.budget_reached,
             "error": self.error,

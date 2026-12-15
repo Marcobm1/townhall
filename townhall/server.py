@@ -160,14 +160,15 @@ class TownHallRuntime:
 
         def _worker() -> None:
             try:
-                engine = TownHallEngine(self.adapter, on_event=run.push)
+                engine = TownHallEngine(self.adapter, on_event=run.push, checkpoints=self.store)
                 rec = engine.run(config, session_id=sid, cancel_event=run.cancel_event)
                 self.store.save(rec)
             except Exception as exc:
-                stub.status = "failed"
-                stub.error = str(exc) or exc.__class__.__name__
-                stub.finished_at = time.time()
-                self.store.save(stub)
+                failed = self.store.get(sid) or stub
+                failed.status = "failed"
+                failed.error = str(exc) or exc.__class__.__name__
+                failed.finished_at = time.time()
+                self.store.save(failed)
             finally:
                 run.mark_done()
 
