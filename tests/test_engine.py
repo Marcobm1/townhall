@@ -237,3 +237,18 @@ def test_guest_pool_deduplicates_core_models_and_falls_back_on_region_error():
     assert len(s_sys) + len(s_usr) < 26000
     d_sys, d_usr = prompts.debate_prompts("Big topic", participants[0], 1, huge, big_turns[:3], "es")
     assert len(d_sys) + len(d_usr) < 26000
+
+
+def test_failed_synthesis_preserves_each_latest_valid_position():
+    def handler(req: TurnRequest) -> str:
+        if req.phase == "synthesis" or (req.phase == "debate" and req.participant.id == "gemini"):
+            raise RuntimeError("offline")
+        return f"{req.phase}-{req.participant.id}"
+
+    engine = TownHallEngine(CallableAdapter(handler))
+    record = engine.run(SessionConfig(topic="Fallback", participants=_core(), debate_rounds=1))
+    assert record.conclusion is not None
+    assert "synthesis failed" in record.conclusion.summary
+    assert record.conclusion.conclusion.split("\n\n") == [
+        "Gemini: independent-gemini", "Codex: debate-codex", "Claude: debate-claude",
+    ]

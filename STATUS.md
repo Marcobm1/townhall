@@ -4,11 +4,12 @@ status: active
 priority: medium
 summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
 next: Run HU-05 objective A again after Baton runs named checks
-updated: 2026-12-10
-updated_by: claude-code
+updated: 2026-12-15
+updated_by: chatgpt
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
+  Team roadmap: docs/team-roadmap.md
   Architecture: docs/architecture.md
   Release guide: docs/release.md
   Orchestration vision: docs/orchestration-vision.md
@@ -49,6 +50,53 @@ links:
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [RL-03] (Marco) Decide whether to publish the orchestration release (after: RL-02, AD-01)
   Review usefulness and safety evidence; publish only with explicit approval.
+### Deliberation and workflow contracts (DV)
+- [x] [DV-01] 2026-12-15 Keep each latest valid position on synthesis failure
+- [ ] [DV-02] Identify partial results and retry synthesis (after: DV-01)
+  Scope and tests in docs/team-roadmap.md (DV-02).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-03] Checkpoint completed turns durably (after: DV-01)
+  Scope and tests in docs/team-roadmap.md (DV-03).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-04] Cache journal projections by sequence (after: DV-01)
+  Scope and tests in docs/team-roadmap.md (DV-04).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-05] Expose lightweight workflow updates (after: DV-04)
+  Scope and tests in docs/team-roadmap.md (DV-05).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-06] Add fast, challenge and audit protocols (after: DV-02)
+  Scope and tests in docs/team-roadmap.md (DV-06).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-07] Add creative, decision and tutoring protocols (after: DV-06)
+  Scope and tests in docs/team-roadmap.md (DV-07).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-08] Apply owner input at round boundaries (after: DV-03)
+  Scope and tests in docs/team-roadmap.md (DV-08).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-09] Link claims and flag stalled rounds (after: DV-08)
+  Scope and tests in docs/team-roadmap.md (DV-09).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-10] Validate edited plan revisions (after: DV-04)
+  Scope and tests in docs/team-roadmap.md (DV-10).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-11] Classify failures and bound recovery (after: DV-10)
+  Scope and tests in docs/team-roadmap.md (DV-11).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-12] Simulate a mandate before dispatch (after: DV-10)
+  Scope and tests in docs/team-roadmap.md (DV-12).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-13] Request bounded read-only councils (after: DV-11, HU-05, HU-17)
+  Scope and tests in docs/team-roadmap.md (DV-13).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-14] Compare independent solution candidates (after: DV-12, HU-05, HU-17)
+  Scope and tests in docs/team-roadmap.md (DV-14).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-15] Audit the entire delivery independently (after: DV-10)
+  Scope and tests in docs/team-roadmap.md (DV-15).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-16] Score team outcomes with sample sizes (after: AD-01)
+  Scope and tests in docs/team-roadmap.md (DV-16).
+  Recommended: codex, gpt-6.2-sol, high
 
 ## Blockers
 - HU-05 is not a clean pass: objective A must be re-run (HU-17) from an interactive session, not a Huo-launched task. Huo orchestration writes are off again. OpenCode is off in orchestration (no sandbox credentials, Baton GN-128). See the [pilot report](docs/hu-05-pilot-report.md).
@@ -64,9 +112,9 @@ links:
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 
 ## Log
+- 2026-12-15 (chatgpt): DV-01 keeps the latest valid position per speaker on failed synthesis. Added DV-01 to DV-16 ([plan](docs/team-roadmap.md)).
 - 2026-12-10 (claude-code): HU-17 stopped before starting: a Huo-launched task cannot switch writes on (restart kills it) or sign in; documented in the [report](docs/hu-05-pilot-report.md#hu-17-re-run-attempt-2026-12-10).
 - 2026-12-08 (claude-code): Baton GN-184: added `.baton/preflight.json` (ruff, pytest, `baton check STATUS.md`); all pass on main, ~50 s.
 - 2026-12-07 (claude-code): HU-17 note: re-run approved by Marco; named checks ready (Baton GN-130); waits for a second-provider reviewer.
 - 2026-12-04 (claude-code): ran the HU-05 pilot; B, C and Stop passed, A blocked on host-run checks; ten findings fixed in townhall #37–39 and Baton #239, #241, #242; added HU-17 ([report](docs/hu-05-pilot-report.md)).
 - 2026-12-03 (claude-code): HU-05 pilot, mandate refused "run_check ./" (invalid named check); the plan prompt explains each scope and scopes the mandate would refuse are now refused when the plan is drafted.
-- 2026-12-03 (claude-code): HU-05 pilot, second plan refused for a bare-string artifact; the plan prompt now spells out the artifact shape and says not to request commit/open_pr (the policy always refuses them at the mandate).
