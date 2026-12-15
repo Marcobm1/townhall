@@ -371,3 +371,67 @@ def test_migration_failure_rolls_back_and_future_schema_is_rejected(tmp_path, mo
         conn.execute("UPDATE workflow_schema SET version = 99")
     with pytest.raises(ValueError, match="unsupported workflow schema version"):
         WorkflowJournal(path)
+
+
+def test_detached_cached_projection_and_poll_recover_from_drift(tmp_path, brief, monkeypatch):
+    path = tmp_path / "workflow.db"
+    journal = WorkflowJournal(path)
+    admitted(journal, brief)
+    oid = brief[0].objective_id
+    expected = replay(journal.events(oid))
+    first = journal.load(oid)
+    first.task_states.clear()
+    assert journal.load(oid) == expected
+    journal._cache[oid][2].task_states.clear()
+    assert journal.load(oid) == expected
+    other = WorkflowJournal(path)
+    assert other.load(oid) == expected
+    with monkeypatch.context() as patch:
+        patch.setattr(workflow_store, "replay", lambda _: pytest.fail("idle replay"))
+        assert journal.poll(oid, after=5).events == ()
+        assert journal.poll("unknown") is None
+    append(other, oid, EventKind.WORKFLOW_STATE_CHANGED, {"state": WorkflowState.CANCELLED})
+    update = journal.poll(oid, after=5)
+    assert update.state == WorkflowState.CANCELLED and update.sequence == 6
+    assert update.events == other.events(oid, after=5)
+    assert journal.poll(oid, after=6).events == ()
+    assert journal.load(oid) == replay(journal.events(oid))
+
+
+def test_cached_readers_see_consistent_sequences_during_appends(tmp_path, brief):
+    path = tmp_path / "concurrent.db"
+    reader = WorkflowJournal(path)
+    writer = WorkflowJournal(path)
+    oid = brief[0].objective_id
+    admitted(writer, brief)
+    assert reader.load(oid).sequence == 5
+    start = Barrier(3, timeout=15)
+
+    def read():
+        start.wait()
+        for _ in range(20):
+            update = reader.poll(oid, after=5)
+            assert [e.sequence for e in update.events] == list(range(6, update.sequence + 1))
+            view = reader.load(oid)
+            assert view == replay(writer.events(oid)[:view.sequence])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(read) for _ in range(2)]
+        start.wait()
+        for i in range(10):
+            append(writer, oid, EventKind.NOTE, {"i": i})
+        for future in futures:
+            future.result()
+    assert reader.load(oid) == replay(writer.events(oid))
+
+
+def test_session_pages_use_stable_ties_and_status_subset(tmp_path):
+    store = TownHallStore(tmp_path / "sessions.db")
+    for sid in ("a", "b", "c"):
+        store.save(SessionRecord(sid, "Demo", "council", "completed", "", "en", [], 1.0))
+    assert [r["id"] for r in store.list_sessions(limit=2)] == ["c", "b"]
+    assert [r["id"] for r in store.list_sessions(limit=2, offset=2)] == ["a"]
+    assert store.session_statuses(["b", "unknown"]) == {"b": "completed"}
+    assert store.session_statuses([]) == {}
+    with pytest.raises(ValueError):
+        store.session_statuses(["b"] * 51)
