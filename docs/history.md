@@ -128,3 +128,4 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ## Archived log · 2026-12-15
 
 - 2026-12-03 (claude-code): HU-05 pilot, second plan refused for a bare-string artifact; the plan prompt now spells out the artifact shape and says not to request commit/open_pr (the policy always refuses them at the mandate).
+- 2026-12-03 (claude-code): HU-05 pilot, mandate refused "run_check ./" (invalid named check); the plan prompt explains each scope and scopes the mandate would refuse are now refused when the plan is drafted.

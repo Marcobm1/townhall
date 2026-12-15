@@ -317,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             _print_event(ev)
 
-        engine = TownHallEngine(adapter, on_event=_on_event)
+        engine = TownHallEngine(adapter, on_event=_on_event, checkpoints=store)
         record = engine.run(config)
         store.save(record)
         print()

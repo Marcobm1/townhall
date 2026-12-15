@@ -79,3 +79,9 @@ Beyond per-task review, link claims to criteria and flag omissions, contradictio
 ### DV-16 · Score team outcomes with sample sizes
 
 Extend AD-01 with team-level acceptance, corrections, observed usage and latency. Test sparse samples, unavailable providers and missing data.
+
+## Recovery contract
+
+Pass `checkpoints=store` to the engine and save the final record as usual. Completed turns are committed before their events. A running transcript uses completion order until the final transaction restores debate order. Read the stored record after interruption. Never restart a nonempty session under the same ID.
+
+`SessionRecord.partial` is separate from the lifecycle status. Missing participants have no usable substantive reply. A failed last synthesis permits one explicit `retry_synthesis(record, approved=True)` per request on a separate engine without checkpoints. It uses the original moderator, a fresh empty workspace and the transcript alone. Save the returned copy after checking that the source has not changed. Older records need no migration.
