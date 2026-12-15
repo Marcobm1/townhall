@@ -85,3 +85,9 @@ Extend AD-01 with team-level acceptance, corrections, observed usage and latency
 Pass `checkpoints=store` to the engine and save the final record as usual. Completed turns are committed before their events. A running transcript uses completion order until the final transaction restores debate order. Read the stored record after interruption. Never restart a nonempty session under the same ID.
 
 `SessionRecord.partial` is separate from the lifecycle status. Missing participants have no usable substantive reply. A failed last synthesis permits one explicit `retry_synthesis(record, approved=True)` per request on a separate engine without checkpoints. It uses the original moderator, a fresh empty workspace and the transcript alone. Save the returned copy after checking that the source has not changed. Older records need no migration.
+
+### Continuing a checkpoint
+
+For Huo TC-04 the host must retain the exact original configuration, revalidate the workspace, obtain explicit consent for a fresh time window, and atomically claim the interrupted session. Load the claimed running record from the store and call `engine.resume(config, record, approved=True)` with the same checkpoint store. Save the returned record as usual.
+
+The engine rebuilds the protocol in order. A committed result, including a failed turn, is reused by phase, round, participant ID and model. This also distinguishes alternate guest models. A saved synthesis can be finalized offline. Uncommitted in-flight calls may be retried. Cancellation preserves the saved transcript. A changed repository may supply different context to remaining turns.

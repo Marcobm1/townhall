@@ -108,9 +108,9 @@ links:
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 
 ## Log
+- 2026-12-15 (chatgpt): Added the engine half of Huo TC-04. Approved recovery reuses committed turns in both modes ([contract](docs/team-roadmap.md#continuing-a-checkpoint)).
 - 2026-12-15 (chatgpt): DV-02/03 added partial result metadata, approved synthesis retries and SQLite turn checkpoints ([recovery](docs/team-roadmap.md#recovery-contract)).
 - 2026-12-15 (chatgpt): DV-01 keeps the latest valid position per speaker on failed synthesis. Added DV-01 to DV-16 ([plan](docs/team-roadmap.md)).
 - 2026-12-10 (claude-code): HU-17 stopped before starting: a Huo-launched task cannot switch writes on (restart kills it) or sign in; documented in the [report](docs/hu-05-pilot-report.md#hu-17-re-run-attempt-2026-12-10).
 - 2026-12-08 (claude-code): Baton GN-184: added `.baton/preflight.json` (ruff, pytest, `baton check STATUS.md`); all pass on main, ~50 s.
 - 2026-12-07 (claude-code): HU-17 note: re-run approved by Marco; named checks ready (Baton GN-130); waits for a second-provider reviewer.
-- 2026-12-04 (claude-code): ran the HU-05 pilot; B, C and Stop passed, A blocked on host-run checks; ten findings fixed in townhall #37–39 and Baton #239, #241, #242; added HU-17 ([report](docs/hu-05-pilot-report.md)).

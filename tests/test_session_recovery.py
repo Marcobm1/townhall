@@ -75,3 +75,58 @@ def test_parallel_checkpoints_survive_process_exit_and_duplicate_delivery(tmp_pa
     assert store.get("demo").turns == recovered.turns
     with pytest.raises(ValueError, match="overwrite"):
         TownHallEngine(CallableAdapter(lambda req: "unexpected"), checkpoints=store).run(config(), session_id="demo")
+    # Stand in for a host that has exclusively claimed this running checkpoint.
+    calls = []
+    cfg = replace(config(), workspace=str(tmp_path), isolate_workspace=False, debate_rounds=1)
+    engine = TownHallEngine(CallableAdapter(lambda req: calls.append((req.phase, req.participant.id))
+                                            or req.participant.id), checkpoints=store)
+    with pytest.raises(ValueError):
+        engine.resume(cfg, recovered)
+    assert not calls
+    result = engine.resume(cfg, recovered, approved=True)
+    assert [pid for phase, pid in calls if phase == "independent"] == ["C"]
+    assert len(calls) == 5
+    assert result.status == "completed" and len(result.turns) == 7
+    assert [t.content for t in result.turns[:3]] == ["A", "B", "C"]
+    assert result.started_at == recovered.started_at
+    store.save(result)
+    with pytest.raises(ValueError):
+        engine.resume(cfg, recovered, approved=True)
+
+
+@pytest.mark.parametrize("mode", ["council", "open_floor"])
+def test_resume_preserves_votes_and_prior_replies_and_can_finish_offline(tmp_path, mode):
+    import threading
+
+    from townhall import DemoAdapter
+
+    cfg = replace(config(), mode=mode, guest_pool=["guest-x", "guest-y"], debate_rounds=2, max_turns=6)
+    store = TownHallStore(tmp_path / "resume.db")
+    baseline = TownHallEngine(DemoAdapter()).run(cfg)
+    cut = replace(baseline, turns=baseline.turns[:-2], status="running", finished_at=0, conclusion=None)
+    store.save(cut)
+    cut = store.get(cut.id)
+    calls = []
+
+    class Counting(DemoAdapter):
+        def run_turn(self, req):
+            calls.append(req.phase)
+            return super().run_turn(req)
+
+    engine = TownHallEngine(Counting(), checkpoints=store)
+    cancel = threading.Event()
+    cancel.set()
+    stopped = engine.resume(cfg, cut, approved=True, cancel_event=cancel)
+    assert stopped.status == "cancelled" and stopped.turns == cut.turns and not calls
+    with pytest.raises(ValueError):
+        engine.resume(replace(cfg, workspace="/another"), cut, approved=True)
+    assert not calls
+    complete = engine.resume(cfg, cut, approved=True)
+    assert calls == ["debate" if mode == "council" else "open_floor", "synthesis"]
+    assert complete.turns[:-2] == cut.turns
+    # Crash after synthesis, before the final save: recover without calling anyone.
+    after = store.get(cut.id)
+    assert len(after.turns) == len(baseline.turns)
+    calls.clear()
+    final = engine.resume(cfg, after, approved=True)
+    assert final.status == "completed" and final.conclusion == complete.conclusion and not calls
