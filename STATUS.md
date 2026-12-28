@@ -2,10 +2,10 @@
 name: Town Hall
 status: active
 priority: medium
-summary: Open-source multi-agent Town Hall where AI models debate, choose a 4th guest model by consensus, and produce a full transcript, summary, and conclusion.
+summary: A Python library and CLI for asking AI models to review each other's answers and report where they disagree.
 next: Run HU-05 objective A again after Baton runs named checks
-updated: 2026-12-15
-updated_by: chatgpt
+updated: 2026-12-28
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
@@ -50,12 +50,8 @@ links:
   Recommended: codex, gpt-6.2-sol, high
 - [ ] [RL-03] (Marco) Decide whether to publish the orchestration release (after: RL-02, AD-01)
   Review usefulness and safety evidence; publish only with explicit approval.
+
 ### Deliberation and workflow contracts (DV)
-- [x] [DV-01] 2026-12-15 Keep each latest valid position on synthesis failure
-- [x] [DV-02] 2026-12-15 Identify partial results and retry synthesis
-- [x] [DV-03] 2026-12-15 Checkpoint completed turns durably
-- [x] [DV-04] 2026-12-15 Cache journal projections by sequence
-- [x] [DV-05] 2026-12-15 Expose lightweight workflow updates
 - [ ] [DV-06] Add fast, challenge and audit protocols (after: DV-02)
   Scope and tests in docs/team-roadmap.md (DV-06).
   Recommended: codex, gpt-6.2-sol, high
@@ -104,9 +100,9 @@ links:
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 
 ## Log
+- 2026-12-28 (codex): Updated the public description and [quick start](README.md#try-it-offline). Verified the scripted demo, export and web UI with Ruff and 257 passing tests. Live providers were not called.
 - 2026-12-15 (chatgpt): DV-04/05 added detached cached reads and consistent polling. Added session offsets and targeted statuses for Huo ([measurements](docs/team-roadmap.md#journal-measurements)).
 - 2026-12-15 (chatgpt): Added the engine half of Huo TC-04. Approved recovery reuses committed turns in both modes ([contract](docs/team-roadmap.md#continuing-a-checkpoint)).
 - 2026-12-15 (chatgpt): DV-02/03 added partial result metadata, approved synthesis retries and SQLite turn checkpoints ([recovery](docs/team-roadmap.md#recovery-contract)).
 - 2026-12-15 (chatgpt): DV-01 keeps the latest valid position per speaker on failed synthesis. Added DV-01 to DV-16 ([plan](docs/team-roadmap.md)).
 - 2026-12-10 (claude-code): HU-17 stopped before starting: a Huo-launched task cannot switch writes on (restart kills it) or sign in; documented in the [report](docs/hu-05-pilot-report.md#hu-17-re-run-attempt-2026-12-10).
-- 2026-12-08 (claude-code): Baton GN-184: added `.baton/preflight.json` (ruff, pytest, `baton check STATUS.md`); all pass on main, ~50 s.

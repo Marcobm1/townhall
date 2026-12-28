@@ -134,6 +134,8 @@ def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
 
         st_home, home_html, _ = _http_get(f"{base}/")
         assert st_home == 200 and "Nueva sesión de Town Hall" in home_html
+        assert DemoAdapter.SAMPLE_TOPIC in home_html
+        assert "respuestas de ejemplo" in home_html
 
         # POST without valid CSRF must be rejected with 403.
         st_bad, _, _ = _http_post_form(f"{base}/sessions", {"csrf": "wrong", "topic": "Hi"})

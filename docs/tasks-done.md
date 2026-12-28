@@ -60,3 +60,13 @@ to these IDs; agents do not need to read it.
 ### Later: adaptive selection and release (RL)
 - [x] [RL-01] 2026-12-01 Standalone execution backend ([journal](orchestration-journal.md#rl-01-standalone-execution-backend)) (after: CO-05, DS-04)
 - [x] [RL-02] 2026-12-01 Package, document and security-review the release ([release guide](release.md)) (after: RL-01, AI-02, GN-05)
+
+### Public documentation (DOC)
+- [x] [DOC-01] 2026-12-28 Refresh the public introduction and show a scripted debate in the CLI and web demo.
+
+### Deliberation and workflow contracts (DV)
+- [x] [DV-01] 2026-12-15 Keep each latest valid position on synthesis failure
+- [x] [DV-02] 2026-12-15 Identify partial results and retry synthesis
+- [x] [DV-03] 2026-12-15 Checkpoint completed turns durably
+- [x] [DV-04] 2026-12-15 Cache journal projections by sequence
+- [x] [DV-05] 2026-12-15 Expose lightweight workflow updates

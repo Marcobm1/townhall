@@ -476,7 +476,7 @@ def render_markdown(record: SessionRecord) -> str:
     if record.guest_selection:
         g = record.guest_selection
         lines += [
-            "## 4th Guest Model Election",
+            "## Guest Vote",
             "",
             f"- **Selected:** `{g.chosen_model}` (method: `{g.method}`)",
         ]

@@ -1,8 +1,9 @@
 # Town Hall — Architecture & Design Decisions
 
-Town Hall lets a group of AI models deliberate over a question or repository
-and always returns three durable outputs: **full transcript**, **summary**, and
-**conclusion**.
+Town Hall records a group's discussion of a question or repository.
+The moderator summarizes the discussion and recommends next steps. If that
+turn fails, the engine keeps each speaker's latest usable position in a
+[partial report](team-roadmap.md#recovery-contract).
 
 ## 1. Core library + host integration (why a separate repo)
 
@@ -24,17 +25,16 @@ Phase 4.
   though they are far simpler than Huo's interactive `/chat` adapters because
   deliberation turns are read-only and non-interactive.
 
-## 2. Preventing the 3 classic multi-agent failure modes
+## 2. Review constraints
 
 1. **Anchoring / sycophancy ("me too" bias):**
    - *Failure:* If Model B reads Model A's draft before forming its own opinion,
-     Model B systematically echoes Model A's framing.
-   - *Design:* **Phase 1 runs blind and in parallel.** All 4 participants form
-     their initial diagnosis independently; only in **Phase 2 (cross-critique)**
-     do they see the other 3 positions.
+     it may echo Model A's framing.
+   - *Design:* Council participants write their initial answers in parallel.
+     They see the other positions only when the critique round starts.
 2. **Unintended repository mutations (security):**
    - *Failure:* Review sessions should never edit code, commit, or run
-     destructive commands. While OpenCode (`baton-helper`), Claude Code, and
+     destructive commands. While OpenCode (`townhall-ro`), Claude Code, and
      Codex can enforce read-only tool policies, some CLIs (e.g. `agy` in
      default mode) can still edit files inside the working directory.
    - *Design (Phase 2):* When targeting a git repository, real CLI adapters run
@@ -45,22 +45,20 @@ Phase 4.
 3. **Runaway quota and wall-clock cost:**
    - *Failure:* Open-ended debates burn 5-hour quota windows and stall when one
      provider hangs.
-   - *Design:* Hard budgets on every session (`max_duration_seconds`,
-     `turn_timeout_seconds`, `debate_rounds` defaulting to `1`, `max_turns` in
-     `open_floor`) plus cooperative cancellation (`threading.Event`). When the
-     time budget expires, Town Hall stops opening new debate turns and skips
-     straight to **synthesis** so the work already done still yields a clear
-     summary and conclusion.
+   - *Design:* The engine stops opening discussion rounds when the session
+     budget expires. If any answers are available, the moderator can still use
+     a separate turn timeout for synthesis. Callers can request cancellation
+     with a `threading.Event`.
 
-## 3. Consensus selection of the 4th OpenCode guest model (Phase 0)
+## 3. Guest selection
 
-In `council` mode, when `guest_pool` is non-empty:
+Both modes hold a vote when `guest_pool` contains eligible candidates.
 
 1. Each core participant (e.g. Gemini, Codex, Claude) receives the user's topic
    and the exact list of allowed guest model IDs (for example, models included
    in OpenCode Go) and returns JSON with `primary`, `secondary`, and `reason`.
-2. `resolve_consensus()` validates every vote strictly against `guest_pool`
-   (hallucinated model IDs are ignored, never executed):
+2. `parse_guest_vote()` discards choices outside the pool.
+   `resolve_consensus()` counts the valid ballots.
    - **Majority win:** if a candidate gets strictly more than half of valid
      primary votes (e.g. 2/3 or 3/3), it wins immediately.
    - **Borda count tie-break:** on a split vote (e.g. 1–1–1), each `primary`
@@ -70,29 +68,25 @@ In `council` mode, when `guest_pool` is non-empty:
      then alphabetical model ID (or first item in `guest_pool` if every voter
      failed to produce a valid candidate).
 
-Every raw vote, parsed choice, and resolution method (`unanimous`, `majority`,
-`borda`, `tie_break`, `fallback`) is persisted in SQLite so the user can always
-see *why* that 4th model joined the table.
+The CLI stores votes and the selection method in SQLite. If the guest fails
+to answer in the independent round, the engine can try up to two alternates.
 
 ## 4. Deliberation protocols
 
 ### Mode A: `council` (structured debate & review)
-- **Phase 0 (`vote_guest`):** Core models pick the 4th OpenCode guest in parallel.
-- **Phase 1 (`independent`):** All 4 models analyze the topic blindly in parallel.
-- **Phase 2 (`debate`):** `debate_rounds` (default `1`, max `2`) parallel rounds
-  where each model critiques the other 3 and updates its position.
-- **Phase 3 (`synthesis`):** The selected moderator (default: first core model
-  or user-specified `moderator_id`) writes a structured JSON/Markdown closing
-  report with: `summary`, `conclusion`, `agreements`, `disagreements`, and
-  `action_items`.
+- **Phase 0 (`vote_guest`):** Core models vote in parallel if a guest pool is available.
+- **Phase 1 (`independent`):** Each model analyzes the topic independently.
+- **Phase 2 (`debate`):** Each model critiques its peers and updates its
+  position. Set `debate_rounds` from `0` to `3` (default `1`).
+- **Phase 3 (`synthesis`):** The moderator writes a JSON report with
+  `summary`, `conclusion`, `agreements`, `disagreements`, and `action_items`.
+  The CLI defaults to Claude. The library uses the first available speaker
+  when the caller leaves `moderator_id` unset.
 
 ### Mode B: `open_floor` (time-boxed open interaction)
-- Participants take round-robin turns (optionally picking the 4th guest first if
-  `guest_pool` is set) seeing the rolling conversation so far.
-- Stops cleanly as soon as `max_turns` is reached, `max_duration_seconds`
-  expires, or a cancellation signal arrives.
-- Runs the same **synthesis** phase at the end so even free-form discussions
-  produce a readable summary and takeaway list.
+- Participants take turns in order. Each sees the conversation so far.
+- The engine stops opening turns at `max_turns` or `max_duration_seconds`.
+  It then uses the same synthesis step as a council. Cancellation skips synthesis.
 
 ## 5. Persistence & streaming contract
 
@@ -123,5 +117,5 @@ see *why* that 4th model joined the table.
   `townhall schedule`) + zero-dependency standalone web UI (`townhall serve`,
   CSRF-protected forms, XSS-escaped views, live SSE progress, Markdown/JSON
   exports).
-- **Phase 4:** Integration into Huo (`/townhall`) with live SSE, Huo bot
+- **Phase 4 (done):** Integration into Huo (`/townhall`) with live SSE, Huo bot
   Telegram notifications, and "Convert to task" / "Continue in /chat".

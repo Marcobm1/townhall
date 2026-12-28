@@ -56,29 +56,56 @@ class CallableAdapter:
 
 
 class DemoAdapter:
-    """Deterministic offline adapter for `townhall demo` and smoke testing.
+    """Replay a scripted discussion without calling a model or reading a workspace."""
 
-    Simulates realistic multi-model perspectives (Gemini, Codex, Claude, and
-    the consensus OpenCode guest) without making any network calls or burning
-    provider quotas.
-    """
+    SAMPLE_TOPIC = "Should a chat app retry a message after a timeout?"
+
+    # One opening and up to three replies per speaker. Open floor plays the
+    # same exchange in sequence, regardless of how many speakers are present.
+    _script = {
+        "gemini": (
+            "Retry once in the background. A brief loss of signal shouldn't make me tap Send again.",
+            "I'd only retry if the server can recognize the original message.",
+            "Generate a message ID on the first tap and keep it across retries.",
+            "I'd still retry once automatically when the connection comes back.",
+        ),
+        "codex": (
+            "What if the server saved the message but its reply got lost? Sending it again could post it twice.",
+            "Save the sender and message ID together. A second request with that pair should return the first receipt.",
+            "Two requests can arrive together. Enforce uniqueness in the database.",
+            "Test that both requests get the same receipt and the recipient sees one message.",
+        ),
+        "claude": (
+            "Keep the message visible as pending. I'd let the sender decide whether to try again.",
+            "Even with duplicate protection, a late message can be awkward. I'd still ask before resending.",
+            "Keep the original text so the sender can see exactly what will be sent.",
+            "Show the time of the first attempt next to the retry button.",
+        ),
+        "guest": (
+            "Send the same text twice on purpose. The app needs to tell two taps apart from a retry.",
+            "A new tap gets a new ID, even if the text is identical. A retry keeps the old ID.",
+            "Keep pending IDs on disk so reopening the app doesn't create a second message.",
+            "Include a restart between losing the reply and retrying in the test.",
+        ),
+    }
+    _floor = tuple(line for group in zip(*_script.values(), strict=True) for line in group)
 
     def __init__(self, *, guest_preferences: dict[str, tuple[str, str, str]] | None = None):
         self._prefs = guest_preferences or {
             "gemini": (
                 "opencode-go/deepseek-v4-pro",
                 "opencode-go/qwen4-max",
-                "Strong architectural reasoning and independent failure-mode analysis.",
+                "I'd like a second opinion on what can go wrong during a retry.",
             ),
             "codex": (
                 "opencode-go/deepseek-v4-pro",
                 "opencode-go/kimi-k3.1-pro",
-                "Solid code-level verification and pragmatic testing focus.",
+                "Let's ask how to reproduce a lost reply in a test.",
             ),
             "claude": (
                 "opencode-go/qwen4-max",
                 "opencode-go/deepseek-v4-pro",
-                "Clear synthesis and strong multilingual UX feedback.",
+                "I'd like someone to look at what the sender sees.",
             ),
         }
 
@@ -91,54 +118,37 @@ class DemoAdapter:
         if request.phase == "vote_guest":
             primary, secondary, reason = self._prefs.get(
                 pid,
-                ("opencode-go/deepseek-v4-pro", "opencode-go/qwen4-max", "Balanced technical review."),
+                ("opencode-go/deepseek-v4-pro", "opencode-go/qwen4-max", "Check for duplicate messages."),
             )
             content = json.dumps(
                 {"primary": primary, "secondary": secondary, "reason": reason},
                 ensure_ascii=False,
             )
-        elif request.phase == "independent":
-            content = (
-                f"[{pname}] Independent review of the request:\n"
-                f"- Strength: clear core foundation and well-scoped modules.\n"
-                f"- Gap identified by {pname}: add explicit end-to-end verification and clearer onboarding copy.\n"
-                f"- Priority: ship the smallest high-impact improvement first, guarded by automated tests."
-            )
-        elif request.phase == "debate":
-            content = (
-                f"[{pname}] Cross-critique (round {request.round_num}):\n"
-                f"- Agree: prioritizing automated verification and cleaner UX aligns across the table.\n"
-                f"- Challenge: avoid over-engineering early abstractions before real usage confirms the bottleneck.\n"
-                f"- Updated stance: keep a single minimal milestone with measurable acceptance criteria."
-            )
+        elif request.phase in ("independent", "debate"):
+            lines = self._script.get(pid, self._script["guest"])
+            content = lines[0 if request.phase == "independent" else request.round_num]
         elif request.phase == "open_floor":
-            content = (
-                f"[{pname}] Turn {request.round_num}: building on the conversation, "
-                f"let's make sure the workflow stays fast, transparent, and easy to audit."
-            )
+            content = self._floor[(request.round_num - 1) % len(self._floor)]
         elif request.phase == "synthesis":
             content = json.dumps(
                 {
                     "summary": (
-                        "All 4 models reviewed the topic independently, exchanged targeted critiques, "
-                        "and converged on shipping a focused, test-guarded next milestone."
+                        "In this scripted demo, the chat server may have saved the message even if "
+                        "the sender never received a reply. Retrying with a new ID could post it twice."
                     ),
                     "conclusion": (
-                        "Prioritize clarity, automated end-to-end verification, and incremental delivery "
-                        "before expanding scope."
+                        "Only retry a message if the server can recognize a repeat request."
                     ),
                     "agreements": [
-                        "Keep the architecture modular and read-only during review workflows.",
-                        "Add explicit automated verification for the highest-risk user journeys.",
-                        "Improve first-run clarity and onboarding documentation.",
+                        "Reuse the message ID for retries. Give each new message its own ID.",
                     ],
                     "disagreements": [
-                        "Timing of broader abstractions: wait for real usage data before generalizing.",
+                        "Should the app retry automatically or wait for the sender to tap Retry?",
                     ],
                     "action_items": [
-                        "Define measurable acceptance checks for the next milestone.",
-                        "Implement the highest-impact UX/clarity polish first.",
-                        "Schedule a follow-up weekly Town Hall review once deployed.",
+                        "Store a unique ID with each outgoing message.",
+                        "Return the original receipt when the same sender retries that ID.",
+                        "Drop the first reply in a test, retry, and check that only one message appears.",
                     ],
                 },
                 ensure_ascii=False,
