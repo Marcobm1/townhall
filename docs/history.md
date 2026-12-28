@@ -135,4 +135,5 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ## Archived from STATUS.md on 2026-12-28 (baton status compact)
 
 ### Log
+- 2026-12-10 (claude-code): HU-17 stopped before starting: a Huo-launched task cannot switch writes on (restart kills it) or sign in; documented in the [report](hu-05-pilot-report.md#hu-17-re-run-attempt-2026-12-10).
 - 2026-12-08 (claude-code): Baton GN-184: added `.baton/preflight.json` (ruff, pytest, `baton check STATUS.md`); all pass on main, ~50 s.

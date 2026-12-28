@@ -1,12 +1,16 @@
 # Town Hall
 
-Ask several AI models the same question. They answer independently, then
-read each other's replies and challenge the parts they disagree with.
-A moderator writes a recommendation and records any disagreements.
-You can read the full transcript to see who changed their mind and why.
+Town Hall lets you [add an on-demand debate](#integrate-town-hall) to your
+own orchestrator or agent harness. For example, put an **Ask the council**
+button next to a draft plan. When you want a second opinion, send the plan
+and your question to the models you choose.
 
-Town Hall is a Python library and command-line tool. It runs locally with
-Python 3.11+ and has no runtime dependencies.
+Each model answers independently, then critiques the others' replies.
+A moderator recommends a course of action and records any remaining
+disagreements. The full transcript shows who changed their mind and why.
+
+Use the Python library in your app or run the standalone CLI. Both require
+Python 3.11+ and have no runtime dependencies.
 
 ## Try it offline
 
@@ -32,6 +36,43 @@ whether to retry automatically or wait for the sender to tap Retry.
 To try the local web interface in Spanish, run
 `python -m townhall.cli serve --demo` and open <http://127.0.0.1:8765>.
 
+## Integrate Town Hall
+
+If your harness already calls models, reuse that code. Install Town Hall
+with `python -m pip install .` from the cloned repository. Then call this
+function only when someone requests a debate.
+
+```python
+from townhall import CallableAdapter, Participant, SessionConfig, TownHallEngine
+
+
+def ask_council(question, model_ids, call_model):
+    def reply(turn):
+        return call_model(
+            model=turn.participant.model,
+            system=turn.system_prompt,
+            prompt=turn.user_prompt,
+            timeout=turn.timeout_seconds,
+        )
+
+    participants = [
+        Participant(id=model_id, name=model_id, provider="host", model=model_id)
+        for model_id in model_ids
+    ]
+    config = SessionConfig(topic=question, participants=participants, language="en")
+    return TownHallEngine(CallableAdapter(reply)).run(config)
+```
+
+Pass at least two distinct model IDs. Adapt `call_model` to your client's
+API. It should return text, support parallel calls and keep each turn
+read-only. The returned session contains the transcript in `turns` and the
+moderator's report in `conclusion`. Check `status` and `partial` before
+displaying the recommendation. Your harness decides what happens next.
+
+For a host written in another language, call the [standalone CLI](#review-a-repository)
+as a subprocess. See [host integration](docs/architecture.md#1-host-integration)
+for progress events, cancellation and storage.
+
 ## Review a repository
 
 In an active virtual environment, run these commands from the Town Hall
@@ -55,7 +96,7 @@ By default, the three models vote on a guest from OpenCode. The example
 skips that vote with `--no-guest`. Use `--guest-pool` to supply a
 comma-separated list of OpenCode model IDs.
 
-By default, reviews use a temporary Git checkout of `HEAD`, so uncommitted changes
+Repository reviews use a temporary Git checkout of `HEAD` by default, so uncommitted changes
 stay out of the discussion. A checkout alone cannot restrict a CLI's access
 to other files. Read the [permissions and limitations](docs/release.md#4-permissions-and-warnings)
 before reviewing private code.
@@ -66,7 +107,7 @@ before reviewing private code.
 - **Open floor** lets speakers build on earlier turns. Try `townhall demo --mode open_floor --max-turns 6`.
 - **Recurring reviews** run on a schedule while the local server is running. See `townhall schedule --help`.
 
-Town Hall saves sessions in SQLite at `~/.townhall/townhall.sqlite3`.
+The CLI saves sessions in SQLite at `~/.townhall/townhall.sqlite3`.
 Run `townhall list` and replace `SESSION_ID` below with the ID you want.
 
 ```bash

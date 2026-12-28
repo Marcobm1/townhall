@@ -63,6 +63,7 @@ to these IDs; agents do not need to read it.
 
 ### Public documentation (DOC)
 - [x] [DOC-01] 2026-12-28 Refresh the public introduction and show a scripted debate in the CLI and web demo.
+- [x] [DOC-02] 2026-12-28 Show how to request a council from a custom orchestrator or agent harness.
 
 ### Deliberation and workflow contracts (DV)
 - [x] [DV-01] 2026-12-15 Keep each latest valid position on synthesis failure

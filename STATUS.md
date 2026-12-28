@@ -2,7 +2,7 @@
 name: Town Hall
 status: active
 priority: medium
-summary: A Python library and CLI for asking AI models to review each other's answers and report where they disagree.
+summary: Add on-demand debates between AI models to your own orchestrator or agent harness. Embed Town Hall in Python or run it from the command line.
 next: Run HU-05 objective A again after Baton runs named checks
 updated: 2026-12-28
 updated_by: codex
@@ -100,9 +100,9 @@ links:
 - 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 
 ## Log
+- 2026-12-28 (codex): Documented [on-demand integration](README.md#integrate-town-hall) and aligned the package and GitHub descriptions. Verified the example with two simulated models and a missing reply. Ruff and all 257 tests passed.
 - 2026-12-28 (codex): Updated the public description and [quick start](README.md#try-it-offline). Verified the scripted demo, export and web UI with Ruff and 257 passing tests. Live providers were not called.
 - 2026-12-15 (chatgpt): DV-04/05 added detached cached reads and consistent polling. Added session offsets and targeted statuses for Huo ([measurements](docs/team-roadmap.md#journal-measurements)).
 - 2026-12-15 (chatgpt): Added the engine half of Huo TC-04. Approved recovery reuses committed turns in both modes ([contract](docs/team-roadmap.md#continuing-a-checkpoint)).
 - 2026-12-15 (chatgpt): DV-02/03 added partial result metadata, approved synthesis retries and SQLite turn checkpoints ([recovery](docs/team-roadmap.md#recovery-contract)).
 - 2026-12-15 (chatgpt): DV-01 keeps the latest valid position per speaker on failed synthesis. Added DV-01 to DV-16 ([plan](docs/team-roadmap.md)).
-- 2026-12-10 (claude-code): HU-17 stopped before starting: a Huo-launched task cannot switch writes on (restart kills it) or sign in; documented in the [report](docs/hu-05-pilot-report.md#hu-17-re-run-attempt-2026-12-10).

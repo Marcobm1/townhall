@@ -5,25 +5,36 @@ The moderator summarizes the discussion and recommends next steps. If that
 turn fails, the engine keeps each speaker's latest usable position in a
 [partial report](team-roadmap.md#recovery-contract).
 
-## 1. Core library + host integration (why a separate repo)
+## 1. Host integration
 
-**Decision:** Build `townhall` as a standalone, standard-library-only Python
-package (`Marcobm1/townhall`) and mount it inside Huo (`Marcobm1/baton`) in
-Phase 4.
+Town Hall is a library so an orchestrator or agent harness can offer a
+council on demand without running a separate service. The host chooses
+when to start a discussion, which models to invite and how to present
+the result. Huo uses this approach for its `/townhall` view. Keeping the
+engine separate from Huo's web stack lets other hosts reuse it, at the
+cost of maintaining standalone adapters for the CLI.
 
-- **Alternatives considered:**
-  - *Build directly inside Huo:* fastest initial wiring, but ties the protocol
-    to Huo's FastAPI app and makes open-source reuse hard.
-  - *Microservice over HTTP:* extra port, process lifecycle, and auth surface
-    for no benefit on a single desktop PC.
-- **Why library-first wins here:** `townhall` defines a tiny `ParticipantAdapter`
-  protocol (`run_turn(TurnRequest) -> TurnResult`). Anyone can use it from CLI
-  or Python with built-in CLI/HTTP adapters, while Huo can plug in its own
-  catalog, `agent_env()`, SSE stream, Telegram notifications, and "Convert to
-  task" button without duplicating the deliberation engine.
-- **Trade-off:** Phase 2 needs lightweight one-shot CLI adapters in `townhall`,
-  though they are far simpler than Huo's interactive `/chat` adapters because
-  deliberation turns are read-only and non-interactive.
+The [Python example](../README.md#integrate-town-hall) wraps an existing model
+client with `CallableAdapter`. The client receives both prompts for each turn.
+Use a fresh conversation per call so one model cannot see another's opening
+answer through shared chat history. Enforce the supplied timeout and restrict
+tool access in the client. A custom adapter can implement
+`ParticipantAdapter.run_turn(request) -> TurnResult` directly.
+
+- **Trigger.** Call `engine.run(config)` from the action that requests a
+  review. The call blocks until the session ends, so a UI can run it on a
+  worker thread. With two models, a default council uses five calls for
+  two opening answers, two critiques and a final report.
+- **Progress and cancellation.** Pass `on_event=callback` to `TownHallEngine`
+  for progress updates. Pass a `threading.Event` as `cancel_event` to
+  `run` and set it to request a stop. A running client call needs to
+  honor `request.cancel_event` to stop early.
+- **Results.** A session can be `completed` and still be `partial`. Check
+  `missing_participant_ids` and `synthesis_failed` to explain gaps.
+  The host retains control of approvals and execution.
+- **Storage.** By default the library returns a `SessionRecord` in memory.
+  For [recovery](team-roadmap.md#recovery-contract), pass a `TownHallStore`
+  as `checkpoints` and call `store.save(record)` when the session ends.
 
 ## 2. Review constraints
 
@@ -100,8 +111,7 @@ to answer in the independent round, the engine can try up to two alternates.
 - **Event stream (`on_event(SessionEvent)`):**
   - Emits typed events (`session_started`, `phase_started`, `guest_selected`,
     `turn_started`, `turn_completed`, `budget_reached`, `session_completed`,
-    `session_cancelled`) so CLI progress bars and Huo's future SSE endpoint share
-    one clean contract.
+    `session_cancelled`) for CLI progress and live updates in a host UI.
 
 ## 6. Roadmap
 
