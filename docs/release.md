@@ -36,12 +36,16 @@ townhall doctor --workspace .      # CLI versions and Git status, no model call
 ## 2. Demo without models or network
 
 ```bash
-townhall demo "Review the project homepage and decide what is missing"
+townhall demo
 townhall workflow-demo --output-dir traces/   # orchestration demo, repo and folder objectives
 townhall serve --demo                         # web UI on http://127.0.0.1:8765 with mock models
 ```
 
-`demo` and `serve --demo` use `DemoAdapter` and never start a CLI.
+`demo` and `serve --demo` replay a scripted example about retrying chat
+messages. The example shows a change of position and a remaining disagreement.
+You can supply a title with `townhall demo "My session"`. It only labels
+the saved session. The replies stay fixed and no model CLI runs.
+From a source checkout, `python -m townhall.cli demo` also works before installation.
 `workflow-demo` runs both orchestration scenarios with simulated colleagues and
 writes one JSON trace and one Markdown report per scenario.
 
@@ -181,7 +185,7 @@ Before tagging a release:
   artifacts are limited to 1 MiB.
 - **CLI flags change between versions.** A CLI update can break an adapter or
   weaken a read-only flag. `townhall doctor` shows the versions in use.
-- The UI and default prompts are in Spanish; use `--lang en` for English output.
+- The web interface is in Spanish. Use `townhall run --lang en` to request English replies. The offline demo is scripted in English.
 
 ## 10. Rollback
 

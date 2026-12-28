@@ -54,7 +54,7 @@ def _print_event(ev: SessionEvent) -> None:
         print(f"-> Phase: {ev.payload.get('phase')} (round {ev.payload.get('round_num')})")
     elif ev.type == "guest_selected":
         print(
-            f"-> 4th guest chosen by {ev.payload.get('method')}: "
+            f"-> Guest selected by {ev.payload.get('method')}: "
             f"{ev.payload.get('chosen_model')}"
         )
     elif ev.type == "budget_reached":
@@ -64,8 +64,14 @@ def _print_event(ev: SessionEvent) -> None:
         print(f"   [{ev.payload.get('participant_name')}] {status}")
 
 
-def _add_session_flags(subparser: argparse.ArgumentParser) -> None:
-    subparser.add_argument("topic", help="Question or review prompt for the Town Hall.")
+def _add_session_flags(subparser: argparse.ArgumentParser, *, demo: bool = False) -> None:
+    if demo:
+        subparser.add_argument(
+            "topic", nargs="?", default=DemoAdapter.SAMPLE_TOPIC,
+            help="Optional session title. The demo always plays the same scripted chat example.",
+        )
+    else:
+        subparser.add_argument("topic", help="Question or review prompt for the Town Hall.")
     subparser.add_argument("--workspace", default="", help="Project folder to inspect (read-only).")
     subparser.add_argument("--mode", choices=["council", "open_floor"], default="council")
     subparser.add_argument("--rounds", type=int, default=1, help="Cross-critique rounds in council mode (0-3).")
@@ -78,7 +84,7 @@ def _add_session_flags(subparser: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="townhall", description="Multi-agent AI Town Hall CLI.")
+    p = argparse.ArgumentParser(prog="townhall", description="Ask AI models to review a question or repository together.")
     p.add_argument("--db", default="", help="Path to SQLite database (default: ~/.townhall/townhall.sqlite3)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -94,8 +100,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_p.add_argument("--no-worktree", action="store_true", help="Disable disposable git worktree isolation.")
 
-    demo = sub.add_parser("demo", help="Run an offline simulated 4-agent Town Hall session.")
-    _add_session_flags(demo)
+    demo = sub.add_parser("demo", help="Try a scripted debate offline.")
+    _add_session_flags(demo, demo=True)
 
     serve = sub.add_parser("serve", help="Start the standalone Town Hall web UI & scheduler.")
     serve.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1).")
@@ -270,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd in ("demo", "run"):
         if args.cmd == "demo":
+            print(f"Scripted offline demo: {DemoAdapter.SAMPLE_TOPIC}")
             participants = default_core_participants()
             guest_pool = [] if args.no_guest else list(DEFAULT_GUEST_POOL)
             adapter = DemoAdapter()

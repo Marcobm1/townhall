@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run `townhall demo` without a title to try a scripted debate about retrying chat messages. The demo also appears in the local web interface.
+- Rename the Markdown report's guest selection heading to `Guest Vote`.
 - The local web UI rejects requests with a non-loopback `Host` header when bound to loopback, which blocks DNS rebinding.
 - `townhall serve` warns when bound to a non-loopback address, and `townhall run` warns when the workspace is not isolated in a disposable worktree.
 - Add the [release guide](docs/release.md) (install, demo, export, permissions, threat model, secrets, licenses, limitations, rollback) and `SECURITY.md`.

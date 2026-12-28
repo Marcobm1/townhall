@@ -257,7 +257,7 @@ def _render_home(rt: TownHallRuntime) -> bytes:
     csrf = _esc(rt.csrf_token)
     sessions = rt.store.list_sessions(limit=25)
     schedules = rt.store.list_schedules()
-    adapters = discover_adapters()
+    adapters = {} if rt.demo else discover_adapters()
     adapter_pills = " ".join(
         f"<span class='pill {'ok' if path else ''}'>{_esc(name)}: {'ok' if path else '—'}</span>"
         for name, path in adapters.items()
@@ -311,20 +311,21 @@ def _render_home(rt: TownHallRuntime) -> bytes:
     <h2>Nueva sesión de Town Hall</h2>
     <form method='post' action='/sessions'>
       <input type='hidden' name='csrf' value='{csrf}'>
-      <label for='topic'>Pregunta o tarea de revisión</label>
-      <textarea id='topic' name='topic' required placeholder='Ej.: Revisa el estado de la página y dime qué falta prioritariamente...'></textarea>
-      <label for='workspace'>Carpeta / repositorio local (opcional, siempre solo lectura)</label>
-      <input id='workspace' name='workspace' type='text' placeholder='/ruta/al/proyecto'>
+      <label for='topic'>{"Título de la demo" if rt.demo else "Pregunta o tarea de revisión"}</label>
+      <textarea id='topic' name='topic' required placeholder='¿Qué pruebas faltan antes de publicar esta versión?'>{_esc(DemoAdapter.SAMPLE_TOPIC) if rt.demo else ""}</textarea>
+      {"<p class='muted'>La demo usa respuestas de ejemplo en inglés. Cambiar el título no cambia el debate.</p>" if rt.demo else ""}
+      <label for='workspace'>Repositorio Git local (opcional)</label>
+      <input id='workspace' name='workspace' type='text' placeholder='/ruta/al/proyecto' {"disabled" if rt.demo else ""}>
       <div class='row'>
         <div>
           <label for='mode'>Modo</label>
           <select id='mode' name='mode'>
-            <option value='council'>Consejo (debate + 4º por consenso)</option>
-            <option value='open_floor'>Ágora libre (con reloj)</option>
+            <option value='council'>Consejo con invitado</option>
+            <option value='open_floor'>Debate por turnos</option>
           </select>
         </div>
         <div>
-          <label for='rounds'>Rondas crítica</label>
+          <label for='rounds'>Rondas de debate</label>
           <input id='rounds' name='rounds' type='number' min='0' max='3' value='1'>
         </div>
         <div>

@@ -29,6 +29,30 @@ def test_legacy_turns_migrate_and_new_zero_survives_reopen(tmp_path):
     assert (reopened.tokens_in, reopened.tokens_out) == (0, None)
 
 
+def test_demo_without_a_title_shows_distinct_scripted_positions(tmp_path, capsys):
+    db_path = tmp_path / "demo.sqlite3"
+    assert main(["--db", str(db_path), "demo"]) == 0
+    assert "Scripted offline demo" in capsys.readouterr().out
+    store = TownHallStore(db_path)
+    session, = store.list_sessions()
+    record = store.get(session["id"])
+    assert "chat app" in record.topic
+    for phase in ("independent", "debate"):
+        assert len({turn.content for turn in record.turns if turn.phase == phase}) == 4
+    assert record.conclusion.disagreements
+    assert "scripted demo" in render_markdown(record)
+
+
+def test_open_floor_demo_uses_distinct_turns_without_a_guest(tmp_path):
+    db_path = tmp_path / "demo.sqlite3"
+    assert main(["--db", str(db_path), "demo", "--no-guest", "--mode", "open_floor"]) == 0
+    store = TownHallStore(db_path)
+    session, = store.list_sessions()
+    record = store.get(session["id"])
+    assert record.guest_selection is None
+    assert len({turn.content for turn in record.turns if turn.phase == "open_floor"}) == 6
+
+
 def test_cli_demo_list_show_export_and_sqlite_roundtrip(tmp_path, capsys):
     db_path = tmp_path / "townhall.sqlite3"
     out_md = tmp_path / "report.md"
@@ -36,7 +60,7 @@ def test_cli_demo_list_show_export_and_sqlite_roundtrip(tmp_path, capsys):
     rc = main(["--db", str(db_path), "demo", "Review Huo homepage and missing pieces", "--rounds", "1"])
     assert rc == 0
     demo_out = capsys.readouterr().out
-    assert "4th guest chosen by majority: opencode-go/deepseek-v4-pro" in demo_out
+    assert "Guest selected by majority: opencode-go/deepseek-v4-pro" in demo_out
     assert "## Conclusion" in demo_out
     assert "## Executive Summary" in demo_out
     assert "## Full Transcript" in demo_out
@@ -59,7 +83,7 @@ def test_cli_demo_list_show_export_and_sqlite_roundtrip(tmp_path, capsys):
     md = render_markdown(loaded)
     assert "## Conclusion" in md
     assert "## Executive Summary" in md
-    assert "## 4th Guest Model Election" in md
+    assert "## Guest Vote" in md
     assert "## Full Transcript" in md
 
     assert main(["--db", str(db_path), "list"]) == 0
