@@ -81,3 +81,4 @@ to these IDs; agents do not need to read it.
 - [x] [IN-06] 2026-12-29 Publish the [playground](https://marcobm1.github.io/townhall/) on GitHub Pages with a local command builder (after: IN-05).
 - [x] [IN-08] 2026-12-30 Ship live captions, interventions, bounded follow-up and the updated [room](https://marcobm1.github.io/townhall/) (after: IN-06)
 - [x] [IN-09] 2026-12-30 Add optional owned GitHub snapshots to loopback sessions and a scripted repository example (after: IN-08)
+- [x] [IN-10] 2026-12-30 Add three [reading views](room-design.md), model selection and optional OpenCode catalog discovery (after: IN-08, IN-09)

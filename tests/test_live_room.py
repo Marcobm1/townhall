@@ -2,7 +2,9 @@
 
 import io
 import json
+import re
 import stat
+import subprocess
 import sys
 import threading
 import time
@@ -282,6 +284,81 @@ def test_snapshot_rejects_unsafe_paths(tmp_path, path):
     raw = archive({path.replace("\\", "!"): "bad"}).replace(b"bad!file", b"bad\\file")
     with pytest.raises(ValueError):
         github._extract(raw, tmp_path)
+
+
+def test_opencode_catalog_requires_local_consent_and_filters_output(tmp_path, monkeypatch):
+    probes = []
+
+    def probe(command, *, timeout):
+        probes.append((command, timeout))
+        return subprocess.CompletedProcess(command, 0,
+            "b/test\n\x1b[32ma/text:v1\x1b[0m\nb/test\nnotice\nnot/a model\n"
+            "https://example.test/\n/invalid\nunsafe/<script>\n", "diagnostic")
+
+    tools = {"opencode": sys.executable, "codex": sys.executable}
+    monkeypatch.setattr("townhall.server.discover_adapters", lambda: tools)
+    monkeypatch.setattr("townhall.server._probe", probe)
+    path = "/api/models/opencode"
+    adapter = CallableAdapter(lambda _: pytest.fail("discovery cannot call a model"))
+    with serve(tmp_path, adapter, demo=True) as (_, base, post):
+        assert "loadModels" not in urllib.request.urlopen(base).read().decode()
+        assert post(path)[0] == 403
+    with serve(tmp_path, adapter) as (rt, base, post):
+        home = urllib.request.urlopen(base).read().decode()
+        assert "loadModels" in home and "name='model_opencode'" in home and "ChatGPT" in home
+        assert post(path, csrf="wrong")[0] == 403
+        rt.loopback_only = False
+        assert post(path)[0] == 403 and not probes
+        rt.loopback_only = True
+        code, data = post(path, command="ignored")
+        assert code == 200 and json.loads(data) == {"models": ["a/text:v1", "b/test"]}
+        assert probes == [([sys.executable, "models"], 20)]
+        tools.pop("opencode")
+        assert post(path)[0] == 400
+        assert "loadModels" not in urllib.request.urlopen(base).read().decode()
+
+
+@pytest.mark.parametrize("failure", [OSError(), subprocess.TimeoutExpired("models", 20), None])
+def test_catalog_failure_leaves_manual_model_selection_available(monkeypatch, failure):
+    from townhall import server
+
+    def broken(command, **kwargs):
+        if failure:
+            raise failure
+        return subprocess.CompletedProcess(command, 1, "hidden/model", "diagnostic")
+
+    monkeypatch.setattr(server, "discover_adapters", lambda: {"opencode": sys.executable})
+    monkeypatch.setattr(server, "_probe", broken)
+    assert server._opencode_models() == []
+
+
+def test_selected_view_and_models_survive_review(tmp_path, monkeypatch):
+    tools = {"opencode": sys.executable, "codex": sys.executable}
+    monkeypatch.setattr("townhall.server.discover_adapters", lambda: tools)
+    form = dict(topic="Choose a view", seat_codex="on", seat_opencode="on", model_opencode="lab/test")
+    calls = []
+    with serve(tmp_path, CallableAdapter(lambda turn: calls.append(turn) or "ok")) as (_, _, post):
+        for view in ("studio", "forum", "plaza", "untrusted#fragment"):
+            code, page = post("/sessions/preview", **form, view=view)
+            assert code == 200 and not calls
+            expected = "" if "#" in view else view
+            assert f"name='view' value='{expected}'" in page
+            assert "name='model_opencode' value='lab/test'" in page and "untrusted" not in page
+        assert post("/sessions/preview", **{**form, "model_opencode": ""})[0] == 400
+
+
+def test_spacing_uses_the_shared_scale():
+    from townhall import server
+
+    sheet = server._playground().split("<style>")[1].split("</style>")[0]
+    tokens = dict(re.findall(r"--s(\d+):(\d+)px", sheet))
+    assert {int(k): int(v) for k, v in tokens.items()} == {n: 4 * n for n in (1, 2, 3, 4, 6, 8, 12)}
+    for css in (sheet, server._CSS):
+        spaces = re.findall(r"(?:margin|padding|gap)(?:-[a-z]+)?\s*:\s*([^;}]+)", css)
+        assert spaces
+        for value in spaces:
+            assert all(part in ("0", "auto") or part in {f"var(--s{k})" for k in tokens}
+                       for part in value.split()), value
 
 
 def test_github_disabled_in_demo_and_outside_loopback(tmp_path, monkeypatch):

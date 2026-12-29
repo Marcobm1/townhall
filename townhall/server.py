@@ -16,6 +16,7 @@ import html
 import http.server
 import json
 import secrets
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -27,11 +28,12 @@ from typing import Any
 
 from . import github
 from .adapter import DemoAdapter, ParticipantAdapter
-from .cli_adapters import build_default_adapters, discover_adapters
+from .cli_adapters import build_default_adapters, discover_adapters, strip_ansi
+from .doctor import _probe
 from .discussion import LiveDiscussion
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent, SessionRecord
-from .planning import SPEAKERS, detected, preview, select_participants
+from .planning import MODEL_ID, SPEAKERS, detected, preview, select_participants
 from .scheduler import TownHallScheduler
 from .store import TownHallStore, render_markdown
 
@@ -221,113 +223,110 @@ class TownHallRuntime:
 
 
 # ----------------------------------------------------------- HTML views
+def _playground() -> str:
+    return files("townhall").joinpath("playground.html").read_text(encoding="utf-8")
+
+
 _CSS = """
-:root { color-scheme: light dark; --bg:#0c0c0d; --panel:#161618; --panel2:#1e1e21; --line:#2a2a2e;
-  --ink:#ececef; --muted:#a1a1a8; --accent:#34d399; --warn:#fbbf24; --bad:#ef7d74; }
-@media (prefers-color-scheme: light) {
-  :root { --bg:#eef1f5; --panel:#ffffff; --panel2:#f3f5f8; --line:#e2e6ec;
-    --ink:#1a2230; --muted:#5c6677; --accent:#059669; --warn:#b45309; --bad:#b3352f; }
+a { color:var(--accent); text-decoration:none }
+a:hover { text-decoration:underline; text-underline-offset:4px }
+.wrap { max-width:1104px; margin:auto; padding:0 var(--s6) var(--s12) }
+header,.intro,.item,.start,.row,.brand { display:flex; align-items:center; gap:var(--s4); flex-wrap:wrap }
+header,.intro,.item,.start { justify-content:space-between }
+header { padding:var(--s4) 0 }
+.brand { gap:var(--s2); font:var(--heading); color:var(--ink); letter-spacing:-.04em }
+.brand svg { width:32px; height:32px; color:var(--accent) }
+.pill { display:inline-block; padding:var(--s1) var(--s2); border-radius:var(--r-control);
+  font:var(--meta); background:var(--soft); border:1px solid var(--line); color:var(--quiet); overflow-wrap:anywhere }
+.pill.ok { color:var(--accent) }
+.pill.warn { color:var(--amber) }
+.pill.bad,button.danger { color:var(--bad) }
+.grid { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--s6) }
+@media(min-width:860px) { .grid-2 { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) } }
+.card { background:var(--paper); border:1px solid var(--line); border-radius:var(--r-dialog); padding:var(--s6) }
+h1,h2,h3,p,pre { margin:0 }
+p,pre,.row + .row { margin-top:var(--s3) }
+h1 { font:var(--display); letter-spacing:-.025em }
+h2 { font:var(--title); margin-bottom:var(--s4) }
+h3 { font:var(--label); margin:var(--s4) 0 var(--s2) }
+label { display:block; font:var(--label); margin:var(--s4) 0 var(--s2) }
+input[type=text],input[type=number],textarea,select {
+  width:100%; min-width:0; padding:var(--s2) var(--s3); border-radius:var(--r-control);
+  border:1px solid var(--edge); background:var(--paper); color:var(--ink); font:var(--body)
 }
-* { box-sizing: border-box; }
-body { margin:0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
-.wrap { max-width: 980px; margin: 0 auto; padding: 1.5rem 1.1rem 3rem; }
-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-bottom:1rem; border-bottom:1px solid var(--line); margin-bottom:1.4rem; }
-.brand { font-weight:700; font-size:1.15rem; color:var(--ink); }
-.pill { display:inline-block; padding:.15rem .55rem; border-radius:999px; font:600 .72rem/1.4 ui-monospace, monospace; background:var(--panel2); border:1px solid var(--line); color:var(--muted); }
-.pill.ok { color:var(--accent); } .pill.warn { color:var(--warn); } .pill.bad { color:var(--bad); }
-.grid { display:grid; grid-template-columns: 1fr; gap:1.2rem; }
-@media (min-width: 860px) { .grid-2 { display:grid; grid-template-columns: 1.25fr 1fr; gap:1.2rem; } }
-.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:1.1rem 1.2rem; }
-h1 { margin:.2rem 0 .8rem; font-size:1.45rem; } h2 { margin:0 0 .8rem; font-size:1.05rem; } h3 { margin:.9rem 0 .4rem; font-size:.92rem; }
-label { display:block; font-size:.82rem; color:var(--muted); margin:.65rem 0 .25rem; }
-input[type=text], input[type=number], textarea, select {
-  width:100%; padding:.52rem .65rem; border-radius:8px; border:1px solid var(--line);
-  background:var(--panel2); color:var(--ink); font:inherit;
-}
-textarea { min-height:82px; resize:vertical; }
-.row { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center; }
-.row > * { flex:1; min-width:120px; }
-button, .btn { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; padding:.5rem .9rem;
-  border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--ink); font:600 .86rem/1.2 inherit; cursor:pointer; }
-button.primary { background:var(--accent); color:#0b1512; border-color:transparent; }
-button.danger { color:var(--bad); }
-.list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.55rem; }
-.item { display:flex; justify-content:space-between; align-items:flex-start; gap:.8rem; padding:.75rem .85rem;
-  border-radius:9px; background:var(--panel2); border:1px solid var(--line); }
-.muted { color:var(--muted); font-size:.84rem; }
-.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.82rem; }
-pre.turn { white-space:pre-wrap; word-wrap:break-word; margin:.4rem 0 0; font:14px/1.5 system-ui, sans-serif; }
-details { border:1px solid var(--line); border-radius:9px; padding:.6rem .8rem; background:var(--panel2); margin:.5rem 0; }
-summary { cursor:pointer; font-weight:600; }
-ul.clean { margin:.3rem 0 .6rem 1.2rem; padding:0; }
-.setup { display:grid; grid-template-columns:1fr 1fr; gap:2.2rem }
-.setup > *,.card { min-width:0; overflow-wrap:anywhere }
-.card { border-radius:18px; padding:1.4rem; box-shadow:0 6px 25px #3c306a08 }
-.brand { font-size:1.38rem; letter-spacing:-.7px }
-h1,h2 { letter-spacing:-.45px }
+textarea { min-height:96px; resize:vertical; display:block }
+.row > * { flex:1; min-width:120px }
+button,.btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--s2); min-height:40px;
+  padding:var(--s2) var(--s4); border-radius:var(--r-control); border:1px solid var(--line);
+  background:var(--paper); color:var(--ink); font:var(--label) }
+button:hover:not(:disabled),.btn:hover { background:var(--soft) }
+button.primary { background:var(--action); color:var(--on-action); border-color:transparent }
+button.primary:hover:not(:disabled) { background:var(--hover) }
+.list { list-style:none; margin:0; padding:0; display:grid; gap:var(--s2) }
+.item { align-items:flex-start; padding:var(--s3) var(--s4); border-radius:var(--r-control);
+  background:var(--soft); border:1px solid var(--line) }
+.muted { color:var(--quiet); font:var(--copy) }
+.mono { font:14px/20px var(--mono) }
 pre { white-space:pre-wrap; overflow-wrap:anywhere }
-.row + .row { margin-top:.4rem }
-input[type=checkbox] { accent-color:#7161cf }
-button.primary { background:#6151c9; color:white; padding:.7rem 1rem }
-button:disabled { opacity:.62; cursor:default }
-.sources { margin:1rem 0 0 }
-.sources details,.options { background:var(--panel); padding:.75rem .9rem; font-size:.88rem }
-.sources h3,.setup h3 { margin:.25rem 0 .45rem; font-size:1rem }
-.setup .muted { margin:0 0 .65rem }
-.setup #topic { min-height:125px; resize:vertical; font-size:1.02rem; padding:.9rem; margin:.25rem 0 }
-.roster { display:grid; gap:8px }
-.person { display:flex; gap:10px; align-items:center; padding:7px 10px; border-radius:13px;
-  min-height:58px; border:1px solid var(--line) }
-.person:has(:checked) { border-color:#a89aec; background:#927bff0b }
-.person label { display:flex; align-items:center; gap:9px; font-size:.91rem; font-weight:600;
-  color:var(--ink); margin:0; cursor:pointer; min-width:46% }
-.person label input { width:16px; height:16px; margin:0 }
-.person svg { width:37px; height:37px; flex:none }
-.person input[type=text] { min-width:0; padding:.42rem .45rem; font-size:.84rem }
-.person span { font-size:.81rem; color:var(--muted) }
-.options { margin-top:1.35rem }
-.start { display:flex; align-items:center; justify-content:space-between; margin-top:1.2rem; gap:1rem; flex-wrap:wrap }
-.start label { margin:0; max-width:32rem }
-.start button { font:600 15px/1.45 system-ui,sans-serif; padding:.8rem 1.4rem; border-radius:12px }
-.intro { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:18px }
-.intro h1 { margin:0; font-size:clamp(22px,3vw,30px); letter-spacing:-1px }
-.intro a { font-size:.9rem; font-weight:550 }
-.bookings { margin-top:1.2rem }
-.bookings summary { font-size:1rem }
-.brand { display:flex; gap:.5rem; align-items:center }
-.brand svg { width:28px; height:28px; color:var(--accent) }
-.pill { overflow-wrap:anywhere }
-.leadCard { padding:clamp(16px,3vw,32px) }
-.sources .localPath { background:var(--panel2); margin:8px 0 }
-.sources select { margin-top:.5rem }
-.sources .muted { margin:.4rem 0 0 }
-[hidden] { display:none !important }
-.sources button { width:100%; min-height:43px; border-radius:10px; font-weight:600;
-  color:var(--ink); background:var(--panel); font-size:.91rem }
-.sources button:hover,.sources summary:hover { color:var(--accent) }
-@media (prefers-color-scheme:light) {
- :root { --ink:#24243c; --muted:#62627a; --accent:#5842c1; --bg:#f4f3fc; --panel2:#f8f8fc; --line:#e4e3ef }
- body { background:linear-gradient(140deg,#f5f4fd,#e5eaff 65%,#f2eafb); min-height:100vh }
-}
-@media(max-width:790px) {
- .setup { grid-template-columns:minmax(0,1fr); gap:1.3rem }
- .wrap { padding:1rem .7rem }
- .card { padding:1rem }
+pre.turn { font:var(--body); margin:var(--s2) 0 0 }
+details { border:1px solid var(--line); border-radius:var(--r-control); padding:var(--s3) var(--s4);
+  background:var(--soft); margin:var(--s2) 0 }
+summary { font:var(--label); cursor:pointer }
+ul.clean { margin:var(--s1) 0 var(--s3) var(--s6); padding:0 }
+.intro { margin:var(--s4) 0 var(--s6) }
+.intro a { font:var(--label) }
+.leadCard { padding:0; overflow:hidden }
+.setup { display:grid; grid-template-columns:320px minmax(0,1fr) }
+.setup > *,.card { min-width:0; overflow-wrap:anywhere }
+.setup > * { padding:var(--s6) }
+.models { background:var(--soft); border-right:1px solid var(--line) }
+.setup h3 { margin:0 0 var(--s2); font:var(--title) }
+.setup #topic { padding:var(--s3); min-height:112px }
+.sources { margin-top:var(--s6) }
+.sources h3 { font:var(--label) }
+.sources details,.options { background:var(--paper) }
+.sources input,.sources select,.sources .muted { margin-top:var(--s2) }
+.sources button { width:100%; color:var(--accent) }
+.sources summary:hover,.options summary:hover { color:var(--accent) }
+.roster { display:grid; gap:var(--s2); margin-top:var(--s4) }
+.person { padding:var(--s3); border-radius:var(--r-card); border:1px solid transparent; min-width:0 }
+.person:has(:checked) { border-color:var(--line); background:var(--paper) }
+.person:has(:enabled):hover { border-color:var(--edge) }
+.person label { display:flex; align-items:center; gap:var(--s2); margin:0 }
+.person label input { margin-left:auto }
+.person:has(:disabled) label { cursor:default; color:var(--quiet) }
+.person small { display:block; font:var(--meta); color:var(--quiet) }
+.person input[type=text],.person button,.person small:not(:empty)[role=status] { width:100%; margin-top:var(--s2) }
+.person input[type=text] { font:var(--copy) }
+.person button { padding:var(--s2); color:var(--accent) }
+.person:not(:has(:checked)) > :not(label) { display:none }
+.options,.bookings { margin-top:var(--s4) }
+.start { margin-top:var(--s6) }
+.start label { margin:0; font-weight:400 }
+.start button { margin-left:auto }
+@media(max-width:800px) {
+ .wrap { padding-inline:var(--s3) }
+ .setup { grid-template-columns:minmax(0,1fr) }
+ .setup > *,.card:not(.leadCard) { padding:var(--s4) }
+ .models { border:0; border-bottom:1px solid var(--line) }
  .start button { width:100% }
- .person { flex-wrap:wrap }
- .person input[type=text] { flex:1; min-width:115px }
- .item { flex-wrap:wrap }
+ .intro { margin-block:var(--s2) var(--s4) }
+ h1 { font:var(--heading) }
+ .person input[type=text] { font:var(--body) }
+}
+@media(min-width:560px) and (max-width:800px) {
+ .roster { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
 }
 """
 
 
 def _layout(title: str, body: str, *, mode_badge: str = "") -> bytes:
     badge = f'<span class="pill">{_esc(mode_badge)}</span>' if mode_badge else ""
+    tokens = _playground().split("/* Town Hall tokens */")[1].split("/* End tokens */")[0]
     doc = (
         "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        f"<title>{_esc(title)} · Town Hall</title><style>{_CSS}</style></head><body>"
+        f"<title>{_esc(title)} · Town Hall</title><style>{tokens}{_CSS}</style></head><body>"
         "<div class='wrap'><header>"
         "<a class='brand' href='/'><svg aria-hidden='true' viewBox='0 0 38 38' fill='currentColor'>"
         "<path d='m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z'/>"
@@ -342,8 +341,7 @@ def _status_class(status: str) -> str:
 
 
 _GITHUB_PICKER = """
-<button type="button" id="loadRepos"><svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor"
-viewBox="0 0 24 24" stroke-width="2"><path d="M5 4v16h14V4zM5 16h14M9 4v7l3-2 3 2V4"/></svg>Cargar mis repositorios de GitHub</button>
+<button type="button" id="loadRepos"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M5 4v16h14V4zM5 16h14M9 4v7l3-2 3 2V4"/></svg>Cargar mis repositorios de GitHub</button>
 <label for="repos" hidden>Repositorio de GitHub</label>
 <select id="repos" name="repository" hidden aria-describedby="gitStatus"></select>
 <p class="muted" id="gitStatus" role="status">Usa la sesión de GitHub CLI de este equipo. Solo lectura.</p>
@@ -380,26 +378,111 @@ document.addEventListener("DOMContentLoaded", () => {
 """
 
 
-def _speaker_controls(adapters: dict[str, str | None], demo: bool) -> str:
+def _opencode_models() -> list[str]:
+    """Read model IDs on demand without passing credentials or returning CLI diagnostics."""
+    binary = discover_adapters().get("opencode")
+    if not binary or not detected(binary):
+        raise ValueError("OpenCode no detectado.")
+    try:
+        result = _probe([binary, "models"], timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if result.returncode:
+        return []
+    models = set()
+    for line in strip_ansi(result.stdout).splitlines():
+        name = line.strip()
+        provider, _, model = name.partition("/")
+        if MODEL_ID.fullmatch(name) and ":" not in provider and model and not model.startswith("/"):
+            models.add(name)
+    return sorted(models)
+
+
+_MODEL_PICKER = """
+<button type="button" id="loadModels">Cargar modelos de OpenCode</button>
+<datalist id="catalog"></datalist>
+<small role="status" id="modelStatus"></small>
+<script>
+document.getElementById("loadModels").onclick = async function () {
+  const hint = document.getElementById("modelStatus"), input = this.form.elements.model_opencode;
+  this.disabled = true;
+  hint.textContent = "Consultando OpenCode…";
+  try {
+    const csrf = this.form.elements.csrf.value;
+    const response = await fetch("/api/models/opencode", {method:"POST", body:new URLSearchParams({csrf})});
+    if (!response.ok) throw Error();
+    const {models} = await response.json();
+    if (!models.length) throw Error();
+    document.getElementById("catalog").replaceChildren(...models.map(id=>new Option(id,id)));
+    this.textContent = "Actualizar catálogo";
+    hint.textContent = models.length + " modelos. Escribe para filtrar. El acceso depende de tu cuenta.";
+    input.focus();
+    if (input.showPicker) { try { input.showPicker(); } catch {} }
+  } catch {
+    hint.textContent = "Catálogo no disponible. Escribe proveedor/modelo o vuelve a intentarlo.";
+  } finally { this.disabled = false; }
+};
+</script>
+"""
+
+
+def _speaker_controls(adapters: dict[str, str | None], demo: bool, local: bool) -> str:
     rows = ["<div class='roster'>"]
+    tools = {"codex": "OpenAI · ChatGPT", "claude": "Claude Code", "gemini": "Google · agy",
+             "opencode": "Proveedor / modelo"}
     selected = 0
     for key, (name, provider) in SPEAKERS.items():
         if demo and key == "opencode":
             continue
-        available = detected(adapters.get(provider))
+        available = not demo and detected(adapters.get(provider))
         checked = available and selected < 2 and key != "opencode"
         selected += int(checked)
-        hint = "proveedor/modelo" if key == "opencode" else "Modelo predeterminado"
-        field = (f"<input type='text' name='model_{key}' aria-label='Modelo de {name}' "
-                 f"placeholder='{hint}'>" if available else "<span>No detectado</span>")
+        hint = "Simulado" if demo else (tools[key] if available else "No detectado")
         rows.append(
-            f"<div class='person'><label><input type='checkbox' name='seat_{key}' "
-            f"{'checked' if checked or demo else ''} {'' if available else 'disabled'}>"
-            f"<svg aria-hidden='true'><use href='#pal-{key}'/></svg>{name}</label>"
-            f"{'<span>Simulado</span>' if demo else field}</div>"
+            f"<div class='person'><label><svg class='mark {key}' aria-hidden='true'>"
+            f"<use href='#mark-{key}'/></svg><span>{name}<small>{hint}</small></span>"
+            f"<input type='checkbox' name='seat_{key}' value='on' "
+            f"{'checked' if checked or demo else ''} {'' if available else 'disabled'}></label>"
         )
+        if available:
+            catalog = local and key == "opencode"
+            placeholder = "proveedor/modelo" if key == "opencode" else "Modelo predeterminado"
+            extra = "list='catalog' aria-describedby='modelStatus'" if catalog else ""
+            rows.append(
+                f"<input type='text' name='model_{key}' aria-label='Modelo de {name}' "
+                f"maxlength='200' spellcheck='false' autocomplete='off' placeholder='{placeholder}' {extra}>"
+            )
+            if catalog:
+                rows.append(_MODEL_PICKER)
+        rows.append("</div>")
     rows.append("</div>")
     return "".join(rows)
+
+
+_ROSTER_SCRIPT = """
+<script>
+const roster = document.querySelector(".roster");
+const form = roster.closest("form");
+function syncRoster() {
+  const participants = [...roster.querySelectorAll(":checked")].map(box=>box.name.slice(5));
+  const moderator = form.elements.moderator;
+  for (const option of moderator.options) {
+    option.disabled = !!option.value && !participants.includes(option.value);
+  }
+  if (!participants.includes(moderator.value)) moderator.value = "";
+  const open = form.elements.model_opencode;
+  if (open) open.required = participants.includes("opencode");
+  const ready = participants.length >= 2;
+  form.querySelector("button[type=submit]").disabled = !ready;
+  document.getElementById("rosterStatus").textContent = ready ?
+    "Puedes escribir un ID de modelo. OpenCode lo requiere." :
+    "Elige al menos dos herramientas disponibles.";
+}
+roster.addEventListener("change",syncRoster);
+window.addEventListener("pageshow",syncRoster);
+syncRoster();
+</script>
+"""
 
 
 def _plan_session(form: dict[str, str]) -> tuple[SessionConfig, dict]:
@@ -424,10 +507,10 @@ def _plan_session(form: dict[str, str]) -> tuple[SessionConfig, dict]:
     return cfg, plan
 
 
-def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict) -> bytes:
+def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict, view: str = "") -> bytes:
     ws, calls = plan["workspace"], plan["calls"]
     fields = {
-        "csrf": rt.csrf_token, "topic": cfg.topic, "mode": cfg.mode, "workspace": cfg.workspace,
+        "view": view, "csrf": rt.csrf_token, "topic": cfg.topic, "mode": cfg.mode, "workspace": cfg.workspace,
         "rounds": str(cfg.debate_rounds), "max_seconds": str(cfg.max_duration_seconds),
         "moderator": cfg.moderator_id, "commit": ws.get("commit", ""),
         "follow_up": "on" if cfg.allow_follow_up else "",
@@ -514,7 +597,7 @@ def _render_home(rt: TownHallRuntime) -> bytes:
             f"<strong>{_esc(sc.name)}</strong> "
             f"<span class='pill {'ok' if sc.enabled else ''}'>{'activa' if sc.enabled else 'pausada'}</span>"
             f"<div class='muted'>{_esc(sc.topic[:100])} · cada {sc.interval_hours:g}h{hours}{last_link}</div>"
-            "</div><div class='row' style='flex:0;gap:.35rem'>"
+            "</div><div class='row' style='flex:0;gap:var(--s1)'>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/run'><input type='hidden' name='csrf' value='{csrf}'><button type='submit'>Ejecutar</button></form>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/toggle'><input type='hidden' name='csrf' value='{csrf}'><button type='submit'>{toggle_label}</button></form>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/delete'><input type='hidden' name='csrf' value='{csrf}'><button type='submit' class='danger'>Borrar</button></form>"
@@ -526,17 +609,22 @@ def _render_home(rt: TownHallRuntime) -> bytes:
         else "<p class='muted'>Sin programaciones todavía (por ejemplo, una revisión semanal de proyectos).</p>"
     )
 
-    defs = files("townhall").joinpath("playground.html").read_text(encoding="utf-8").split("<defs>")[1].split("</defs>")[0]
+    defs = _playground().split("<defs>")[1].split("</defs>")[0]
     body = f"""
 <svg width='0' height='0' aria-hidden='true' style='position:absolute'><defs>{defs}</defs></svg>
 <div class='intro'>
-  <h1>Nueva sesión de Town Hall</h1>
+  <h1>Nuevo debate</h1>
   <a href='/playground'>Explorar la demo →</a>
 </div>
   <section class='card leadCard'>
     <form method='post' action='{"/sessions" if rt.demo else "/sessions/preview"}'>
       <input type='hidden' name='csrf' value='{csrf}'>
       <div class='setup'>
+      <aside class='models' aria-labelledby='modelsTitle'>
+        <h3 id='modelsTitle'>Modelos</h3>
+        <p class='muted' id='rosterStatus' role='status'>{"Tres voces de ejemplo." if rt.demo else "Elige dos o más participantes."}</p>
+        {_speaker_controls(adapters, rt.demo, rt.loopback_only)}
+      </aside>
       <div>
       <h3>{"Título de la demo" if rt.demo else "¿Qué quieres debatir?"}</h3>
       <label for='topic' hidden>Pregunta o tarea de revisión</label>
@@ -549,13 +637,12 @@ def _render_home(rt: TownHallRuntime) -> bytes:
          <input id='workspace' name='workspace' type='text' aria-label='Carpeta local' placeholder='/ruta/al/proyecto' {"disabled" if rt.demo else ""}>
         </details>
       </div>
-      </div>
-      <div>
-      <h3>Participantes</h3>
-      <p class='muted'>{"Tres voces de ejemplo para probar la sala." if rt.demo else "Elige al menos dos. No se añadirá ningún invitado."}</p>
-      {_speaker_controls(adapters, rt.demo)}
-      </div>
-      </div>
+      <label for='view'>Vista del debate</label>
+      <select id='view' name='view'>
+        <option value='forum'>Foro · Conversación</option>
+        <option value='studio'>Estudio · Respuestas en paralelo</option>
+        <option value='plaza'>Plaza · Escenario</option>
+      </select>
       <input type='hidden' name='room' value='yes'>
       <details class='options'><summary>Modo, rondas, tiempo y moderador</summary>
       <div class='row'>
@@ -591,6 +678,9 @@ def _render_home(rt: TownHallRuntime) -> bytes:
         participante si intervengo al final</label>
         <button type='submit' class='primary'>{"Entrar en la sala" if rt.demo else "Revisar antes de enviar"} →</button>
       </div>
+      </div>
+      </div>
+      {"" if rt.demo else _ROSTER_SCRIPT}
     </form>
   </section>
 
@@ -618,18 +708,18 @@ def _render_home(rt: TownHallRuntime) -> bytes:
           <input id='s-max' name='max_seconds' type='number' min='30' max='3600' value='600'>
         </div>
       </div>
-      <div style='margin-top:1rem;text-align:right'>
+      <div style='margin-top:var(--s4);text-align:right'>
         <button type='submit'>Guardar programación</button>
       </div>
     </form>
   </details>
 
-<section class='card' style='margin-top:1.2rem'>
+<section class='card' style='margin-top:var(--s6)'>
   <h2>Historial de sesiones</h2>
   {sessions_html}
 </section>
 
-<section class='card' style='margin-top:1.2rem'>
+<section class='card' style='margin-top:var(--s6)'>
   <h2>Programaciones recurrentes</h2>
   {schedules_html}
 </section>
@@ -638,7 +728,7 @@ def _render_home(rt: TownHallRuntime) -> bytes:
 
 
 def _render_room(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
-    page = files("townhall").joinpath("playground.html").read_text(encoding="utf-8")
+    page = _playground()
     active = rt.get_active(rec.id)
     data = {"id": rec.id, "question": rec.topic, "demo": rt.demo, "csrf": rt.csrf_token,
             "repository": rec.workspace if rec.workspace.startswith("https://github.com/") else "",
@@ -686,7 +776,7 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
         dis = "".join(f"<li>{_esc(x)}</li>" for x in c.disagreements)
         act = "".join(f"<li>{_esc(x)}</li>" for x in c.action_items)
         concl_html = (
-            "<section class='card' style='margin-bottom:1.1rem'>"
+            "<section class='card' style='margin-bottom:var(--s4)'>"
             "<h2>Conclusión</h2>"
             f"<p>{_esc(c.conclusion)}</p>"
             "<h3>Resumen ejecutivo</h3>"
@@ -708,7 +798,7 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
             for v in g.votes
         )
         guest_html = (
-            "<section class='card' style='margin-bottom:1.1rem'>"
+            "<section class='card' style='margin-bottom:var(--s4)'>"
             f"<h2>Elección del 4º modelo invitado · <code>{_esc(g.chosen_model)}</code> "
             f"<span class='pill'>{_esc(g.method)}</span></h2>"
             f"<ul class='clean'>{votes_li}</ul></section>"
@@ -736,7 +826,7 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
 
     budget_pill = " <span class='pill warn'>límite de tiempo</span>" if rec.budget_reached else ""
     body = f"""
-<div style='display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem'>
+<div style='display:flex;justify-content:space-between;align-items:center;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s4)'>
   <div>
     <a href='/' class='muted'>← Volver</a>
     <h1>{_esc(rec.topic)}</h1>
@@ -920,6 +1010,16 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     self._send_json(201, {"id": number})
                 return
 
+            if path == "/api/models/opencode":
+                if runtime.demo or not runtime.loopback_only:
+                    self._send_json(403, {"error": "El catálogo requiere el servidor local en modo real."})
+                    return
+                try:
+                    self._send_json(200, {"models": _opencode_models()})
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                return
+
             if path == "/api/github/repositories":
                 if runtime.demo or not runtime.loopback_only:
                     self._send_json(403, {"error": "GitHub requiere el servidor local en modo real."})
@@ -930,6 +1030,10 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     self._send_json(400, {"error": str(exc)})
                 return
 
+            view = form.get("view", "")
+            if view not in ("forum", "studio", "plaza"):
+                view = ""
+            fragment = f"#{view}" if view else ""
             if not runtime.demo and path in ("/sessions/preview", "/sessions/start"):
                 try:
                     if form.get("repository") and not runtime.loopback_only:
@@ -940,7 +1044,7 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     if not plan["ready"]:
                         raise ValueError(" ".join(plan["issues"]))
                     if path == "/sessions/preview":
-                        self._send_bytes(200, _render_preview(runtime, cfg, plan), "text/html; charset=utf-8")
+                        self._send_bytes(200, _render_preview(runtime, cfg, plan, view), "text/html; charset=utf-8")
                         return
                     if form.get("commit") != plan["workspace"].get("commit", ""):
                         raise ValueError("El repositorio ha cambiado. Revisa la sesión otra vez.")
@@ -949,7 +1053,7 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     self._send_bytes(400, _layout("Revisar sesión", body), "text/html; charset=utf-8")
                     return
                 source = plan["workspace"] if form.get("repository") else None
-                self._redirect(f"/sessions/{runtime.start_session(cfg, source=source)}")
+                self._redirect(f"/sessions/{runtime.start_session(cfg, source=source)}{fragment}")
                 return
 
             if path == "/sessions":
@@ -976,7 +1080,7 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     isolate_workspace=not runtime.demo,
                 )
                 sid = runtime.start_session(cfg, interactive=interactive_demo)
-                self._redirect(f"/sessions/{sid}")
+                self._redirect(f"/sessions/{sid}{fragment}")
                 return
 
             if path.startswith("/sessions/") and path.endswith("/cancel"):

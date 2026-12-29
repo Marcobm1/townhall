@@ -198,7 +198,7 @@ def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
         assert headers.get("X-Content-Type-Options") == "nosniff"
 
         st_home, home_html, _ = _http_get(f"{base}/")
-        assert st_home == 200 and "Nueva sesión de Town Hall" in home_html
+        assert st_home == 200 and "Nuevo debate" in home_html
         assert DemoAdapter.SAMPLE_TOPIC in home_html
         assert "respuestas de ejemplo" in home_html
         assert "href='/playground'" in home_html
