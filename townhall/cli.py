@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import uuid
@@ -13,6 +14,7 @@ from .cli_adapters import build_default_adapters, discover_adapters
 from .doctor import print_diagnostics
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent
+from .planning import MODEL_ID, SPEAKERS, preview, print_preview, select_participants
 from .scheduler import TownHallScheduler
 from .server import create_server, is_loopback_host
 from .store import TownHallStore, render_markdown
@@ -47,7 +49,11 @@ def default_core_participants(
     ]
 
 
-def _print_event(ev: SessionEvent) -> None:
+def _print_event(ev: SessionEvent, *, machine: bool = False) -> None:
+    if machine:
+        if ev.type == "phase_started":
+            print(f"-> Phase: {ev.payload.get('phase')}", file=sys.stderr)
+        return
     if ev.type == "session_started" and ev.payload.get("workspace_isolated"):
         print("-> Isolated disposable git worktree created (read-only guard active)")
     elif ev.type == "phase_started":
@@ -60,27 +66,38 @@ def _print_event(ev: SessionEvent) -> None:
     elif ev.type == "budget_reached":
         print("-> Time budget reached; moving to synthesis")
     elif ev.type == "turn_completed":
-        status = "ok" if ev.payload.get("ok") else f"error: {ev.payload.get('error')}"
+        status = "ok" if ev.payload.get("ok") else f"error: {ev.payload.get('error') or 'invalid or empty reply'}"
         print(f"   [{ev.payload.get('participant_name')}] {status}")
 
 
-def _add_session_flags(subparser: argparse.ArgumentParser, *, demo: bool = False) -> None:
+def _add_session_flags(subparser: argparse.ArgumentParser, *, demo: bool = False, doctor: bool = False) -> None:
+    _add_json_flag(subparser)
     if demo:
         subparser.add_argument(
             "topic", nargs="?", default=DemoAdapter.SAMPLE_TOPIC,
             help="Optional session title. The demo always plays the same scripted chat example.",
         )
-    else:
-        subparser.add_argument("topic", help="Question or review prompt for the Town Hall.")
+    elif not doctor:
+        subparser.add_argument("topic", help="Question or '-' for up to 12,000 bytes of UTF-8 on stdin.")
     subparser.add_argument("--workspace", default="", help="Project folder to inspect (read-only).")
     subparser.add_argument("--mode", choices=["council", "open_floor"], default="council")
     subparser.add_argument("--rounds", type=int, default=1, help="Cross-critique rounds in council mode (0-3).")
     subparser.add_argument("--max-turns", type=int, default=6, help="Turn cap in open_floor mode.")
-    subparser.add_argument("--max-seconds", type=float, default=600.0, help="Hard session duration budget.")
+    subparser.add_argument("--max-seconds", type=float, default=600.0, help="Discussion budget. Synthesis has its own turn timeout.")
     subparser.add_argument("--turn-timeout", type=float, default=180.0, help="Per-turn CLI timeout in seconds.")
-    subparser.add_argument("--moderator", default="claude", help="Participant ID that writes the final synthesis.")
+    subparser.add_argument("--moderator", default="claude" if demo else None, help="Preferred moderator (first selected participant, otherwise Claude).")
     subparser.add_argument("--lang", default="es", choices=["es", "en"])
     subparser.add_argument("--no-guest", action="store_true", help="Skip Phase 0 guest-model election.")
+    if not demo:
+        subparser.add_argument("--participants", help="Comma-separated seats from codex,claude,gemini,opencode. Disables the implicit guest.")
+        for key in SPEAKERS:
+            subparser.add_argument(f"--{key}-model", default="", help=f"Model for {key} (required for OpenCode).")
+        subparser.add_argument("--guest-pool", help="Opt in to a vote among these comma-separated OpenCode models.")
+        subparser.add_argument("--no-worktree", action="store_true", help="Use the working directory. Incompatible with a workspace and Gemini.")
+
+
+def _add_json_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--json", action="store_true", help="Print one result or preview as JSON. Progress goes to stderr.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -90,15 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     run_p = sub.add_parser("run", help="Run a live read-only Town Hall using local CLIs.")
     _add_session_flags(run_p)
-    run_p.add_argument("--gemini-model", default="", help="Model passed to `agy` (empty = CLI default).")
-    run_p.add_argument("--codex-model", default="", help="Model passed to `codex` (empty = CLI default).")
-    run_p.add_argument("--claude-model", default="", help="Model passed to `claude` (empty = CLI default).")
-    run_p.add_argument(
-        "--guest-pool",
-        default=",".join(DEFAULT_GUEST_POOL),
-        help="Comma-separated list of allowed OpenCode guest model IDs.",
-    )
-    run_p.add_argument("--no-worktree", action="store_true", help="Disable disposable git worktree isolation.")
+    run_p.add_argument("--dry-run", action="store_true", help="Preview recipients and call limits without calling models or opening SQLite.")
 
     demo = sub.add_parser("demo", help="Try a scripted debate offline.")
     _add_session_flags(demo, demo=True)
@@ -133,13 +142,14 @@ def build_parser() -> argparse.ArgumentParser:
     s_tick.add_argument("--demo", action="store_true", help="Use offline DemoAdapter.")
 
     sub.add_parser("adapters", help="Show which local AI CLIs are detected on this computer.")
-    doctor = sub.add_parser("doctor", help="Check local CLI versions and Git status without running a model.")
-    doctor.add_argument("--workspace", type=Path, default=Path("."), help="Folder to inspect (default: current directory).")
+    doctor = sub.add_parser("doctor", help="Check local tools or preview a council with --participants.")
+    _add_session_flags(doctor, doctor=True)
 
     ls = sub.add_parser("list", help="List saved Town Hall sessions.")
     ls.add_argument("--limit", type=int, default=20)
 
     show = sub.add_parser("show", help="Print a saved Town Hall report to stdout.")
+    _add_json_flag(show)
     show.add_argument("session_id", help="Session ID to inspect.")
 
     exp = sub.add_parser("export", help="Export a saved Town Hall session as Markdown.")
@@ -212,11 +222,63 @@ def _handle_schedule(args: argparse.Namespace, store: TownHallStore) -> int:
     return 2
 
 
+def _live_config(args: argparse.Namespace) -> tuple[SessionConfig, str]:
+    explicit = args.participants is not None
+    ids = [s.strip() for s in args.participants.split(",")] if explicit else ["gemini", "codex", "claude"]
+    people = select_participants(ids, {k: getattr(args, f"{k}_model") for k in SPEAKERS})
+    if args.no_guest and args.guest_pool is not None:
+        raise ValueError("Choose either --no-guest or --guest-pool")
+    pool = [] if explicit or args.no_guest else list(DEFAULT_GUEST_POOL)
+    if args.guest_pool is not None:
+        pool = [m.strip() for m in args.guest_pool.split(",") if m.strip()]
+        if any(not MODEL_ID.fullmatch(m) for m in pool):
+            raise ValueError("Invalid guest model ID")
+    moderator = args.moderator if args.moderator is not None else (ids[0] if explicit else "claude")
+    topic, source = ("(preview)", "unspecified") if args.cmd == "doctor" else (args.topic, "argument")
+    if topic == "-":
+        if args.workspace:
+            raise ValueError("Supply stdin without --workspace to share only the selected text")
+        data = sys.stdin.buffer.read(12_001)
+        if len(data) > 12_000 or b"\0" in data:
+            raise ValueError("stdin must contain at most 12,000 UTF-8 bytes and no NUL characters")
+        topic, source = data.decode("utf-8-sig"), "stdin"
+    config = SessionConfig(
+        topic=topic, participants=people, mode=args.mode, workspace=args.workspace, guest_pool=pool,
+        debate_rounds=args.rounds, max_turns=args.max_turns, max_duration_seconds=args.max_seconds,
+        turn_timeout_seconds=args.turn_timeout, moderator_id=moderator, language=args.lang,
+        isolate_workspace=not args.no_worktree, require_isolated_workspace=explicit and not args.no_worktree,
+    )
+    if moderator not in ids and not (moderator == "guest" and config.eligible_guests):
+        raise ValueError("Moderator must be a selected participant")
+    return config, source
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if args.cmd == "doctor":
-        print_diagnostics(args.workspace)
-        return 0
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.cmd == "doctor" and args.participants is None and not args.json:
+        defaults = parser.parse_args(["doctor"])
+        defaults.workspace, defaults.db = args.workspace, args.db
+        if args == defaults:
+            print_diagnostics(Path(args.workspace or "."))
+            return 0
+    if args.cmd in ("doctor", "run"):
+        try:
+            config, source = _live_config(args)
+            dry_run = args.cmd == "doctor" or args.dry_run
+            if dry_run or args.participants is not None:
+                plan = preview(config, discover_adapters(), source=source)
+                if dry_run:
+                    if args.json:
+                        print(json.dumps(plan))
+                    else:
+                        print_preview(plan)
+                    return 0 if plan["ready"] else 1
+                if not plan["ready"]:
+                    print(" ".join(plan["issues"]), file=sys.stderr)
+                    return 1
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.cmd == "adapters":
         found = discover_adapters()
         for name, path in found.items():
@@ -276,39 +338,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd in ("demo", "run"):
         if args.cmd == "demo":
-            print(f"Scripted offline demo: {DemoAdapter.SAMPLE_TOPIC}")
-            participants = default_core_participants()
-            guest_pool = [] if args.no_guest else list(DEFAULT_GUEST_POOL)
+            print(f"Scripted offline demo: {DemoAdapter.SAMPLE_TOPIC}", file=sys.stderr if args.json else sys.stdout)
+            config = SessionConfig(
+                topic=args.topic, participants=default_core_participants(), mode=args.mode,
+                workspace=args.workspace, guest_pool=[] if args.no_guest else list(DEFAULT_GUEST_POOL),
+                debate_rounds=args.rounds, max_turns=args.max_turns, max_duration_seconds=args.max_seconds,
+                turn_timeout_seconds=args.turn_timeout, moderator_id=args.moderator, language=args.lang,
+                isolate_workspace=False,
+            )
             adapter = DemoAdapter()
-            isolate = False
         else:
-            participants = default_core_participants(
-                gemini_model=args.gemini_model,
-                codex_model=args.codex_model,
-                claude_model=args.claude_model,
-            )
-            guest_pool = (
-                []
-                if args.no_guest
-                else [m.strip() for m in args.guest_pool.split(",") if m.strip()]
-            )
             adapter = build_default_adapters()
-            isolate = not args.no_worktree
 
-        config = SessionConfig(
-            topic=args.topic,
-            participants=participants,
-            mode=args.mode,
-            workspace=args.workspace,
-            guest_pool=guest_pool,
-            debate_rounds=args.rounds,
-            max_turns=args.max_turns,
-            max_duration_seconds=args.max_seconds,
-            turn_timeout_seconds=args.turn_timeout,
-            moderator_id=args.moderator,
-            language=args.lang,
-            isolate_workspace=isolate,
-        )
         def _on_event(ev: SessionEvent) -> None:
             if (
                 args.cmd == "run"
@@ -318,18 +359,20 @@ def main(argv: list[str] | None = None) -> int:
             ):
                 print(
                     "WARNING: the workspace is not isolated in a disposable git worktree. "
-                    "Read-only CLI flags still apply, but an edit-capable CLI such as `agy` "
-                    "could change files in this folder.",
+                    "Edit-capable adapters such as `agy` require isolation and will block this run.",
                     file=sys.stderr,
                 )
-            _print_event(ev)
+            _print_event(ev, machine=args.json)
 
         engine = TownHallEngine(adapter, on_event=_on_event, checkpoints=store)
         record = engine.run(config)
         store.save(record)
-        print()
-        print(render_markdown(record))
-        print(f"Saved session `{record.id}` in {db_path}")
+        if args.json:
+            print(json.dumps(record.review_result()))
+        else:
+            print()
+            print(render_markdown(record))
+            print(f"Saved session `{record.id}` in {db_path}")
         return 0 if record.status == "completed" else 1
 
     if args.cmd == "list":
@@ -347,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         if record is None:
             print(f"Session not found: {args.session_id}", file=sys.stderr)
             return 1
-        print(render_markdown(record))
+        print(json.dumps(record.review_result()) if args.json else render_markdown(record))
         return 0
 
     if args.cmd == "export":

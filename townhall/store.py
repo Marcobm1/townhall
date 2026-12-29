@@ -460,7 +460,25 @@ def render_markdown(record: SessionRecord) -> str:
     if record.workspace:
         lines.append(f"- **Workspace:** `{record.workspace}`")
 
-    if record.conclusion:
+    result = record.review_result()
+    missing = result["missing_participant_ids"]
+    total = len(record.participants)
+    lines.append(f"- **Replies:** {total - len(missing)}/{total} participants")
+    if result["critique_attempts"]:
+        lines.append(f"- **Critiques:** {result['critique_replies']}/{result['critique_attempts']} received")
+    if not result["review_complete"]:
+        lines += ["", "> **Review incomplete.** See individual replies below."]
+        if record.status == "failed" and record.error:
+            lines.append(f"> {record.error}")
+        if missing:
+            lines.append("> Missing participants: " + ", ".join(missing))
+        if result["failed_turns"]:
+            lines.append("> Failed turns: " + ", ".join(
+                f"{t['participant_id']} ({t['phase']} #{t['round']})" for t in result["failed_turns"]
+            ))
+        if record.synthesis_failed:
+            lines.append("> Moderator synthesis failed.")
+    elif record.conclusion:
         c = record.conclusion
         lines += ["", "## Conclusion", "", c.conclusion, ""]
         lines += ["## Executive Summary", "", c.summary, ""]
@@ -490,12 +508,12 @@ def render_markdown(record: SessionRecord) -> str:
     for t in record.turns:
         if t.phase == "vote_guest":
             continue
-        if t.phase == "synthesis" and record.conclusion is not None:
+        if t.phase == "synthesis" and result["review_complete"]:
             continue
         lines.append(f"### [{t.phase} · round {t.round_num}] {t.participant_name} (`{t.model}`)")
         lines.append("")
-        if t.error:
-            lines.append(f"> Error: {t.error}")
+        if not t.ok:
+            lines.append(f"> Error: {t.error or 'Invalid or empty reply'}")
         else:
             lines.append(t.content.strip())
         lines.append("")

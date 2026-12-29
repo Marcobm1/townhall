@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import html
 import json
+import re
+import sys
 import threading
 import time
 import urllib.error
@@ -11,6 +14,7 @@ import urllib.parse
 import urllib.request
 
 from townhall import (
+    CallableAdapter,
     DemoAdapter,
     Participant,
     ScheduleSpec,
@@ -119,6 +123,65 @@ def _http_post_form(url: str, data: dict[str, str]) -> tuple[int, str, str]:
         return exc.code, exc.read().decode("utf-8"), exc.headers.get("Location", "")
 
 
+def test_live_form_previews_without_dispatch_and_rechecks_at_confirmation(tmp_path, monkeypatch):
+    tools = {"codex": sys.executable, "claude-code": sys.executable}
+    monkeypatch.setattr("townhall.server.discover_adapters", lambda: tools)
+    calls = []
+    adapter = CallableAdapter(lambda turn: calls.append(turn) or "ok")
+    store = TownHallStore(tmp_path / "web.sqlite3")
+    server, runtime = create_server(store, host="127.0.0.1", port=0, adapter=adapter)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        _, home, _ = _http_get(base)
+        assert "/sessions/preview" in home and "Gemini · no detectado" in home
+        url = f"{base}/sessions/preview"
+        data = {"csrf": runtime.csrf_token, "topic": "Should we <test> 'this'?", "rounds": "1",
+                "seat_codex": "on", "seat_claude": "on", "model_codex": "example", "moderator": "claude"}
+        assert _http_post_form(url, {**data, "csrf": "wrong"})[0] == 403
+        for invalid in ({"moderator": "gemini"}, {"seat_codex": ""}, {"rounds": "bad"}):
+            assert _http_post_form(url, {**data, **invalid})[0] == 400
+        status, page, _ = _http_post_form(url, data)
+        assert status == 200 and "Hasta 5 llamadas" in page and "example" in page
+        assert "<test>" not in page and "&lt;test&gt;" in page and "/sessions/start" in page
+        confirmation = {k: html.unescape(v) for k, v in re.findall("name='([^']+)' value='([^']*)'", page)}
+        assert confirmation["topic"] == data["topic"]
+        start = f"{base}/sessions/start"
+        tools.pop("codex")
+        assert _http_post_form(start, confirmation)[0] == 400
+        tools["codex"] = sys.executable
+        assert _http_post_form(start, {**confirmation, "commit": "unexpected"})[0] == 400
+        assert not calls and not store.list_sessions()
+        # Capture what a browser could see immediately before SQLite commits the result.
+        original_save = store.save
+        before_commit = []
+
+        def observe_save(record):
+            if record.status == "completed":
+                run = runtime.get_active(record.id)
+                before_commit.append((run.done, [e["type"] for e in run.events]))
+            return original_save(record)
+
+        monkeypatch.setattr(store, "save", observe_save)
+        status, _, location = _http_post_form(start, confirmation)
+        assert status == 303
+        deadline = time.monotonic() + 10
+        while runtime.active_runs() and time.monotonic() < deadline:
+            time.sleep(.02)
+        record = store.get(location.split("/")[-1])
+        assert before_commit and all(not done and "session_completed" not in events for done, events in before_commit)
+        assert runtime.get_active(record.id).events[-1]["type"] == "session_completed"
+        assert record.topic == data["topic"] and record.review_result()["review_complete"]
+        assert len(calls) == 5 and calls[-1].participant.id == "claude"
+        assert calls[0].participant.model == "example" or calls[1].participant.model == "example"
+    finally:
+        runtime.stop()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+
+
 def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
     store = TownHallStore(tmp_path / "web.sqlite3")
     server, runtime = create_server(store, host="127.0.0.1", port=0, demo=True)
@@ -136,6 +199,10 @@ def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
         assert st_home == 200 and "Nueva sesión de Town Hall" in home_html
         assert DemoAdapter.SAMPLE_TOPIC in home_html
         assert "respuestas de ejemplo" in home_html
+        assert "href='/playground'" in home_html
+        st_page, page, _ = _http_get(f"{base}/playground")
+        assert st_page == 200 and 'id="sessions"' in page and "Council playground" in page
+        assert not runtime.active_runs() and not store.list_sessions()
 
         # POST without valid CSRF must be rejected with 403.
         st_bad, _, _ = _http_post_form(f"{base}/sessions", {"csrf": "wrong", "topic": "Hi"})

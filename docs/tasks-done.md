@@ -71,3 +71,11 @@ to these IDs; agents do not need to read it.
 - [x] [DV-03] 2026-12-15 Checkpoint completed turns durably
 - [x] [DV-04] 2026-12-15 Cache journal projections by sequence
 - [x] [DV-05] 2026-12-15 Expose lightweight workflow updates
+
+### Agent integration (IN)
+- [x] [IN-01] 2026-12-29 Investigated the public installation and handoff paths and drafted an [integration proposal](agent-integration-plan.md).
+- [x] [IN-02] 2026-12-29 Verified Python and Node consumers outside the checkout and added wheel checks to CI (after: IN-01)
+- [x] [IN-03] 2026-12-29 Added compact JSON, incomplete review handling and the offline playground with eight engine fixtures (after: IN-02)
+- [x] [IN-04] 2026-12-29 Blocked edit-capable adapters before dispatch when a requested workspace lacks isolation.
+- [x] [IN-05] 2026-12-29 Preview selected councils and verify expected calls, stdin and workspace isolation (after: IN-03, IN-04).
+- [x] [IN-06] 2026-12-29 Publish the [playground](https://marcobm1.github.io/townhall/) on GitHub Pages with a local command builder (after: IN-05).

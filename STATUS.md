@@ -3,12 +3,14 @@ name: Town Hall
 status: active
 priority: medium
 summary: Add on-demand debates between AI models to your own orchestrator or agent harness. Embed Town Hall in Python or run it from the command line.
-next: Run HU-05 objective A again after Baton runs named checks
-updated: 2026-12-28
+next: Prepare an offline adoption test from a repository link
+updated: 2026-12-29
 updated_by: codex
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
 links:
+  Playground: https://marcobm1.github.io/townhall/
+  Integration guide: docs/integrate.md
   Team roadmap: docs/team-roadmap.md
   Architecture: docs/architecture.md
   Release guide: docs/release.md
@@ -26,6 +28,11 @@ links:
 - Archived finished tasks: [docs/tasks-done.md](docs/tasks-done.md); older decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Next
+### Agent integration (IN)
+- [ ] [IN-07] Prepare an offline adoption test from a repository link (after: IN-06)
+  Prepare standalone Python, Node and document tasks with a scoring sheet for [step 4](docs/agent-integration-plan.md#4-measure-adoption-and-decision-quality-before-adding-more-interfaces). Check that all three can be scored offline with synthetic inputs and no provider calls.
+  Recommended: codex, gpt-6.2-sol, high
+
 ### Huo execution, repo and non-repo (HU)
 - [ ] [HU-15] (Marco) Restore the OpenCode Go usage refresh on the host (after: HU-13)
   The stored Go reading is 179 h old: open Huo's Quotas page, read the OpenCode Go error and fix the key or subscription until the reading is minutes old.
@@ -90,6 +97,7 @@ links:
 - HU-05 is not a clean pass: objective A must be re-run (HU-17) from an interactive session, not a Huo-launched task. Huo orchestration writes are off again. OpenCode is off in orchestration (no sandbox credentials, Baton GN-128). See the [pilot report](docs/hu-05-pilot-report.md).
 
 ## Decisions
+- 2026-12-29 (codex): Publish only static, scripted examples on Pages. Tool detection and live reviews stay local. Explicit selections skip the guest vote by default ([guide](docs/integrate.md#before-a-live-review)).
 - 2026-12-04 (claude-code): HU-05 pilot keeps the 25% floor and per-turn quotes (no attempt neared its reservation; readings are whole percents) and Codex replaces OpenCode as reviewer until GN-128 ([report](docs/hu-05-pilot-report.md)).
 - 2026-12-02 (claude-code): HU-07 admits colleague and reviewer turns only on prompt-only transports with host-supplied granted snapshots and provider signals; standalone `workflow-pilot` stops before calling a model ([journal](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)).
 - 2026-12-01 (claude-code): RL-02 keeps the web UI login-free but loopback-only by default: a loopback server rejects non-loopback `Host` headers, and non-loopback binds or unisolated `run` workspaces print warnings ([release guide](docs/release.md#4-permissions-and-warnings)).
@@ -97,12 +105,11 @@ links:
 - 2026-12-01 (claude-code): AI-03 pilot refuses non-`read_artifact` or out-of-grant plans before installation, never dispatches tasks, and ends with Stop; handoffs commit on colleague agreement only ([journal](docs/orchestration-journal.md#ai-03-read-only-pilot-with-two-model-families)).
 - 2026-12-01 (antigravity): HU-02 connects `WorkflowCoordinator` via versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient`, pausing on conflicts and separating enqueue from completion ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 - 2026-12-01 (antigravity): HU-01 reuses Huo's single `TaskStore`/`Runner`, CH-07 thread links and hardened Docker sandbox (`tasks.policy_key`, `host_mandates`/`host_attempts`), enforcing DS-03 checks 3–6 and disabling auto-merge (`Marcobm1/baton` PR #170).
-- 2026-12-01 (antigravity): AI-02 enforces host-resolved evidence and reviewer independence fail-closed, and prevents council consensus from accepting a result without task evidence ([journal](docs/orchestration-journal.md#ai-02-evidence-based-reviews-and-council-bridge)).
 
 ## Log
+- 2026-12-29 (codex): Published the [playground](https://marcobm1.github.io/townhall/) and added model selection, previews and stdin. Verified HTTP 200, matching HTML, 112 planner commands, Ruff, 311 tests and installed Python and Node examples on Windows. No live calls.
+- 2026-12-29 (codex): Added the [playground](townhall/playground.html), [agent integrations](docs/integrate.md), stricter result display and workspace isolation checks. Verified 32 views, Python and Node from the wheel, Ruff and 280 tests on Windows. No live calls.
+- 2026-12-29 (codex): Drafted the [agent integration plan](docs/agent-integration-plan.md). Verified the public archive, wheel, offline demo, partial results and a temporary Node consumer. Ruff and 257 tests passed. No live calls.
 - 2026-12-28 (codex): Documented [on-demand integration](README.md#integrate-town-hall) and aligned the package and GitHub descriptions. Verified the example with two simulated models and a missing reply. Ruff and all 257 tests passed.
 - 2026-12-28 (codex): Updated the public description and [quick start](README.md#try-it-offline). Verified the scripted demo, export and web UI with Ruff and 257 passing tests. Live providers were not called.
 - 2026-12-15 (chatgpt): DV-04/05 added detached cached reads and consistent polling. Added session offsets and targeted statuses for Huo ([measurements](docs/team-roadmap.md#journal-measurements)).
-- 2026-12-15 (chatgpt): Added the engine half of Huo TC-04. Approved recovery reuses committed turns in both modes ([contract](docs/team-roadmap.md#continuing-a-checkpoint)).
-- 2026-12-15 (chatgpt): DV-02/03 added partial result metadata, approved synthesis retries and SQLite turn checkpoints ([recovery](docs/team-roadmap.md#recovery-contract)).
-- 2026-12-15 (chatgpt): DV-01 keeps the latest valid position per speaker on failed synthesis. Added DV-01 to DV-16 ([plan](docs/team-roadmap.md)).

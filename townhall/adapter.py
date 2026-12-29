@@ -30,7 +30,9 @@ class CallableAdapter:
         t0 = time.monotonic()
         now = time.time()
         try:
-            text = str(self._fn(request))
+            value = self._fn(request)
+            # Empty content signals invalid output. Reserve error for provider failures.
+            text = value if isinstance(value, str) else ""
             return TurnResult(
                 participant_id=request.participant.id,
                 participant_name=request.participant.name,

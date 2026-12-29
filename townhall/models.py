@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any, Literal
 
 SessionMode = Literal["council", "open_floor"]
@@ -181,6 +182,12 @@ class SessionConfig:
     moderator_id: str = ""        # empty => first core participant
     language: str = "es"
     isolate_workspace: bool = True
+    require_isolated_workspace: bool = False
+
+    @property
+    def eligible_guests(self) -> list[str]:
+        core = {p.model.strip().casefold() for p in self.participants}
+        return [m for m in self.guest_pool if m.strip() and m.strip().casefold() not in core]
 
     def __post_init__(self) -> None:
         if not self.topic or not self.topic.strip():
@@ -193,9 +200,9 @@ class SessionConfig:
             raise ValueError("debate_rounds must be between 0 and 3")
         if self.max_turns < 1:
             raise ValueError("max_turns must be >= 1")
-        if self.max_duration_seconds <= 0:
+        if not isfinite(self.max_duration_seconds) or self.max_duration_seconds <= 0:
             raise ValueError("max_duration_seconds must be > 0")
-        if self.turn_timeout_seconds <= 0:
+        if not isfinite(self.turn_timeout_seconds) or self.turn_timeout_seconds <= 0:
             raise ValueError("turn_timeout_seconds must be > 0")
         ids = [p.id for p in self.participants]
         if len(set(ids)) != len(ids):
@@ -252,6 +259,41 @@ class SessionRecord:
     @property
     def partial(self) -> bool:
         return self.status == "completed" and (self.synthesis_failed or bool(self.missing_participant_ids))
+
+    def review_result(self) -> dict[str, Any]:
+        """Compact public result. A completed session can still lack a usable review."""
+        missing = self.missing_participant_ids
+        # A failed guest replaced by a working alternate is not a missing reviewer.
+        guest = self.guest_selection
+        failed = [
+            {"participant_id": t.participant_id, "phase": t.phase, "round": t.round_num}
+            for t in self.turns
+            if t.phase in ("independent", "debate", "open_floor") and not t.ok
+            and not (guest and guest.method.endswith("_fallback") and t.participant_id == "guest"
+                     and t.phase == "independent" and t.model != guest.chosen_model)
+        ]
+        critiques = [t for t in self.turns if t.phase == "debate"]
+        complete = (
+            self.status == "completed" and not self.partial and not self.budget_reached
+            and not failed and len(self.participants) >= 2 and self.conclusion is not None
+            and bool(self.conclusion.conclusion.strip())
+        )
+        return {
+            "schema_version": 1,
+            "id": self.id,
+            "mode": self.mode,
+            "status": self.status,
+            "partial": self.partial,
+            "review_complete": complete,
+            "participant_ids": [p.id for p in self.participants],
+            "missing_participant_ids": missing,
+            "critique_attempts": len(critiques),
+            "critique_replies": sum(t.ok for t in critiques),
+            "failed_turns": failed,
+            "synthesis_failed": self.synthesis_failed,
+            "budget_reached": self.budget_reached,
+            "conclusion": self.conclusion.to_dict() if complete else None,
+        }
 
     def to_dict(self) -> dict[str, Any]:
         return {
