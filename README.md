@@ -13,11 +13,41 @@ disagreements. The full transcript shows who changed their mind and why.
 [Give your agent a task](#give-your-agent-a-task) ·
 [Integrate in Python or Node](docs/integrate.md)
 
-Try a debate, take a reviewer offline and inspect the JSON your app would
-receive. **Plan a run** counts calls and builds a command to check your
-local tools. The playground uses scripted replies and needs no accounts
-or installation. You can also download [the HTML file](townhall/playground.html)
-and open it offline.
+Watch the speakers, open the transcript and type a follow-up. Try
+**Review a repo** to debate a double-click bug in the fictional
+`sample/cart` checkout. **Examples** shows incomplete reviews and the JSON
+your app would receive. **Plan a run** counts calls and builds a local check.
+The [offline HTML](townhall/playground.html) and GitHub Pages both use
+scripted replies. Your text stays in the page.
+
+## Join a live debate
+
+With Python 3.11+ in a Town Hall checkout, start the local web UI.
+
+```bash
+python -m townhall.cli serve
+```
+
+1. Open <http://127.0.0.1:8765>, enter your question and choose two or more
+   installed reviewers. The local interface is in Spanish.
+2. Optionally select a folder or click **Cargar mis repositorios de GitHub**.
+   The latter uses an existing GitHub CLI login on your machine. Check the
+   default branch, exact commit and visibility before sharing any code.
+3. Check the call limit and recipients, then confirm. Watch the transcript
+   or select a character to follow one reviewer. Type a comment and press
+   Enter to redirect the discussion. Shift+Enter inserts a new line.
+
+Replies appear as the tool emits text. Some tools buffer a full answer.
+One-shot CLIs receive comments on their next turn. The optional follow-up
+reserve lets each reviewer who missed a late comment answer once before
+synthesis. Two reviewers and one critique round take five calls, up to seven
+with that reserve. The room closes input before the final responses.
+
+GitHub access is optional and read-only. Only the local server uses your
+account. Participants inspect a temporary snapshot and can send code to
+their providers. Read the [limits and data flow](docs/integrate.md#live-rooms)
+before using private projects. To try the room offline, use
+`python -m townhall.cli serve --demo` and click **Entrar en la sala**.
 
 ## Give your agent a task
 

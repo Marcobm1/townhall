@@ -59,6 +59,11 @@ CREATE TABLE IF NOT EXISTS sessions (
     error TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS session_comments (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    comments_json TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS votes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -130,6 +135,12 @@ class TownHallStore:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
         return conn
+
+    def save_comments(self, session_id: str, comments: list[dict]) -> None:
+        # Checkpoints can be written concurrently with an intervention.
+        with self._connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO session_comments VALUES (?, ?)",
+                         (session_id, json.dumps(comments, ensure_ascii=False)))
 
     def save(self, record: SessionRecord) -> None:
         guest = record.guest_selection
@@ -207,6 +218,9 @@ class TownHallStore:
                         for v in guest.votes
                     ],
                 )
+            if record.comments and record.status != "running":
+                conn.execute("INSERT OR REPLACE INTO session_comments VALUES (?, ?)",
+                             (record.id, json.dumps(record.comments, ensure_ascii=False)))
             conn.execute("DELETE FROM turns WHERE session_id = ?", (record.id,))
             for turn in record.turns:
                 self._insert_turn(conn, record.id, turn)
@@ -246,6 +260,8 @@ class TownHallStore:
             turn_rows = conn.execute(
                 "SELECT * FROM turns WHERE session_id = ? ORDER BY id ASC", (session_id,)
             ).fetchall()
+            comments = conn.execute("SELECT comments_json FROM session_comments WHERE session_id = ?",
+                                    (session_id,)).fetchone()
 
         participants = [Participant.from_dict(p) for p in json.loads(row["participants_json"])]
         guest_selection = None
@@ -305,6 +321,7 @@ class TownHallStore:
             finished_at=row["finished_at"],
             guest_selection=guest_selection,
             turns=turns,
+            comments=json.loads(comments[0]) if comments else [],
             conclusion=conclusion,
             budget_reached=bool(row["budget_reached"]),
             error=row["error"],
@@ -504,6 +521,11 @@ def render_markdown(record: SessionRecord) -> str:
             lines.append(f"- **{v.voter_name}:** `{v.primary or 'invalid'}`{sec}{why}")
         lines.append("")
 
+    if record.comments:
+        lines += ["## Audience comments", ""]
+        for item in record.comments:
+            lines += ["> " + item["text"].replace("\n", "\n> "),
+                      "Included in prompts for " + (", ".join(item["sent_to"]) or "no participants"), ""]
     lines += ["## Full Transcript", ""]
     for t in record.turns:
         if t.phase == "vote_guest":

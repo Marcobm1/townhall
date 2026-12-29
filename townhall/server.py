@@ -20,12 +20,15 @@ import threading
 import time
 import urllib.parse
 import uuid
-from dataclasses import dataclass, field
+from contextlib import nullcontext
+from dataclasses import dataclass, field, replace
 from importlib.resources import files
 from typing import Any
 
+from . import github
 from .adapter import DemoAdapter, ParticipantAdapter
 from .cli_adapters import build_default_adapters, discover_adapters
+from .discussion import LiveDiscussion
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent, SessionRecord
 from .planning import SPEAKERS, detected, preview, select_participants
@@ -82,6 +85,7 @@ class _ActiveRun:
     cancel_event: threading.Event = field(default_factory=threading.Event)
     events: list[dict[str, Any]] = field(default_factory=list)
     done: bool = False
+    discussion: LiveDiscussion | None = None
     cond: threading.Condition = field(default_factory=threading.Condition)
 
     def push(self, ev: SessionEvent) -> None:
@@ -142,8 +146,9 @@ class TownHallRuntime:
         with self._lock:
             return self._active.get(session_id)
 
-    def start_session(self, config: SessionConfig) -> str:
+    def start_session(self, config: SessionConfig, *, interactive: bool = True, source: dict | None = None) -> str:
         sid = uuid.uuid4().hex[:12]
+        label = f"https://github.com/{source['name']}/tree/{source['commit']}" if source else config.workspace
         run = _ActiveRun(session_id=sid, topic=config.topic.strip(), mode=config.mode)
         # Seed a running stub in SQLite immediately so /sessions/{id} works right away.
         stub = SessionRecord(
@@ -151,12 +156,14 @@ class TownHallRuntime:
             topic=config.topic.strip(),
             mode=config.mode,
             status="running",
-            workspace=config.workspace,
+            workspace=label,
             language=config.language,
             participants=list(config.participants),
             started_at=time.time(),
         )
         self.store.save(stub)
+        if interactive:
+            run.discussion = LiveDiscussion(sid, run.push, self.store.save_comments)
         with self._lock:
             self._active[sid] = run
 
@@ -172,12 +179,19 @@ class TownHallRuntime:
                     run.push(event)
 
             try:
-                engine = TownHallEngine(self.adapter, on_event=progress, checkpoints=self.store)
-                rec = engine.run(config, session_id=sid, cancel_event=run.cancel_event)
+                engine = TownHallEngine(self.adapter, on_event=progress, checkpoints=self.store,
+                                        discussion=run.discussion, publish_answers=True)
+                context = github.checkout(source) if source else nullcontext(config.workspace)
+                with context as workspace:
+                    cfg = replace(config, workspace=workspace, require_isolated_workspace=True) if source else config
+                    rec = engine.run(cfg, session_id=sid, cancel_event=run.cancel_event)
+                    rec.workspace = label
                 self.store.save(rec)
                 if terminal is not None:
                     run.push(terminal)
             except Exception as exc:
+                if run.discussion:
+                    run.discussion.close()
                 failed = self.store.get(sid) or stub
                 failed.status = "failed"
                 failed.error = str(exc) or exc.__class__.__name__
@@ -201,7 +215,7 @@ class TownHallRuntime:
         spec = self.store.get_schedule(schedule_id)
         if spec is None:
             return None
-        sid = self.start_session(spec.to_session_config())
+        sid = self.start_session(spec.to_session_config(), interactive=False)
         self.store.mark_schedule_run(spec.id, time.time(), sid)
         return sid
 
@@ -247,7 +261,64 @@ pre.turn { white-space:pre-wrap; word-wrap:break-word; margin:.4rem 0 0; font:14
 details { border:1px solid var(--line); border-radius:9px; padding:.6rem .8rem; background:var(--panel2); margin:.5rem 0; }
 summary { cursor:pointer; font-weight:600; }
 ul.clean { margin:.3rem 0 .6rem 1.2rem; padding:0; }
-.live-log { font:13px/1.5 ui-monospace, monospace; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:.7rem; min-height:70px; }
+.setup { display:grid; grid-template-columns:1fr 1fr; gap:2.2rem }
+.setup > *,.card { min-width:0; overflow-wrap:anywhere }
+.card { border-radius:18px; padding:1.4rem; box-shadow:0 6px 25px #3c306a08 }
+.brand { font-size:1.38rem; letter-spacing:-.7px }
+h1,h2 { letter-spacing:-.45px }
+pre { white-space:pre-wrap; overflow-wrap:anywhere }
+.row + .row { margin-top:.4rem }
+input[type=checkbox] { accent-color:#7161cf }
+button.primary { background:#6151c9; color:white; padding:.7rem 1rem }
+button:disabled { opacity:.62; cursor:default }
+.sources { margin:1rem 0 0 }
+.sources details,.options { background:var(--panel); padding:.75rem .9rem; font-size:.88rem }
+.sources h3,.setup h3 { margin:.25rem 0 .45rem; font-size:1rem }
+.setup .muted { margin:0 0 .65rem }
+.setup #topic { min-height:125px; resize:vertical; font-size:1.02rem; padding:.9rem; margin:.25rem 0 }
+.roster { display:grid; gap:8px }
+.person { display:flex; gap:10px; align-items:center; padding:7px 10px; border-radius:13px;
+  min-height:58px; border:1px solid var(--line) }
+.person:has(:checked) { border-color:#a89aec; background:#927bff0b }
+.person label { display:flex; align-items:center; gap:9px; font-size:.91rem; font-weight:600;
+  color:var(--ink); margin:0; cursor:pointer; min-width:46% }
+.person label input { width:16px; height:16px; margin:0 }
+.person svg { width:37px; height:37px; flex:none }
+.person input[type=text] { min-width:0; padding:.42rem .45rem; font-size:.84rem }
+.person span { font-size:.81rem; color:var(--muted) }
+.options { margin-top:1.35rem }
+.start { display:flex; align-items:center; justify-content:space-between; margin-top:1.2rem; gap:1rem; flex-wrap:wrap }
+.start label { margin:0; max-width:32rem }
+.start button { font:600 15px/1.45 system-ui,sans-serif; padding:.8rem 1.4rem; border-radius:12px }
+.intro { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:18px }
+.intro h1 { margin:0; font-size:clamp(22px,3vw,30px); letter-spacing:-1px }
+.intro a { font-size:.9rem; font-weight:550 }
+.bookings { margin-top:1.2rem }
+.bookings summary { font-size:1rem }
+.brand { display:flex; gap:.5rem; align-items:center }
+.brand svg { width:28px; height:28px; color:var(--accent) }
+.pill { overflow-wrap:anywhere }
+.leadCard { padding:clamp(16px,3vw,32px) }
+.sources .localPath { background:var(--panel2); margin:8px 0 }
+.sources select { margin-top:.5rem }
+.sources .muted { margin:.4rem 0 0 }
+[hidden] { display:none !important }
+.sources button { width:100%; min-height:43px; border-radius:10px; font-weight:600;
+  color:var(--ink); background:var(--panel); font-size:.91rem }
+.sources button:hover,.sources summary:hover { color:var(--accent) }
+@media (prefers-color-scheme:light) {
+ :root { --ink:#24243c; --muted:#62627a; --accent:#5842c1; --bg:#f4f3fc; --panel2:#f8f8fc; --line:#e4e3ef }
+ body { background:linear-gradient(140deg,#f5f4fd,#e5eaff 65%,#f2eafb); min-height:100vh }
+}
+@media(max-width:790px) {
+ .setup { grid-template-columns:minmax(0,1fr); gap:1.3rem }
+ .wrap { padding:1rem .7rem }
+ .card { padding:1rem }
+ .start button { width:100% }
+ .person { flex-wrap:wrap }
+ .person input[type=text] { flex:1; min-width:115px }
+ .item { flex-wrap:wrap }
+}
 """
 
 
@@ -258,7 +329,9 @@ def _layout(title: str, body: str, *, mode_badge: str = "") -> bytes:
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
         f"<title>{_esc(title)} · Town Hall</title><style>{_CSS}</style></head><body>"
         "<div class='wrap'><header>"
-        f"<a class='brand' href='/'>Town Hall</a><div class='row' style='flex:0'>{badge}</div>"
+        "<a class='brand' href='/'><svg aria-hidden='true' viewBox='0 0 38 38' fill='currentColor'>"
+        "<path d='m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z'/>"
+        f"</svg>Town Hall</a>{badge}"
         f"</header>{body}</div></body></html>"
     )
     return doc.encode("utf-8")
@@ -268,21 +341,64 @@ def _status_class(status: str) -> str:
     return {"completed": "ok", "running": "warn", "cancelled": "bad", "failed": "bad"}.get(status, "")
 
 
-def _speaker_controls(adapters: dict[str, str | None]) -> str:
-    rows = ["<p>Elige al menos dos participantes. No se añadirá ningún invitado.</p>"]
+_GITHUB_PICKER = """
+<button type="button" id="loadRepos"><svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor"
+viewBox="0 0 24 24" stroke-width="2"><path d="M5 4v16h14V4zM5 16h14M9 4v7l3-2 3 2V4"/></svg>Cargar mis repositorios de GitHub</button>
+<label for="repos" hidden>Repositorio de GitHub</label>
+<select id="repos" name="repository" hidden aria-describedby="gitStatus"></select>
+<p class="muted" id="gitStatus" role="status">Usa la sesión de GitHub CLI de este equipo. Solo lectura.</p>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const button = document.getElementById("loadRepos"), select = document.getElementById("repos");
+  const path = document.getElementById("workspace"), status = document.getElementById("gitStatus");
+  select.onchange = () => {
+    path.disabled = !!select.value;
+    status.textContent = select.value ? "Se revisará la rama predeterminada. Confirma la revisión y los destinatarios antes de enviar." :
+      "Pregunta sin repositorio o carpeta local.";
+  };
+  button.onclick = async () => {
+    button.disabled = true;
+    status.textContent = "Buscando en GitHub…";
+    try {
+      const csrf = button.form.elements.csrf.value;
+      const response = await fetch("/api/github/repositories", {method:"POST", body:new URLSearchParams({csrf})});
+      const result = await response.json();
+      if (!response.ok) { status.textContent = result.error; return; }
+      select.replaceChildren(new Option("Sin repositorio de GitHub", ""));
+      for (const repo of result.repositories) {
+        select.add(new Option(repo.name + " · " + repo.branch + (repo.private ? " · privado" : " · público"),repo.name));
+      }
+      select.hidden = false; path.disabled = false;
+      button.textContent = "Actualizar lista";
+      status.textContent = result.repositories.length ? "Selecciona un repositorio propio." : "No se encontraron repositorios propios.";
+      select.focus();
+    } catch { status.textContent = "Error al conectar con el servidor local."; }
+    finally { button.disabled = false; }
+  };
+});
+</script>
+"""
+
+
+def _speaker_controls(adapters: dict[str, str | None], demo: bool) -> str:
+    rows = ["<div class='roster'>"]
     selected = 0
     for key, (name, provider) in SPEAKERS.items():
+        if demo and key == "opencode":
+            continue
         available = detected(adapters.get(provider))
         checked = available and selected < 2 and key != "opencode"
         selected += int(checked)
         hint = "proveedor/modelo" if key == "opencode" else "Modelo predeterminado"
+        field = (f"<input type='text' name='model_{key}' aria-label='Modelo de {name}' "
+                 f"placeholder='{hint}'>" if available else "<span>No detectado</span>")
         rows.append(
-            f"<div class='row'><label><input type='checkbox' name='seat_{key}' "
-            f"{'checked' if checked else ''} {'' if available else 'disabled'}> {name}"
-            f"{'' if available else ' · no detectado'}</label>"
-            f"<input type='text' name='model_{key}' aria-label='Modelo de {name}' "
-            f"placeholder='{hint}' {'' if available else 'disabled'}></div>"
+            f"<div class='person'><label><input type='checkbox' name='seat_{key}' "
+            f"{'checked' if checked or demo else ''} {'' if available else 'disabled'}>"
+            f"<svg aria-hidden='true'><use href='#pal-{key}'/></svg>{name}</label>"
+            f"{'<span>Simulado</span>' if demo else field}</div>"
         )
+    rows.append("</div>")
     return "".join(rows)
 
 
@@ -298,8 +414,14 @@ def _plan_session(form: dict[str, str]) -> tuple[SessionConfig, dict]:
         workspace=form.get("workspace", "").strip(), require_isolated_workspace=True,
         debate_rounds=int(form.get("rounds") or 1), max_duration_seconds=seconds,
         moderator_id=form.get("moderator") or ids[0],
+        allow_follow_up=form.get("follow_up") == "on",
     )
-    return cfg, preview(cfg, discover_adapters(), source="form")
+    plan = preview(cfg, discover_adapters(), source="form")
+    if form.get("repository"):
+        if cfg.workspace:
+            raise ValueError("Elige una carpeta local o un repositorio de GitHub.")
+        plan["workspace"] = github.resolve(form["repository"])
+    return cfg, plan
 
 
 def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict) -> bytes:
@@ -308,6 +430,7 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict) -> byte
         "csrf": rt.csrf_token, "topic": cfg.topic, "mode": cfg.mode, "workspace": cfg.workspace,
         "rounds": str(cfg.debate_rounds), "max_seconds": str(cfg.max_duration_seconds),
         "moderator": cfg.moderator_id, "commit": ws.get("commit", ""),
+        "follow_up": "on" if cfg.allow_follow_up else "",
     }
     recipients = []
     for p in cfg.participants:
@@ -317,10 +440,25 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict) -> byte
         recipients.append(f"<li>{_esc(p.name)} · {_esc(p.model or 'modelo predeterminado')}{role}</li>")
     hidden = "".join(f"<input type='hidden' name='{k}' value='{_esc(v)}'>" for k, v in fields.items())
     source = "Solo la pregunta."
+    consent = ""
+    if ws["source"] == "github":
+        visibility = "privado" if ws["private"] else "público"
+        source = (f"GitHub · <strong>{_esc(ws['name'])}</strong> ({visibility}) · {_esc(ws['branch'])} "
+                  f"· <code>{_esc(ws['commit'])}</code>. Copia temporal sin historial ni cambios en GitHub.")
+        consent = (f"<input type='hidden' name='repository' value='{_esc(ws['name'])}'>"
+                   "<label><input required type='checkbox' name='share_repository' value='yes'> "
+                   "Autorizo que los modelos seleccionados lean esta revisión y puedan enviar su código "
+                   "a sus proveedores. He comprobado que puedo compartirlo y que no contiene secretos.</label><br>")
     if cfg.workspace:
         source = (f"Pregunta y copia de <code>{_esc(cfg.workspace)}</code> en "
                   f"<code>{_esc(ws['commit'])}</code> ({_esc(ws['working_tree'])}). "
                   "Se excluyen los cambios sin confirmar.")
+    audience = (
+        f"Se prevén {calls['expected']} llamadas. Si intervienes tarde, se reserva como máximo "
+        "una respuesta adicional por participante que no haya recibido tu comentario."
+        if cfg.allow_follow_up else
+        "Los comentarios se incluyen en los turnos pendientes. Al final podrían llegar solo al moderador."
+    )
     body = f"""
     <section class='card'>
       <h1>Antes de llamar a los modelos</h1>
@@ -328,10 +466,11 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict) -> byte
       <ul>{''.join(recipients)}</ul>
       <p><strong>Hasta {calls['maximum']} llamadas</strong> · {calls['independent']} respuestas iniciales,
        {calls['debate']} críticas, {calls['open_floor']} turnos abiertos y una síntesis. Sin invitado.</p>
+      <p>{audience} Los comentarios se envían a los participantes y se guardan en la transcripción.</p>
       <p>Debate de hasta {cfg.max_duration_seconds:g} s y otros {cfg.turn_timeout_seconds:g} s para la síntesis.
        Se guardará la transcripción en SQLite. El precio y los tokens dependen del proveedor.
        Detectar una herramienta no verifica tu cuenta ni tu cuota.</p>
-      <form method='post' action='/sessions/start'>{hidden}
+      <form method='post' action='/sessions/start'>{hidden}{consent}
         <button type='button' onclick='history.back()'>Editar</button>
         <button type='submit' class='primary'>Enviar e iniciar el debate</button>
       </form>
@@ -387,24 +526,43 @@ def _render_home(rt: TownHallRuntime) -> bytes:
         else "<p class='muted'>Sin programaciones todavía (por ejemplo, una revisión semanal de proyectos).</p>"
     )
 
+    defs = files("townhall").joinpath("playground.html").read_text(encoding="utf-8").split("<defs>")[1].split("</defs>")[0]
     body = f"""
-<p><a class='btn' href='/playground'>Probar el consejo sin conexión a modelos →</a></p>
-<div class='grid-2'>
-  <section class='card'>
-    <h2>Nueva sesión de Town Hall</h2>
+<svg width='0' height='0' aria-hidden='true' style='position:absolute'><defs>{defs}</defs></svg>
+<div class='intro'>
+  <h1>Nueva sesión de Town Hall</h1>
+  <a href='/playground'>Explorar la demo →</a>
+</div>
+  <section class='card leadCard'>
     <form method='post' action='{"/sessions" if rt.demo else "/sessions/preview"}'>
       <input type='hidden' name='csrf' value='{csrf}'>
-      <label for='topic'>{"Título de la demo" if rt.demo else "Pregunta o tarea de revisión"}</label>
+      <div class='setup'>
+      <div>
+      <h3>{"Título de la demo" if rt.demo else "¿Qué quieres debatir?"}</h3>
+      <label for='topic' hidden>Pregunta o tarea de revisión</label>
       <textarea id='topic' name='topic' required placeholder='¿Qué pruebas faltan antes de publicar esta versión?'>{_esc(DemoAdapter.SAMPLE_TOPIC) if rt.demo else ""}</textarea>
       {"<p class='muted'>La demo usa respuestas de ejemplo en inglés. Cambiar el título no cambia el debate.</p>" if rt.demo else ""}
-      <label for='workspace'>Repositorio Git local (opcional)</label>
-      <input id='workspace' name='workspace' type='text' placeholder='/ruta/al/proyecto' {"disabled" if rt.demo else ""}>
-      {"" if rt.demo else _speaker_controls(adapters)}
+      <div class='sources' {"hidden" if rt.demo else ""}>
+        <h3>Repositorio <span class='muted'>· opcional</span></h3>
+        {_GITHUB_PICKER if not rt.demo and rt.loopback_only else ""}
+        <details class='localPath'><summary>Usar una carpeta local</summary>
+         <input id='workspace' name='workspace' type='text' aria-label='Carpeta local' placeholder='/ruta/al/proyecto' {"disabled" if rt.demo else ""}>
+        </details>
+      </div>
+      </div>
+      <div>
+      <h3>Participantes</h3>
+      <p class='muted'>{"Tres voces de ejemplo para probar la sala." if rt.demo else "Elige al menos dos. No se añadirá ningún invitado."}</p>
+      {_speaker_controls(adapters, rt.demo)}
+      </div>
+      </div>
+      <input type='hidden' name='room' value='yes'>
+      <details class='options'><summary>Modo, rondas, tiempo y moderador</summary>
       <div class='row'>
         <div>
           <label for='mode'>Modo</label>
           <select id='mode' name='mode'>
-            <option value='council'>{"Consejo con invitado" if rt.demo else "Consejo"}</option>
+            <option value='council'>Consejo</option>
             <option value='open_floor'>Debate por turnos</option>
           </select>
         </div>
@@ -427,14 +585,17 @@ def _render_home(rt: TownHallRuntime) -> bytes:
           </select>
         </div>
       </div>
-      <div style='margin-top:1rem;display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap'>
-        <button type='submit' class='primary'>{"Iniciar Town Hall" if rt.demo else "Revisar antes de enviar"}</button>
+      </details>
+      <div class='start'>
+        <label><input type='checkbox' name='follow_up' checked> Permitir una respuesta extra por
+        participante si intervengo al final</label>
+        <button type='submit' class='primary'>{"Entrar en la sala" if rt.demo else "Revisar antes de enviar"} →</button>
       </div>
     </form>
   </section>
 
-  <section class='card'>
-    <h2>Programar revisión periódica</h2>
+  <details class='card bookings'>
+    <summary>Programar revisión periódica</summary>
     <form method='post' action='/schedules'>
       <input type='hidden' name='csrf' value='{csrf}'>
       <label for='s-name'>Nombre</label>
@@ -461,8 +622,7 @@ def _render_home(rt: TownHallRuntime) -> bytes:
         <button type='submit'>Guardar programación</button>
       </div>
     </form>
-  </section>
-</div>
+  </details>
 
 <section class='card' style='margin-top:1.2rem'>
   <h2>Historial de sesiones</h2>
@@ -477,27 +637,24 @@ def _render_home(rt: TownHallRuntime) -> bytes:
     return _layout("Inicio", body, mode_badge="demo" if rt.demo else "live")
 
 
+def _render_room(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
+    page = files("townhall").joinpath("playground.html").read_text(encoding="utf-8")
+    active = rt.get_active(rec.id)
+    data = {"id": rec.id, "question": rec.topic, "demo": rt.demo, "csrf": rt.csrf_token,
+            "repository": rec.workspace if rec.workspace.startswith("https://github.com/") else "",
+            "participants": [p.to_dict() for p in rec.participants],
+            "interactive": bool(active and active.discussion)}
+    # Keep participant text out of executable markup and the public file offline.
+    page = page.replace("form-action 'none'", "form-action 'self'; connect-src 'self'")
+    encoded = json.dumps(data).replace("<", "\\u003c")
+    return page.replace('id="roomData" type="application/json">null',
+                        'id="roomData" type="application/json">' + encoded).encode("utf-8")
+
+
 def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
-    csrf = _esc(rt.csrf_token)
+    if rec.status == "running" and rt.get_active(rec.id):
+        return _render_room(rt, rec)
     parts = ", ".join(f"{_esc(p.name)} (<code>{_esc(p.model)}</code>)" for p in rec.participants)
-    cancel_btn = ""
-    live_box = ""
-    if rec.status == "running":
-        cancel_btn = (
-            f"<form method='post' action='/sessions/{_esc(rec.id)}/cancel' style='display:inline'>"
-            f"<input type='hidden' name='csrf' value='{csrf}'>"
-            "<button type='submit' class='danger'>Cancelar</button></form>"
-        )
-        live_box = (
-            "<section class='card' style='margin-bottom:1.1rem'><h2>Progreso en vivo</h2>"
-            "<div id='live' class='live-log'>Conectando al flujo de eventos…</div>"
-            f"<script>(function(){{var el=document.getElementById('live');"
-            f"var es=new EventSource('/api/sessions/{_esc(rec.id)}/events');"
-            "es.onmessage=function(e){var d=JSON.parse(e.data);"
-            "el.textContent += '\\n['+d.type+'] ' + JSON.stringify(d.payload||{});"
-            "if(d.type==='session_completed'||d.type==='session_cancelled'||d.type==='session_failed')"
-            "{es.close();location.reload();}};})();</script></section>"
-        )
 
     result = rec.review_result()
     missing = result["missing_participant_ids"]
@@ -557,7 +714,10 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
             f"<ul class='clean'>{votes_li}</ul></section>"
         )
 
-    turns_html = []
+    turns_html = [
+        f"<details open><summary>Tu intervención · {_esc(', '.join(item['sent_to']) or 'sin enviar')}</summary>"
+        f"<pre class='turn'>{_esc(item['text'])}</pre></details>" for item in rec.comments
+    ]
     for t in rec.turns:
         if t.phase == "vote_guest" or (t.phase == "synthesis" and result["review_complete"]):
             continue
@@ -584,15 +744,15 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
       <span class='pill {_status_class(rec.status)}'>{_esc(rec.status)}</span>{budget_pill}
       · {_esc(rec.mode)} · {_esc(_fmt_time(rec.started_at))} · {parts}
       <div>{coverage}</div>
+      {f"<div>Repositorio · {_esc(rec.workspace)}</div>" if rec.workspace else ""}
     </div>
   </div>
   <div class='row' style='flex:0'>
-    {cancel_btn}
     <a class='btn' href='/sessions/{_esc(rec.id)}.md'>Markdown</a>
     <a class='btn' href='/api/sessions/{_esc(rec.id)}'>JSON</a>
   </div>
 </div>
-{live_box}{concl_html}{guest_html}{transcript_section}
+{concl_html}{guest_html}{transcript_section}
 """
     return _layout(rec.topic[:48], body, mode_badge="demo" if rt.demo else "live")
 
@@ -607,9 +767,11 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
+                "default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
             )
             self.end_headers()
             self.wfile.write(body)
@@ -673,7 +835,7 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                 if rec is None:
                     self._send_json(404, {"error": "session not found"})
                 else:
-                    self._send_json(200, rec.to_dict())
+                    self._send_json(200, {**rec.to_dict(), "review_complete": rec.review_result()["review_complete"]})
                 return
             if path.startswith("/sessions/") and path.endswith(".md"):
                 sid = path[len("/sessions/"):-3].strip("/")
@@ -710,17 +872,22 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                 self.wfile.write(f"data: {json.dumps(ev)}\n\n".encode("utf-8"))
                 self.wfile.flush()
                 return
-            idx = 0
+            try:
+                idx = max(0, min(len(run.events), int(self.headers.get("Last-Event-ID", "0"))))
+            except ValueError:
+                idx = 0
             while True:
                 with run.cond:
-                    while idx >= len(run.events) and not run.done:
-                        run.cond.wait(timeout=1.0)
+                    if idx >= len(run.events) and not run.done:
+                        run.cond.wait(timeout=12.0)
                     batch = run.events[idx:]
-                    idx = len(run.events)
                     done = run.done
                 try:
                     for ev in batch:
-                        self.wfile.write(f"data: {json.dumps(ev, ensure_ascii=False)}\n\n".encode("utf-8"))
+                        idx += 1
+                        self.wfile.write(f"id: {idx}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n".encode("utf-8"))
+                    if not batch and not done:
+                        self.wfile.write(b": keep-alive\n\n")
                     self.wfile.flush()
                 except OSError:
                     return
@@ -737,8 +904,38 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                 self._send_json(403, {"error": "invalid csrf token"})
                 return
 
+            if path.startswith("/api/sessions/") and path.endswith("/comments"):
+                sid = path[len("/api/sessions/"):-len("/comments")]
+                active = runtime.get_active(sid)
+                if not active or not active.discussion or active.done or active.cancel_event.is_set():
+                    self._send_json(409, {"error": "Discussion closed"})
+                    return
+                try:
+                    number = active.discussion.submit(form.get("text", ""))
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                except RuntimeError:
+                    self._send_json(409, {"error": "Discussion closed"})
+                else:
+                    self._send_json(201, {"id": number})
+                return
+
+            if path == "/api/github/repositories":
+                if runtime.demo or not runtime.loopback_only:
+                    self._send_json(403, {"error": "GitHub requiere el servidor local en modo real."})
+                    return
+                try:
+                    self._send_json(200, {"repositories": github.repositories()})
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                return
+
             if not runtime.demo and path in ("/sessions/preview", "/sessions/start"):
                 try:
+                    if form.get("repository") and not runtime.loopback_only:
+                        raise ValueError("GitHub solo está disponible en local.")
+                    if path == "/sessions/start" and form.get("repository") and form.get("share_repository") != "yes":
+                        raise ValueError("Confirma el envío del repositorio a los participantes.")
                     cfg, plan = _plan_session(form)
                     if not plan["ready"]:
                         raise ValueError(" ".join(plan["issues"]))
@@ -751,7 +948,8 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     body = f"<section class='card'><p>{_esc(exc)}</p><button onclick='history.back()'>Editar</button></section>"
                     self._send_bytes(400, _layout("Revisar sesión", body), "text/html; charset=utf-8")
                     return
-                self._redirect(f"/sessions/{runtime.start_session(cfg)}")
+                source = plan["workspace"] if form.get("repository") else None
+                self._redirect(f"/sessions/{runtime.start_session(cfg, source=source)}")
                 return
 
             if path == "/sessions":
@@ -764,18 +962,20 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                 max_seconds = max(10.0, min(3600.0, float(form.get("max_seconds") or 600.0)))
                 moderator = (form.get("moderator") or "claude").strip()
                 workspace = (form.get("workspace") or "").strip()
+                interactive_demo = runtime.demo and form.get("room") == "yes"
                 cfg = SessionConfig(
                     topic=topic,
                     participants=_default_participants(),
                     mode=mode,
                     workspace=workspace,
-                    guest_pool=list(DEFAULT_GUEST_POOL),
+                    guest_pool=[] if interactive_demo else list(DEFAULT_GUEST_POOL),
+                    allow_follow_up=interactive_demo and form.get("follow_up") == "on",
                     debate_rounds=rounds,
                     max_duration_seconds=max_seconds,
                     moderator_id=moderator,
                     isolate_workspace=not runtime.demo,
                 )
-                sid = runtime.start_session(cfg)
+                sid = runtime.start_session(cfg, interactive=interactive_demo)
                 self._redirect(f"/sessions/{sid}")
                 return
 

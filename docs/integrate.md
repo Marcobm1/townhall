@@ -7,7 +7,9 @@ reviewers and no workspace, credentials or background job.
 ## Try it without a model
 
 Open the [public playground](https://marcobm1.github.io/townhall/) or
-download [playground.html](../townhall/playground.html). Its examples let
+download [playground.html](../townhall/playground.html). The room accepts
+scripted follow-ups, including questions about privacy, cost and testing.
+**Review a repo** loads a fictional checkout. **Examples** lets
 you remove a reviewer, lose a critique round or interrupt synthesis. Compare
 **Verdict** and **JSON**. **Try your own question** prepares text locally for
 your agent. It never submits that text. **Plan a run** lets you select
@@ -181,10 +183,82 @@ tools an unisolated workspace. See the [limitations](release.md#4-permissions-an
 To remove an integration, disconnect its action, remove its dependency and
 review any database or exports under the host's retention policy.
 
+## Live rooms
+
+The [local server](../README.md#join-a-live-debate) runs a separate room per
+manual session. Each avatar follows a participant. Select it to pin the
+central caption, then select **Seguir a todos** to follow all speakers.
+The transcript shows concurrent replies even while one is pinned. Until a
+turn finishes its text is provisional. The final report uses completed
+turns and the same incomplete-review checks as other clients.
+
+- A browser subscribes to `GET /api/sessions/{id}/events`. Event IDs start
+  at 1. Reconnect with `Last-Event-ID` to skip earlier events. Reloading the
+  room replays its events while the server is running.
+- Submit form fields `csrf` and `text` to `POST /api/sessions/{id}/comments`.
+  The response is 201 with a session-local comment ID, 400 for invalid input,
+  403 for a bad token and 409 once the discussion is sealed. Each session
+  accepts up to ten comments, 800 characters each, with a combined 4,500-byte
+  UTF-8 limit including their prompt wrapper.
+- `audience_comment` means the server saved the text. `comments_included`
+  identifies the participants whose input included it. This receipt cannot
+  prove a model understood the text. A running one-shot CLI gets the update
+  at its next turn. The preferred moderator also receives all accepted
+  comments at synthesis when that phase runs.
+- The confirmation screen includes the maximum cost in adapter calls.
+  When enabled, `allow_follow_up` permits at most one extra critique per
+  reviewer missing the latest intervention. It uses the original time limit.
+  If disabled, a late message might reach only the moderator. No extra calls
+  are made for comments that all seats already received.
+- Full session JSON, Markdown and SQLite retain interventions and their
+  recipients. The compact response omits those fields. A moderator could
+  still quote them. An interrupted room with audience comments requires a
+  fresh review. Scheduled sessions do not accept interventions.
+
+### Integrating a streaming client
+
+Use one `LiveDiscussion(session_id, publish, save)` per session. Pass it as
+`discussion` to `TownHallEngine`, use the same session ID in `run` and send
+the engine's `on_event` to the same event sink. The save callback takes
+`(session_id, comments)`. The standalone server uses `TownHallStore.save_comments`
+after creating the running record. A host should authenticate its own
+participants before allowing `discussion.submit(text)`.
+
+The engine adds audience context to `request.user_prompt`. While a turn is
+open, a bidirectional adapter can call `request.read_updates()` to retrieve
+new comments once and forward them to its running model. Call
+`request.on_text(fragment)` when available for user-visible answer text only.
+Keep tool calls, diagnostics and reasoning out of this stream. Return the
+complete answer from the adapter even when streaming. Text events are capped
+at 22,000 characters per turn. Guest votes and raw synthesis JSON stay out
+of live captions.
+
+### Optional GitHub source
+
+The repository picker is available only in the live loopback UI. It needs
+Git and a GitHub CLI login for github.com. No account lookup occurs until
+the user clicks the button. The server requests owned repositories, including
+accessible private ones. Organization and collaborator-only repositories
+are outside this picker. A commit change between preview and confirmation
+requires another preview. Confirmation requires explicit permission to share.
+
+After confirmation, the server fetches the selected commit's ZIP once via
+`gh`, creates a temporary local Git source without a remote and runs the
+usual disposable worktree review. No clone credentials or upstream history
+are passed to the models. The session keeps the original GitHub revision URL.
+The temporary Git commit has a different hash. There is no push, write-back,
+submodule checkout or LFS expansion by Town Hall.
+
+Archives are limited to 40 MiB compressed, 150 MiB unpacked and 20,000
+entries. Symlinks and [some common credential paths](../townhall/github.py)
+are skipped. That filter cannot detect arbitrary secrets. Only choose code
+you trust and are allowed to share with every selected provider. The
+[workspace limitations](release.md#4-permissions-and-warnings) still apply.
+
 ## Maintaining the playground
 
 The [fixture builder](../examples/build_playground.py) uses the engine and
-scripted replies to record two questions under four conditions each. The
+scripted replies to record three questions under four conditions each. The
 standalone HTML file contains the resulting data, styles and script. No
 runtime network, model client or JavaScript package is required. This keeps
 the public demo separate from the local server with provider access.

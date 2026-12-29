@@ -158,6 +158,35 @@ class DemoAdapter:
         else:
             content = f"[{pname}] Completed phase {request.phase}."
 
+        def follow_up(focus: str) -> str:
+            replies = {
+                "gemini": "I would test the smallest reversible change before rolling it out.",
+                "codex": "I would make this an acceptance criterion and check the failure case.",
+                "claude": "I would ask the sender to confirm if this condition is uncertain.",
+            }
+            return f"On “{focus}” — " + replies.get(pid, "Include this in the restart test.")
+
+        if request.comments and request.phase != "vote_guest":
+            focus = request.comments[-1][:120]
+            if request.phase == "synthesis":
+                report = json.loads(content)
+                report["action_items"].insert(0, f"Check the audience concern before retrying: {focus}")
+                content = json.dumps(report)
+            else:
+                content = follow_up(focus)
+        if request.on_text:
+            words = content.split()
+            spoken = []
+            while words:
+                if request.cancel_event and request.cancel_event.wait(0.16):
+                    break
+                changes = request.read_updates() if request.read_updates else ()
+                if changes:
+                    words = ["…", *follow_up(changes[-1][:120]).split()]
+                word = words.pop(0)
+                spoken.append(word)
+                request.on_text(word + " ")
+            content = " ".join(spoken)
         return TurnResult(
             participant_id=pid,
             participant_name=pname,

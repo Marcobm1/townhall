@@ -15,6 +15,7 @@ from .store import TownHallStore
 from . import prompts
 from .adapter import ParticipantAdapter
 from .consensus import extract_json_object, parse_guest_vote, rank_candidates, resolve_consensus
+from .discussion import LiveDiscussion, with_comments
 from .models import (
     Conclusion,
     ConsensusSelection,
@@ -88,7 +89,11 @@ class TownHallEngine:
         on_event: EventCallback | None = None,
         clock: ClockFn | None = None,
         checkpoints: TownHallStore | None = None,
+        discussion: LiveDiscussion | None = None,
+        publish_answers: bool = False,
     ):
+        self._publish_answers = publish_answers or discussion is not None
+        self._discussion = discussion
         self._saved: dict[tuple[str, int, str, str], TurnResult] = {}
         self._adapters = adapter
         self._checkpoints = checkpoints
@@ -143,6 +148,8 @@ class TownHallEngine:
             self._emit(request.session_id, "turn_restored", participant_name=saved.participant_name,
                        phase=saved.phase, round_num=saved.round_num)
             return saved
+        if self._discussion:
+            request = self._discussion.prepare(request)
         self._emit(
             request.session_id,
             "turn_started",
@@ -179,6 +186,8 @@ class TownHallEngine:
             ok=res.ok,
             error=res.error,
             duration_seconds=round(res.duration_seconds, 3),
+            **({"content": res.content if res.ok else ""} if self._publish_answers
+               and res.phase in ("independent", "debate", "open_floor") else {}),
         )
         return res
 
@@ -222,8 +231,17 @@ class TownHallEngine:
     ) -> SessionRecord:
         sid = session_id or uuid.uuid4().hex[:12]
         cancel = cancel_event or threading.Event()
-        with disposable_worktree(config.workspace, enabled=config.isolate_workspace) as ws:
-            return self._run_in_workspace(config, sid, cancel, ws.path, ws.isolated)
+        if self._discussion and self._discussion.session_id != sid:
+            raise ValueError("The live discussion belongs to another session")
+        try:
+            with disposable_worktree(config.workspace, enabled=config.isolate_workspace) as ws:
+                record = self._run_in_workspace(config, sid, cancel, ws.path, ws.isolated)
+        finally:
+            if self._discussion:
+                comments = self._discussion.close()
+        if self._discussion:
+            record.comments = comments
+        return record
 
     def resume(
         self, config: SessionConfig, record: SessionRecord, *, approved: bool = False,
@@ -236,6 +254,8 @@ class TownHallEngine:
         """
         if approved is not True or self._checkpoints is None or record.status != "running":
             raise ValueError("An approved running checkpoint is required")
+        if record.comments:
+            raise ValueError("An interrupted live discussion needs a new review with its audience context")
         core = [p for p in record.participants if p.role != "guest"]
         if (record != self._checkpoints.get(record.id) or core != config.participants
                 or record.topic != config.topic.strip() or record.mode != config.mode
@@ -292,7 +312,8 @@ class TownHallEngine:
         with tempfile.TemporaryDirectory(prefix="townhall-retry-") as workspace:
             result = self._run_one(TurnRequest(
                 session_id=record.id, phase="synthesis", round_num=previous.round_num + 1,
-                participant=moderator, system_prompt=system, user_prompt=user, workspace=workspace,
+                participant=moderator, system_prompt=system, user_prompt=with_comments(user, record.comments),
+                workspace=workspace,
                 timeout_seconds=timeout_seconds, read_only=True, cancel_event=cancel,
             ))
         if cancel.is_set():
@@ -440,6 +461,15 @@ class TownHallEngine:
         if cancel.is_set():
             return mark_cancelled()
 
+        if self._discussion:
+            comments = self._discussion.close()
+            if comments and config.allow_follow_up and not budget_exhausted() and not record.budget_reached:
+                waiting = [p for p in participants if p.id not in comments[-1]["sent_to"]]
+                if waiting:
+                    self._follow_up(config, record, waiting, effective_workspace, cancel, turn_timeout)
+
+        if cancel.is_set():
+            return mark_cancelled()
         if budget_exhausted() and not record.budget_reached:
             record.budget_reached = True
             self._emit(sid, "budget_reached", phase="pre_synthesis")
@@ -482,6 +512,26 @@ class TownHallEngine:
         if cancel.is_set():
             return mark_cancelled()
         return self._finish_synthesis(record, moderator, synth_res)
+
+    def _follow_up(self, config: SessionConfig, record: SessionRecord, waiting: list[Participant],
+                   workspace: str, cancel: threading.Event, turn_timeout: Callable[[], float]) -> None:
+        # A late comment gets at most one extra response from each seat still missing it.
+        latest = {t.participant_id: t for t in record.turns if t.ok and t.phase != "vote_guest"}
+        round_num = config.debate_rounds + 1 if config.mode == "council" else 1
+        self._emit(record.id, "phase_started", phase="debate", round_num=round_num, follow_up=True)
+        requests = []
+        for participant in waiting:
+            own = latest.get(participant.id)
+            peers = [t for pid, t in latest.items() if pid != participant.id]
+            system, user = prompts.debate_prompts(
+                record.topic, participant, round_num, own.content if own else "", peers, config.language,
+            )
+            requests.append(TurnRequest(
+                session_id=record.id, phase="debate", round_num=round_num, participant=participant,
+                system_prompt=system, user_prompt=user, workspace=workspace,
+                timeout_seconds=turn_timeout(), cancel_event=cancel,
+            ))
+        record.turns.extend(self._run_parallel(requests))
 
     def _finish_synthesis(
         self, record: SessionRecord, moderator: Participant, synth_res: TurnResult,

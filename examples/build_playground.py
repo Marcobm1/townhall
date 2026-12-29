@@ -10,6 +10,20 @@ from townhall.cli import default_core_participants
 PAGE = Path(__file__).resolve().parents[1] / "townhall" / "playground.html"
 MARKER = '<script id="sessions" type="application/json">'
 OPTIONS = ("complete", "missing", "critique", "synthesis")
+REPO = {
+    "gemini": (
+        "In cart.js, checkout disables the button only after the request finishes. Disable it on the first click.",
+        "That would stop double clicks, but the client can also retry a request after losing the connection.",
+    ),
+    "codex": (
+        "The order handler in orders.py creates a new order on every request. Two tabs can bypass a disabled button.",
+        "Give each checkout an operation ID and enforce a unique order per customer and operation ID.",
+    ),
+    "claude": (
+        "The tests cover a single checkout. Add a test that submits the same cart twice before either call returns.",
+        "Also test two deliberate orders with identical carts. Each new purchase needs a fresh ID.",
+    ),
+}
 WEEK = {
     "gemini": (
         "Try closing on Fridays. A shared day off would make it easier for everyone to disconnect.",
@@ -29,6 +43,16 @@ WEEK = {
 def answer(turn, topic):
     if topic == "chat":
         return DemoAdapter().run_turn(turn).content
+    if topic == "repo":
+        if turn.phase == "synthesis":
+            return json.dumps({
+                "summary": "The example checkout accepts duplicate submissions even from separate tabs.",
+                "conclusion": "Deduplicate checkout attempts on the server and disable the button while waiting.",
+                "agreements": ["Retries share an operation ID. New purchases get their own."],
+                "disagreements": ["Should the client also retry automatically after a timeout?"],
+                "action_items": ["Submit twice concurrently.", "Repeat with two separate purchase IDs."],
+            })
+        return REPO[turn.participant.id][int(turn.phase == "debate")]
     if turn.phase == "synthesis":
         return json.dumps({
             "summary": "A shared day off would leave Friday support requests unanswered.",
@@ -59,6 +83,7 @@ def examples():
     for key, title, question in (
         ("chat", "Message retries", DemoAdapter.SAMPLE_TOPIC),
         ("week", "Four-day workweek", "Should our support team try a four-day week?"),
+        ("repo", "sample/cart", "Can a double click create two orders?"),
     ):
         runs = {s: simulation(key, question, s) for s in OPTIONS}
         # Only the successful turns are shared. Each result identifies its own failed turns.
