@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Replay two scripted debates and four outcomes in the [public playground](https://marcobm1.github.io/townhall/). Plan a run, copy a dry run command or download the [offline HTML](townhall/playground.html).
+- Select reviewers, models and a preferred moderator with `--participants` or the local form. Preview inputs and call limits with `run --dry-run` and `doctor --participants`. Accept bounded UTF-8 input on stdin.
+- Save the final session before notifying local web clients to refresh.
+- Add [Python and Node integrations](docs/integrate.md) and a compact v1 result via `SessionRecord.review_result()` and `demo`, `run` and `show --json`. Mark incomplete reviews in Markdown and the local web UI.
+- Treat empty and non-text model callback returns as failed turns.
+- Block model calls when a requested workspace lacks isolation and a participant or eligible guest requires it. This includes the default Gemini CLI even with `--no-worktree`.
+
 - Run `townhall demo` without a title to try a scripted debate about retrying chat messages. The demo also appears in the local web interface.
 - Rename the Markdown report's guest selection heading to `Guest Vote`.
 - The local web UI rejects requests with a non-loopback `Host` header when bound to loopback, which blocks DNS rebinding.

@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Watch three AI reviewers debate a decision, explore missing replies and plan your own Town Hall run. Scripted examples, no sign-in or model calls.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Town Hall · Council playground</title>
+<style>
+:root {
+  --ink: var(--foreground,#172e4b); --paper: var(--card,#fff); --line: var(--border,#d8dfe6);
+  --quiet: var(--muted-foreground,#52667d); --soft: var(--secondary,#f3f6f9);
+  --blue: #2058be; --wash:#edf4ff; --deep:#163767; --good:#17664d; --mint:#e7f6ee;
+  --amber:#8f4c10; --wheat:#fff2d9; --serif: Georgia, 'Times New Roman', serif;
+  --type: var(--font-sans,'Segoe UI',system-ui,sans-serif);
+}
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); font:15px/1.5 var(--type); -webkit-font-smoothing:antialiased }
+body.standalone { background:#f7f8f6; padding-inline:clamp(16px,5vw,100px) }
+main,header,footer { max-width:1100px; margin:auto }
+h1,h2,h3,p,fieldset,pre { margin:0 }
+fieldset,legend { padding:0; border:0; min-width:0 }
+button,select,textarea,a { color:inherit; font:inherit }
+button,select,a,label { cursor:pointer; touch-action:manipulation }
+button,a { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:none; border:0;
+  padding:0; font-size:14px; font-weight:600; text-decoration:none }
+a:hover,.text:hover { text-decoration:underline; text-underline-offset:4px }
+button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible,pre:focus-visible {
+  outline:3px solid #649bf0; outline-offset:3px
+}
+[hidden] { display:none !important }
+.icon { width:18px; height:18px; stroke:currentColor; stroke-width:1.75; stroke-linecap:round;
+  stroke-linejoin:round; fill:none; flex:none }
+header,nav,.brand,footer,.row,.foot,.top,.legend { display:flex; align-items:center }
+header,footer,.row,.foot,.top { justify-content:space-between; gap:14px }
+header { padding:23px 0 19px; border-bottom:1px solid var(--line) }
+.brand { font: bold 26px/1 var(--serif); letter-spacing:-1.1px; gap:10px }
+.brand svg { width:36px; height:36px; color:var(--blue) }
+nav { gap:28px }
+nav .icon { width:17px }
+.hero { position:relative; padding:43px 0 35px }
+h1 { font:normal clamp(40px,5.3vw,64px)/1.08 var(--serif); letter-spacing:-.052em }
+.hero p { font-size:16px; max-width:510px; color:var(--quiet); margin-top:12px; line-height:1.55 }
+.art { width:40%; height:auto; position:absolute; bottom:10px; right:1%; max-height:97% }
+.workspace { display:grid; grid-template-columns:288px minmax(0,1fr); gap:22px; align-items:start }
+.box { border:1px solid var(--line); background:var(--paper); border-radius:16px; min-width:0;
+  box-shadow:0 2px 3px #152d4906,0 5px 16px #152d4904 }
+.controls { padding:22px; display:grid; gap:21px }
+.legend { gap:8px; font-weight:650; font-size:17px; letter-spacing:-.025em }
+.legend .icon { color:var(--blue) }
+.caption,legend { display:block; font-size:13px; font-weight:650; margin-bottom:8px }
+select { width:100%; min-width:0; height:42px; appearance:none; padding:0 32px 0 12px; font-size:14px;
+  border:1px solid var(--line); border-radius:8px; background:var(--paper); font-weight:500; text-overflow:ellipsis }
+.choose { position:relative; display:block; min-width:0 }
+.choose .icon { position:absolute; top:12px; right:11px; pointer-events:none }
+fieldset { display:grid; gap:7px }
+.option { display:flex; gap:10px; align-items:center; border-radius:9px; border:1px solid transparent;
+  padding:10px 11px; font-size:14px; font-weight:600; line-height:1.3 }
+.option:hover,select:hover,.outline:hover,.surface:hover { background:var(--soft) }
+.option small { display:block; color:var(--quiet); margin-top:3px; font-size:12px; font-weight:400 }
+.option input { flex:none; margin:0; width:16px; height:16px; accent-color:var(--blue) }
+.option:has(:checked) { border-color:#92b3e8; background:var(--wash); color:var(--deep) }
+.option:has(:focus-visible) { outline:2px solid var(--blue); outline-offset:1px }
+.primary,.outline { font-size:14px; min-height:40px; padding:9px 16px; border-radius:8px }
+.primary { background:var(--blue); color:white; box-shadow:0 2px 3px #0e36651c }
+.primary:hover { background:#1548a3 }
+.primary:disabled { opacity:.55; cursor:default }
+.outline { background:var(--paper); border:1px solid var(--line) }
+#play { min-height:43px; width:100% }
+#play .icon { width:15px; fill:currentColor }
+.outcome { display:flex; flex-direction:column; align-self:stretch }
+.top { padding:25px 28px 0; gap:10px }
+.badge { display:inline-flex; flex:none; gap:6px; align-items:center; border-radius:6px; padding:4px 9px;
+  color:var(--good); background:var(--mint); font-weight:600; font-size:12px }
+.badge.warn { background:var(--wheat); color:var(--amber) }
+.badge .icon { height:15px; width:15px }
+.eyebrow { color:var(--quiet); font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.12em }
+h2 { font:normal clamp(24px,2.4vw,31px)/1.24 var(--serif); letter-spacing:-.03em; text-wrap:balance }
+#question { padding:10px 28px 3px }
+.tabs { display:flex; align-items:stretch; padding:0 28px; gap:23px; border-bottom:1px solid var(--line); margin-top:8px }
+.tabs button { padding:12px 0 13px; position:relative; color:var(--quiet); font-size:14px; white-space:nowrap; gap:7px }
+.tabs button:last-child { margin-left:auto }
+.tabs button[aria-pressed=true],.tabs button:hover { color:var(--blue) }
+.tabs button[aria-pressed=true]:after { content:''; position:absolute; bottom:-1px; left:0; right:0; height:3px;
+  border-radius:2px; background:var(--blue) }
+.step { min-width:19px; line-height:19px; font:600 11px/19px var(--type); border-radius:50%; background:var(--soft) }
+[aria-pressed=true] .step { background:var(--blue); color:white }
+.panel { padding:5px 28px; flex:1; min-width:0; overflow-wrap:anywhere }
+.speech { display:flex; align-items:flex-start; gap:16px; padding:17px 0 }
+.speech + .speech { border-top:1px solid var(--line) }
+.avatar { width:46px; height:46px; margin-top:2px; border-radius:12px; flex:none }
+.speech h3,.summary h3 { font-size:15px; font-weight:650; letter-spacing:-.01em }
+.speech p,.summary p { margin-top:3px; font-size:15px; line-height:1.5; color:var(--ink) }
+.speech .unavailable { color:var(--amber) }
+.summary { padding:12px 0 }
+.summary div { padding:8px 0 }
+.summary h3 { color:var(--blue); display:flex; gap:8px; align-items:center }
+.summary.incomplete h3 { color:var(--amber) }
+.foot { padding:14px 28px; border-top:1px solid var(--line); min-height:64px; flex-wrap:wrap }
+.foot span,footer { font-size:13px; color:var(--quiet) }
+.foot button { color:var(--blue) }
+footer { margin-top:23px; padding-bottom:28px; flex-wrap:wrap }
+footer span,footer button { display:flex; align-items:center; gap:7px }
+footer button { font-size:13px }
+footer .icon { width:16px }
+pre { font:13px/1.6 var(--font-mono,Consolas,monospace); background:var(--soft); border-radius:10px; padding:16px;
+  text-wrap:wrap; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; max-height:315px; margin:7px 0 13px }
+#jsonView .row { padding:10px 0 6px; flex-wrap:wrap }
+dialog { width:min(520px,93%); color:var(--ink); padding:25px; max-height:90%; margin:auto }
+dialog::backdrop { background:#10233c66 }
+dialog h2 { font-size:26px }
+dialog p { color:var(--quiet); font-size:14px; margin:13px 0 }
+dialog textarea { font-size:14px; cursor:text; width:100%; border:1px solid var(--line);
+  padding:14px; border-radius:9px; resize:vertical; background:var(--soft); margin-bottom:14px }
+dialog .row { flex-wrap:wrap }
+#close,#closePlan { width:34px; height:34px; border-radius:50% }
+#seats { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px 18px }
+#seats label { display:flex; align-items:center; font-size:14px; gap:8px }
+#seats input[type=checkbox] { width:17px; height:17px; accent-color:var(--blue); margin:0 }
+#seats input[type=text] { min-width:0; color:inherit; font:14px var(--type); border:1px solid var(--line);
+  border-radius:7px; padding:7px 10px; background:var(--paper) }
+#seats input:disabled { background:var(--soft); opacity:.65 }
+#planner .options { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0 }
+#planner select { margin-top:5px; appearance:auto; padding-right:6px; height:36px }
+#planTotal { display:block; font-size:14px; padding:12px; background:var(--wash); color:var(--deep); border-radius:9px }
+#planTotal.invalid { color:var(--amber); background:var(--wheat) }
+#command { max-height:155px }
+@media(max-width:980px){
+  .art { width:34%; bottom:22px; right:0 }
+  .hero p { width:64%; font-size:15px }
+  .workspace { grid-template-columns:245px minmax(0,1fr); gap:14px }
+  .controls { padding:16px }
+  .tabs { gap:14px }
+  .tabs,.panel,.top,.foot,#question { padding-inline:20px }
+  .option { padding-inline:7px }
+}
+@media(max-width:880px){
+  .workspace { grid-template-columns:100% }
+  .controls { grid-template-columns:1fr 1fr auto; align-items:end; gap:12px }
+  .legend,.option small { display:none }
+  .hero { padding:28px 0 }
+  .art { width:36%; bottom:20px }
+  .controls fieldset { display:none }
+  #compact { display:block !important; min-width:0 }
+  .speech { padding:14px 0 }
+  header { padding:16px 0 }
+}
+@media(max-width:600px){
+  body.standalone { padding-inline:14px }
+  nav { gap:12px }
+  dialog { padding:17px }
+  nav a span,nav button .icon { display:none }
+  nav button,nav a { font-size:13px }
+  nav a .icon { width:21px; height:21px }
+  .brand { font-size:22px; gap:6px }
+  .brand svg { width:30px }
+  .hero { padding:25px 0 19px }
+  .hero p { width:100%; font-size:14px; max-width:none; margin-top:9px }
+  .hero h1 { font-size:clamp(30px,7vw,39px); max-width:60%; line-height:1 }
+  .art { top:19px; bottom:auto; width:43%; max-height:68px }
+  .controls { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:11px; padding:14px }
+  .caption { margin-bottom:5px }
+  #play { grid-column:1/-1; min-height:37px }
+  .tabs,.top,.panel,.foot,#question { padding-inline:15px }
+  .tabs button { font-size:13px }
+  .step { display:none }
+  .tabs { gap:12px; justify-content:space-between; margin-top:3px }
+  .tabs button:last-child { margin-left:0 }
+  .tabs .icon { display:none }
+  select { font-size:13px; padding-left:8px; padding-right:21px }
+  .choose .icon { right:5px; width:15px }
+  .top { padding-top:16px }
+  .avatar { width:37px; height:37px; border-radius:10px }
+  .speech { gap:11px }
+  .speech p,.summary p { font-size:14px }
+  .foot { gap:8px; min-height:54px }
+  .foot span,.foot button { font-size:12px }
+  .foot button { gap:5px }
+  .foot .icon { width:15px }
+  #question { font-size:23px }
+  .eyebrow { font-size:10px }
+  footer { margin:14px 0; padding:0; gap:10px }
+}
+@media(max-width:360px) {
+  .brand { font-size:19px; white-space:nowrap }
+  .brand svg { display:none }
+  header { gap:8px }
+  nav { gap:9px }
+  nav button { font-size:12px }
+  .controls { grid-template-columns:1fr }
+  .foot { justify-content:center }
+}
+@media(prefers-color-scheme:dark) {
+  :root { --ink:#e7eefb; --paper:#182439; --line:#33465d; --quiet:#b4c3d9; --soft:#233249;
+    --blue:#92bcff; --deep:#daebff; --wash:#21385b; --mint:#183b38; --good:#91e1b5;
+    --wheat:#4a351e; --amber:#ffd393; color-scheme:dark }
+  body.standalone { background:#101a29 }
+  .primary,[aria-pressed=true] .step { background:#3265c6 }
+  .art { filter:brightness(.92) }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .playing .panel > :not([hidden]) { animation:enter .22s ease-out }
+  @keyframes enter { from {opacity:.85; transform:translateY(3px)} }
+}
+</style>
+</head>
+<body>
+<script>if (self === top) document.body.classList.add('standalone')</script>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+ <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 0 4-2 10 0V5q-6-2-10 1v14"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+ <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3v.2"/></symbol>
+ <symbol id="playIcon" viewBox="0 0 24 24"><path d="m5 3 15 9-15 9z"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+ <symbol id="braces" viewBox="0 0 24 24"><path d="M9 3H7q-2 0-2 2v4q0 3-3 3 3 0 3 3v4q0 2 2 2h2m6 0h2q2 0 2-2v-4q0-3 3-3-3 0-3-3V5q0-2-2-2h-2"/></symbol>
+ <symbol id="topic" viewBox="0 0 24 24"><path d="M8 3h8v4H8zM7 5H4v16h16V5h-3M8 12h8m-8 4h5"/></symbol>
+ <symbol id="gemini" viewBox="0 0 48 48">
+  <rect width="48" height="48" fill="#e1e9ff"/><path fill="#3556aa" d="M14 12h20v4h5v5h3v10h-4v4h-7v4h-4v-4H14v-3H9V21h2v-5h3zM11 7h4v5h-4zm22 0h4v5h-4z"/>
+  <path fill="#7293fb" d="M15 15h18v3h3v4H13v-4h2zM12 29h24v3H12z"/><path fill="#fff" d="M16 21h5v6h-5zm11 0h5v6h-5z"/>
+ </symbol>
+ <symbol id="codex" viewBox="0 0 48 48">
+  <rect width="48" height="48" fill="#d5f1e7"/><path fill="#14685e" d="M20 6h8v5h-2v4h9v4h4v3h3v9h-3v4h-5v3H14v-3h-4v-4H6v-9h3v-4h4v-3h9v-4h-2z"/>
+  <path fill="#47bb9d" d="M14 18h20v3h3v10h-3v3H14v-3h-3V21h3z"/><path fill="#124b46" d="M14 23h20v7H14z"/>
+  <path fill="#edfff8" d="M17 24h4v4h-4zm10 0h4v4h-4z"/>
+ </symbol>
+ <symbol id="claude" viewBox="0 0 48 48">
+  <rect width="48" height="48" fill="#fde6d7"/><path fill="#a24229" d="M19 11h10v3h5v4h4v5h4v6h-4v6h-6v4h-4v-4h-8v4h-4v-4h-6v-6H6v-6h4v-5h4v-4h5z"/>
+  <path fill="#ed885c" d="M19 14h10v3h4v4h2v11H13V21h2v-4h4z"/><path fill="#532f29" d="M16 21h4v6h-4zm12 0h4v6h-4zm-7 7h6v2h-6z"/>
+ </symbol>
+</defs>
+</svg>
+<header>
+ <div class="brand"><svg viewBox="0 0 38 38" fill="currentColor" aria-hidden="true"><path d="m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z"/><circle cx="19" cy="10" r="2" fill="white"/></svg>Town Hall</div>
+ <nav aria-label="Resources">
+  <button id="plan" class="text">Plan a run</button>
+  <button id="integrate" class="text"><svg class="icon"><use href="#book"/></svg>Integrate</button>
+  <a href="https://github.com/Marcobm1/townhall" target="_blank" rel="noopener noreferrer" aria-label="Town Hall on GitHub"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M8 21c-6 2-4-4-7-4m14 5v-4q0-1.6-1-2c3-.3 6-1.6 6-6 0-1.5-.5-2.6-1.5-3.6.1-.6.7-2-.1-4-1.5-.2-3.8 1.4-4.1 1.6a15 15 0 0 0-6 0C8 3.8 5.7 2.2 4.2 2.4c-.8 2-.2 3.4-.1 4C3.2 7.4 2.7 8.5 2.7 10c0 4.4 3 5.7 6.1 6q-1 .6-1 2v4"/></svg><span>GitHub ↗</span></a>
+ </nav>
+</header>
+<main>
+ <div class="hero">
+  <h1>Council playground</h1>
+  <p>Explore a scripted debate between three AI models. See what changes when one goes silent.</p>
+  <svg class="art" viewBox="0 0 456 188" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+   <defs>
+    <pattern id="shade" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4 4 0" stroke="#799bd3" stroke-width=".7"/></pattern>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".75" fill="#4465a2"/></pattern>
+    <g id="tree" stroke="#2c5492" stroke-width="1.25" stroke-linecap="round">
+     <path fill="#aac5ed" d="M1 0c-14-1-18-14-12-24-5-7 0-23 5-24 0-11 13-22 15 0 5 5 6 12 4 19C24-16 13 0 1 0Z"/>
+     <path fill="url(#dots)" stroke="none" d="M1 0q-19-4-11-25l6 8 6-22 6 24 6-12Q20-7 1 0"/>
+     <path d="M2-46 0 18M1-9l-8-12m8 5 8-11m-8 2-4-6"/>
+    </g>
+    <g id="wing" stroke="#2c5492" stroke-linejoin="round" stroke-width="1.3">
+     <path d="M0 163v-49h68v49" fill="#dae6f9"/><path d="M0 118h68v5H0zM0 155h68v8H0z" fill="#91b2e3"/>
+     <path fill="#739ad8" d="m-4 114 16-23h47l6 23z"/><path fill="url(#shade)" d="m-4 114 16-23h47l6 23z"/>
+     <path d="M-5 114h70v4H-5z" fill="#fcfcf6"/>
+     <path id="window" fill="#5a84c5" d="M7 150v-16a5 5 0 1 1 10 0v16zm5-21v21m-5-13h10m-10 6h10M5 151h14"/>
+     <use href="#window" x="19"/><use href="#window" x="38"/>
+    </g>
+    <g id="col" stroke="#25457b" stroke-width="1.3" stroke-linejoin="round">
+     <path d="M0 0h17v4h-2v3H2V4H0zM3 7l-1 48h13L14 7zM1 55h15v3h2v3H-1v-3h2z" fill="#fffdf3"/>
+     <path d="M10 7h4l1 48h-5z" fill="#b5cbed" stroke="none"/><path d="M6 10v42m3-42v42M2 4h13M1 58h15" stroke="#93add3" stroke-width=".9"/>
+    </g>
+    <g id="bush">
+     <path id="hedge" fill="#85ace0" d="M0 0q0-12 9-9 5-24 17-11 6-15 17-10 10 5 9 14 17-8 20 8 11-2 14 8z"/>
+     <path d="M0 0q6-10 12-6 2-9 12-6 6-12 16 0 9-2 12 7 11-6 20 5" fill="url(#dots)"/>
+    </g>
+   </defs>
+   <circle cx="333" cy="71" r="44" fill="#f5cc78"/>
+   <g stroke="#86a4cc" stroke-linecap="round" stroke-width="1.1">
+    <path d="M28 86h55m-40-5h67M63 81q3-10 14-7 7-24 29-8 22-4 25 15h12m196-8h88m-63 5h36m-59-5q1-12 15-10 7-17 26-9 6 2 7 8 11-3 15 11m-95-28h29"/>
+    <path d="m125 41q5 0 8 5 2-5 8-6m-43-5q4 0 7 4 1-4 6-5m44-8q5 0 8 4 2-5 7-5m220 73q4 0 7 4 2-4 6-4" stroke="#244777" stroke-width="1.6"/>
+   </g>
+   <path d="M14 172q30-50 67-35 42-49 90-18l122-1q57-29 94 18 42-9 63 36" fill="#dbe7f6"/>
+   <use href="#tree" transform="translate(75 155) scale(.87)"/><use href="#tree" transform="translate(384 146) scale(1.05)"/>
+   <use href="#wing" x="109"/><use href="#wing" transform="translate(352 0) scale(-1 1)"/>
+   <g stroke="#25457b" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.4">
+    <path d="M170 89V76h120v80H170z" fill="#4874b8"/>
+    <path d="M230 32V4m0 2q8-5 15 0t13-1v12q-6 6-14 1t-14 0" fill="#426ec1"/>
+    <path d="M208 68V46h44v22" fill="#fcfcf1"/>
+    <path d="M206 46q1-17 24-19 22 2 24 19z" fill="#739bda"/>
+    <path d="M221 46q0-12 9-19 8 7 9 19m-24 0q0-12 15-19 15 7 16 19"/>
+    <path d="M204 46h52v4h-52z" fill="#e1e9fa"/>
+    <path d="M215 66V51m30 15V51M219 66v-8a3 3 0 0 1 6 0v6m10 0v-6a3 3 0 0 1 6 0v8" fill="#618bcf"/>
+    <path d="M152 92h156l-78-36z" fill="#f8f8ef"/><path d="M165 89h130l-65-28z" fill="#c6d9f3"/>
+    <path d="M176 86h108l-54-22z" fill="url(#shade)" stroke="none"/>
+    <circle cx="230" cy="77" r="9" fill="#fffcf1"/><path d="M230 71v6l4 2"/>
+    <path d="M154 92h152v5H154zM159 97h142v5H159z" fill="#fbfaf2"/>
+    <path d="M162 102h136v53H162z" fill="#90afe0"/>
+    <path d="M162 102h136v7H162zm7 7h6v43h-6zm27 0h7v43h-7zm49 0h7v43h-7zm31 0h7v43h-7z" fill="#6486bf"/>
+    <path d="M218 159v-32a12 12 0 0 1 24 0v32" fill="#2c4d80"/>
+    <path d="M230 116v42m-11-30h22m-19-8 8 8 8-8" stroke="#fdf9ea"/>
+    <use href="#col" x="160" y="99"/><use href="#col" x="185" y="99"/><use href="#col" x="210" y="99" transform="translate(-7)"/>
+    <use href="#col" x="240" y="99"/><use href="#col" x="258" y="99"/><use href="#col" x="283" y="99"/>
+    <path fill="#e1eafd" d="M156 160h148v4h5v4h5v4H146v-4h5v-4h5z"/>
+    <path d="M151 164h158m-159 4h160m-105-8-14 12m64-12 14 12"/>
+    <use href="#tree" transform="translate(109 144) scale(1.27)"/><use href="#tree" transform="translate(354 148) scale(1.34)"/>
+    <use href="#bush" x="36" y="172"/><use href="#bush" transform="translate(160 172) scale(-.84 .74)"/>
+    <use href="#bush" transform="translate(422 172) scale(-1 1)"/><use href="#bush" transform="translate(301 172) scale(.8 .69)"/>
+    <path d="M12 172h436m-412 5h78m30 0h54m48 0h120m26 0h28m-263 5h125" stroke="#5675a6"/>
+   </g>
+  </svg>
+ </div>
+ <div class="workspace">
+  <aside class="box controls" aria-label="Simulation controls">
+   <div class="legend"><svg class="icon" viewBox="0 0 24 24"><path d="M2 5h6m4 0h10M2 12h12m4 0h4M2 19h4m4 0h12"/><circle cx="10" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/></svg>Simulation</div>
+   <label><span class="caption">Discussion topic</span>
+    <span class="choose"><select id="topicSelect"></select><svg class="icon"><use href="#down"/></svg></span>
+   </label>
+   <fieldset id="options"><legend>Scenario</legend></fieldset>
+   <label id="compact" hidden><span class="caption">Scenario</span>
+    <span class="choose"><select id="scenarioSelect"></select><svg class="icon"><use href="#down"/></svg></span>
+   </label>
+   <button id="play" class="primary"><svg class="icon"><use href="#playIcon"/></svg><span>Play debate</span></button>
+  </aside>
+  <section class="box outcome" aria-labelledby="question">
+   <div class="top">
+    <span class="eyebrow">Council question</span>
+    <span id="status" class="badge" role="status"></span>
+   </div>
+   <h2 id="question"></h2>
+   <div class="tabs" role="group" aria-label="View a stage">
+    <button aria-pressed="true"><span class="step">1</span>Opinions</button>
+    <button aria-pressed="false"><span class="step">2</span>Critique</button>
+    <button aria-pressed="false"><span class="step">3</span>Verdict</button>
+    <button aria-pressed="false"><svg class="icon"><use href="#braces"/></svg>JSON</button>
+   </div>
+   <div class="panel">
+    <div id="speeches" aria-live="polite"></div>
+    <div id="jsonView" hidden>
+     <div class="row"><strong>Agent result · v1</strong><button class="outline" id="copyJson"><svg class="icon"><use href="#copy"/></svg><span>Copy JSON</span></button></div>
+     <pre tabindex="0" aria-label="Review result JSON" id="payload"></pre>
+    </div>
+   </div>
+   <div class="foot">
+    <span id="coverage"></span>
+    <button class="text" id="next"><span>View critique</span><svg class="icon"><use href="#arrow"/></svg></button>
+   </div>
+  </section>
+ </div>
+ <noscript>Enable JavaScript to explore the scripted debates.</noscript>
+</main>
+<footer>
+ <span><svg class="icon" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg>Scripted demo · No accounts or API calls</span>
+ <button class="text" id="agent">Try your own question<svg class="icon"><use href="#arrow"/></svg></button>
+</footer>
+<dialog id="planner" class="box" aria-labelledby="planTitle">
+ <div class="row"><h2 id="planTitle">Plan a run</h2><button class="surface" id="closePlan" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+ <p>Pick at least two reviewers. Use their local defaults or enter model IDs. OpenCode needs a model ID.</p>
+ <div id="seats">
+  <label><input type="checkbox" value="codex" checked>Codex</label>
+  <input type="text" aria-label="Codex model ID" placeholder="CLI default" spellcheck="false">
+  <label><input type="checkbox" value="claude" checked>Claude</label>
+  <input type="text" aria-label="Claude model ID" placeholder="CLI default" spellcheck="false">
+  <label><input type="checkbox" value="gemini">Gemini</label>
+  <input type="text" aria-label="Gemini model ID" placeholder="CLI default" spellcheck="false">
+  <label><input type="checkbox" value="opencode">OpenCode</label>
+  <input type="text" aria-label="OpenCode model ID" placeholder="provider/model" spellcheck="false">
+ </div>
+ <div class="options">
+  <label class="caption">Moderator<select id="moderator"></select></label>
+  <label class="caption">Critique rounds<select id="rounds"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+ </div>
+ <output id="planTotal" aria-live="polite"></output>
+ <p>Run this check in the Town Hall checkout to detect local tools. It calls no models and saves no session. Token usage and price are unknown.</p>
+ <pre id="command" tabindex="0"></pre>
+ <div class="row">
+  <a href="https://github.com/Marcobm1/townhall#try-it-offline" target="_blank" rel="noopener noreferrer">Get Town Hall ↗</a>
+  <button class="primary" id="copyCommand"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button>
+ </div>
+</dialog>
+<dialog id="guide" class="box" aria-labelledby="guideTitle">
+ <div class="row"><h2 id="guideTitle">Integrate Town Hall</h2><button class="surface" id="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+ <p id="guideIntro">Give this request to your coding agent. It can test the integration with simulated reviewers before using your model accounts.</p>
+ <div id="draft" hidden>
+  <p>Write a question to take to your own agent. This page prepares a prompt locally. Only your agent can start a live review.</p>
+  <label for="own" class="caption">Your question</label>
+  <textarea id="own" autocomplete="off" spellcheck="false" maxlength="4000" rows="3" placeholder="What risks have we missed in our launch plan?"></textarea>
+  <label class="caption" for="prompt">Preview for your agent</label>
+ </div>
+ <textarea readonly id="prompt" rows="8" aria-label="Integration prompt">Add an on-demand second opinion to this project using https://github.com/Marcobm1/townhall. Follow our project rules. Reuse our model clients where available. Start with two simulated reviewers. Test a disagreement, a missing reply and a failed critique. Check review_complete before showing advice. Show the test, the changes and how to undo them. Keep model calls offline until I authorize the recipients, inputs and budget. Never execute a recommendation automatically.</textarea>
+ <div class="row">
+  <a href="https://github.com/Marcobm1/townhall#integrate-town-hall" target="_blank" rel="noopener noreferrer">Read the guide ↗</a>
+  <button class="primary" id="copyPrompt"><svg class="icon"><use href="#copy"/></svg><span>Copy prompt</span></button>
+ </div>
+ <p>To try the engine in a checkout, run <code>python -m townhall.cli demo --no-guest --json</code>. For your own question, see the guide to live reviews.</p>
+</dialog>
+<!-- Refresh these offline examples with python -m examples.build_playground. -->
+<script id="sessions" type="application/json">
+[
+  {
+    "title": "Message retries",
+    "question": "Should a chat app retry a message after a timeout?",
+    "turns": [
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "phase": "independent",
+        "text": "Retry once in the background. A brief loss of signal shouldn't make me tap Send again."
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "phase": "independent",
+        "text": "What if the server saved the message but its reply got lost? Sending it again could post it twice."
+      },
+      {
+        "id": "claude",
+        "name": "Claude",
+        "phase": "independent",
+        "text": "Keep the message visible as pending. I'd let the sender decide whether to try again."
+      },
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "phase": "debate",
+        "text": "I'd only retry if the server can recognize the original message."
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "phase": "debate",
+        "text": "Save the sender and message ID together. A second request with that pair should return the first receipt."
+      },
+      {
+        "id": "claude",
+        "name": "Claude",
+        "phase": "debate",
+        "text": "Even with duplicate protection, a late message can be awkward. I'd still ask before resending."
+      }
+    ],
+    "results": {
+      "complete": {
+        "schema_version": 1,
+        "id": "example-chat-complete",
+        "mode": "council",
+        "status": "completed",
+        "partial": false,
+        "review_complete": true,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 3,
+        "failed_turns": [],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": {
+          "moderator_id": "claude",
+          "moderator_name": "Claude",
+          "summary": "In this scripted demo, the chat server may have saved the message even if the sender never received a reply. Retrying with a new ID could post it twice.",
+          "conclusion": "Only retry a message if the server can recognize a repeat request.",
+          "agreements": [
+            "Reuse the message ID for retries. Give each new message its own ID."
+          ],
+          "disagreements": [
+            "Should the app retry automatically or wait for the sender to tap Retry?"
+          ],
+          "action_items": [
+            "Store a unique ID with each outgoing message.",
+            "Return the original receipt when the same sender retries that ID.",
+            "Drop the first reply in a test, retry, and check that only one message appears."
+          ]
+        }
+      },
+      "missing": {
+        "schema_version": 1,
+        "id": "example-chat-missing",
+        "mode": "council",
+        "status": "completed",
+        "partial": true,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [
+          "codex"
+        ],
+        "critique_attempts": 3,
+        "critique_replies": 2,
+        "failed_turns": [
+          {
+            "participant_id": "codex",
+            "phase": "independent",
+            "round": 1
+          },
+          {
+            "participant_id": "codex",
+            "phase": "debate",
+            "round": 1
+          }
+        ],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": null
+      },
+      "critique": {
+        "schema_version": 1,
+        "id": "example-chat-critique",
+        "mode": "council",
+        "status": "completed",
+        "partial": false,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 0,
+        "failed_turns": [
+          {
+            "participant_id": "gemini",
+            "phase": "debate",
+            "round": 1
+          },
+          {
+            "participant_id": "codex",
+            "phase": "debate",
+            "round": 1
+          },
+          {
+            "participant_id": "claude",
+            "phase": "debate",
+            "round": 1
+          }
+        ],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": null
+      },
+      "synthesis": {
+        "schema_version": 1,
+        "id": "example-chat-synthesis",
+        "mode": "council",
+        "status": "completed",
+        "partial": true,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 3,
+        "failed_turns": [],
+        "synthesis_failed": true,
+        "budget_reached": false,
+        "conclusion": null
+      }
+    }
+  },
+  {
+    "title": "Four-day workweek",
+    "question": "Should our support team try a four-day week?",
+    "turns": [
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "phase": "independent",
+        "text": "Try closing on Fridays. A shared day off would make it easier for everyone to disconnect."
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "phase": "independent",
+        "text": "Friday accounts for one in five support requests. Who will answer them if everyone is away?"
+      },
+      {
+        "id": "claude",
+        "name": "Claude",
+        "phase": "independent",
+        "text": "Test a shorter week for a month. Track overtime so we don’t squeeze five days of work into four."
+      },
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "phase": "debate",
+        "text": "I’d stagger days off instead. That keeps the help desk open without cutting anyone’s time off."
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "phase": "debate",
+        "text": "Rotate Friday coverage and measure how long customers wait for a first reply."
+      },
+      {
+        "id": "claude",
+        "name": "Claude",
+        "phase": "debate",
+        "text": "A month may miss busy periods. Include the end of a quarter before making it permanent."
+      }
+    ],
+    "results": {
+      "complete": {
+        "schema_version": 1,
+        "id": "example-week-complete",
+        "mode": "council",
+        "status": "completed",
+        "partial": false,
+        "review_complete": true,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 3,
+        "failed_turns": [],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": {
+          "moderator_id": "claude",
+          "moderator_name": "Claude",
+          "summary": "A shared day off would leave Friday support requests unanswered.",
+          "conclusion": "Pilot a four-day week with rotating Friday coverage.",
+          "agreements": [
+            "Keep support open on weekdays and track overtime."
+          ],
+          "disagreements": [
+            "Is a month enough, or should the trial include a quarter end?"
+          ],
+          "action_items": [
+            "Schedule Friday coverage.",
+            "Compare response times and overtime with the previous month."
+          ]
+        }
+      },
+      "missing": {
+        "schema_version": 1,
+        "id": "example-week-missing",
+        "mode": "council",
+        "status": "completed",
+        "partial": true,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [
+          "codex"
+        ],
+        "critique_attempts": 3,
+        "critique_replies": 2,
+        "failed_turns": [
+          {
+            "participant_id": "codex",
+            "phase": "independent",
+            "round": 1
+          },
+          {
+            "participant_id": "codex",
+            "phase": "debate",
+            "round": 1
+          }
+        ],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": null
+      },
+      "critique": {
+        "schema_version": 1,
+        "id": "example-week-critique",
+        "mode": "council",
+        "status": "completed",
+        "partial": false,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 0,
+        "failed_turns": [
+          {
+            "participant_id": "gemini",
+            "phase": "debate",
+            "round": 1
+          },
+          {
+            "participant_id": "codex",
+            "phase": "debate",
+            "round": 1
+          },
+          {
+            "participant_id": "claude",
+            "phase": "debate",
+            "round": 1
+          }
+        ],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": null
+      },
+      "synthesis": {
+        "schema_version": 1,
+        "id": "example-week-synthesis",
+        "mode": "council",
+        "status": "completed",
+        "partial": true,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 3,
+        "failed_turns": [],
+        "synthesis_failed": true,
+        "budget_reached": false,
+        "conclusion": null
+      }
+    }
+  }
+]
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const sessions = JSON.parse($("sessions").textContent);
+const stages = Array.from(document.querySelectorAll(".tabs button"));
+const scenarios = {
+  complete: ["Full council", "All three models respond", 0],
+  missing: ["Missing reviewer", "Codex is unavailable", 0],
+  critique: ["Failed critique", "No peer reviews arrive", 1],
+  synthesis: ["No synthesis", "The moderator times out", 2]
+};
+let scenario = "complete";
+let stage = 0;
+let timer = null;
+const elements = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+function icon(name, cls = "icon") {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  svg.setAttribute("class", cls);
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", "#" + name);
+  svg.append(use);
+  return svg;
+}
+function showSummary(result) {
+  const block = elements("div", "", result.review_complete ? "summary" : "summary incomplete");
+  function entry(name, value, symbol) {
+    const item = elements("div"), heading = elements("h3");
+    heading.append(icon(symbol), name);
+    item.append(heading, elements("p", value));
+    block.append(item);
+  }
+  if (result.review_complete) {
+    const c = result.conclusion;
+    entry("Recommendation", c.conclusion, "tick");
+    entry("Open disagreement", c.disagreements.join(" "), "alert");
+    entry("Next steps", c.action_items.join(" "), "topic");
+  } else {
+    const reason = {
+      missing: "Codex missed both rounds. Two reviewers answered.",
+      critique: "All three answered independently, but nobody completed the critique.",
+      synthesis: "The moderator could not write a final report."
+    }[scenario];
+    entry("No recommendation", reason + " The agent receives a null conclusion.", "alert");
+    entry("What remains", "You can still inspect the individual opinions" +
+      (result.critique_replies ? " and critiques." : ".") + " The review is incomplete even though the session ended.", "book");
+    entry("What an agent should do", scenario === "synthesis"
+      ? "Ask before retrying just the synthesis. The existing replies can be reused."
+      : "Report the gap. Ask before spending more calls on another review.", "arrow");
+  }
+  $("speeches").append(block);
+}
+function display(index) {
+  stage = index;
+  const session = sessions[$("topicSelect").selectedIndex];
+  const result = session.results[scenario];
+  const total = result.participant_ids.length;
+  const replies = total - result.missing_participant_ids.length;
+  $("question").textContent = session.question;
+  $("coverage").textContent = replies + "/" + total + " reviewers · " +
+    result.critique_replies + "/" + result.critique_attempts + " critiques";
+  const status = $("status");
+  status.classList.toggle("warn", !result.review_complete);
+  status.replaceChildren(icon(result.review_complete ? "tick" : "alert"),
+    result.review_complete ? "Complete" : "Incomplete");
+  stages.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === stage)));
+  $("next").querySelector("span").textContent = ["View critique","View verdict","Inspect JSON","Back to opinions"][stage];
+  $("jsonView").hidden = stage !== 3;
+  $("speeches").hidden = stage === 3;
+  $("speeches").replaceChildren();
+  $("payload").textContent = JSON.stringify(result, null, 2);
+  $("payload").scrollTop = 0;
+  if (stage === 2) showSummary(result);
+  if (stage >= 2) return;
+  const phase = stage === 0 ? "independent" : "debate";
+  for (const turn of session.turns.filter(t => t.phase === phase)) {
+    const row = elements("article", "", "speech");
+    const missed = result.failed_turns.some(t => t.participant_id === turn.id && t.phase === phase);
+    const body = elements("div");
+    body.append(elements("h3", turn.name), missed ?
+      elements("p", stage ? "No critique received." : "No reply received.", "unavailable") :
+      elements("p", turn.text));
+    row.append(icon(turn.id, "avatar"), body);
+    $("speeches").append(row);
+  }
+}
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  document.body.classList.remove("playing");
+  $("play").replaceChildren(icon("playIcon"), "Play debate");
+}
+function choose(key) {
+  stop();
+  scenario = key;
+  $("scenarioSelect").value = key;
+  $("options").querySelector('input[value="' + key + '"]').checked = true;
+  display(scenarios[key][2]);
+}
+sessions.forEach((s,i) => $("topicSelect").add(new Option(s.title, i)));
+for (const [key, [title, detail]] of Object.entries(scenarios)) {
+  const label = elements("label", "", "option");
+  const radio = elements("input");
+  radio.type = "radio";
+  radio.name = "scenario";
+  radio.value = key;
+  radio.onchange = () => choose(key);
+  const caption = elements("span", title);
+  caption.append(elements("small", detail));
+  label.append(radio, caption);
+  $("options").append(label);
+  $("scenarioSelect").add(new Option(title, key));
+}
+$("scenarioSelect").onchange = e => choose(e.target.value);
+$("topicSelect").onchange = () => choose(scenario);
+stages.forEach((b, i) => b.onclick = () => { stop(); display(i); });
+$("next").onclick = () => { stop(); display((stage + 1) % stages.length); };
+$("play").onclick = () => {
+  if (timer !== null) return stop();
+  document.body.classList.add("playing");
+  display(0);
+  $("play").replaceChildren(icon("pause"), "Stop replay");
+  timer = setInterval(() => {
+    display(stage + 1);
+    if (stage === 2) stop();
+  }, 6500);
+};
+const integration = $("prompt").value;
+function draftQuestion() {
+  const question = $("own").value.trim();
+  $("copyPrompt").disabled = !question;
+  $("prompt").value = question ? "Use https://github.com/Marcobm1/townhall for a one-off, read-only review. " +
+    "Use only the question below. Check for at least two available reviewers and stay within my approved permissions and budget. " +
+    "If you need extra permission, show me the recipients and call count first. Report missing replies or failed critiques. " +
+    "For a complete review, give me the recommendation, the strongest objection and a check I can run. " +
+    "Do not edit files or act on the advice.\n\n" + question : "";
+}
+function openGuide(custom) {
+  stop();
+  $("guideTitle").textContent = custom ? "Ask your own question" : "Integrate Town Hall";
+  $("guideIntro").hidden = custom;
+  $("draft").hidden = !custom;
+  $("copyPrompt").disabled = false;
+  $("prompt").value = integration;
+  $("prompt").rows = custom ? 5 : 8;
+  if (custom) draftQuestion();
+  $("guide").showModal();
+  if (custom) $("own").focus();
+}
+$("own").oninput = draftQuestion;
+$("agent").onclick = () => openGuide(true);
+$("integrate").onclick = () => openGuide(false);
+$("close").onclick = () => $("guide").close();
+function enableCopy(button, target) {
+  const label = button.querySelector("span"), initial = label.textContent;
+  let reset;
+  button.onclick = async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(target.value || target.textContent);
+      label.textContent = "Copied";
+    } catch {
+      target.focus();
+      if (target.select) target.select();
+      else getSelection().selectAllChildren(target);
+      label.textContent = "Select Copy";
+    }
+    reset = setTimeout(() => { label.textContent = initial; }, 2200);
+  };
+}
+enableCopy($("copyJson"), $("payload"));
+enableCopy($("copyPrompt"), $("prompt"));
+enableCopy($("copyCommand"), $("command"));
+function updatePlan() {
+  const moderator = $("moderator"), preferred = moderator.value;
+  const ids = [], flags = [];
+  let issue = "";
+  moderator.replaceChildren();
+  for (const seat of $("seats").querySelectorAll("label")) {
+    const box = seat.querySelector("input"), input = seat.nextElementSibling;
+    input.disabled = !box.checked;
+    if (!box.checked) continue;
+    const id = box.value, model = input.value.trim();
+    ids.push(id);
+    moderator.add(new Option(seat.textContent, id));
+    if (id === "opencode" && !/^[^/]+\/.+/.test(model)) issue = "Enter an OpenCode model ID, including the provider.";
+    if (model) {
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/+-]{0,199}$/.test(model)) issue = "Check the model ID for " + seat.textContent + ".";
+      flags.push("--" + id + "-model", model);
+    }
+  }
+  if (ids.includes(preferred)) moderator.value = preferred;
+  if (ids.length < 2) issue = "Select at least two reviewers.";
+  const rounds = Number($("rounds").value), n = ids.length, critiques = n * rounds;
+  $("planTotal").classList.toggle("invalid", !!issue);
+  $("planTotal").textContent = issue || (n + critiques + 1) + " calls in a full run · " + n +
+    " openings + " + critiques + " critiques + 1 synthesis. No guest.";
+  $("copyCommand").disabled = !!issue;
+  $("command").hidden = !!issue;
+  $("command").textContent = issue ? "" : [
+    'python -m townhall.cli run "Your question" --dry-run --participants', ids.join(","),
+    "--moderator", moderator.value, "--rounds", rounds, "--lang en", ...flags
+  ].join(" ");
+}
+$("seats").oninput = $("rounds").onchange = updatePlan;
+$("moderator").onchange = updatePlan;
+$("plan").onclick = () => { stop(); updatePlan(); $("planner").showModal(); };
+$("closePlan").onclick = () => $("planner").close();
+choose("complete");
+</script>
+</body>
+</html>

@@ -20,6 +20,9 @@ townhall = "townhall.cli:main"
 [tool.setuptools]
 packages = ["townhall"]
 
+[tool.setuptools.package-data]
+townhall = ["playground.html"]
+
 [tool.ruff]
 target-version = "py311"
 

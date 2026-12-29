@@ -31,8 +31,19 @@ tool access in the client. A custom adapter can implement
   honor `request.cancel_event` to stop early.
 - **Results.** A session can be `completed` and still be `partial`. Check
   `missing_participant_ids` and `synthesis_failed` to explain gaps.
+  Use [`record.review_result()`](integrate.md#compact-result-v1) for the stricter
+  display rule shared by consumers and standalone reports. It also checks
+  failed critiques and budget stops without changing recovery semantics.
   The host retains control of approvals and execution.
+- **Planning.** `estimate_calls(config)` counts adapter turns before dispatch.
+  The engine and planner share guest eligibility and the retry cap. CLI and
+  local form previews use the same participant IDs and executable checks.
+  Explicit CLI selections and the local form opt out of implicit guests.
+  A local tool may make multiple provider requests in one turn, so only
+  the call count and time budgets are advertised. See the [examples](integrate.md#before-a-live-review).
 - **Storage.** By default the library returns a `SessionRecord` in memory.
+  The standalone server saves the final record before sending a terminal
+  event so an immediate browser refresh can read the result.
   For [recovery](team-roadmap.md#recovery-contract), pass a `TownHallStore`
   as `checkpoints` and call `store.save(record)` when the session ends.
 
@@ -51,7 +62,12 @@ tool access in the client. A custom adapter can implement
    - *Design (Phase 2):* When targeting a git repository, real CLI adapters run
      against a **disposable `git worktree`** checked out at `HEAD` and removed
      when the session ends. This gives ordinary checkout edits a disposable
-     destination. The CLI's own sandbox or host isolation must enforce access
+     destination. For a supplied workspace, the engine refuses a run before
+     any model call if an adapter requires isolation and the checkout is
+     unavailable. This includes the Gemini CLI and any eligible guest using
+     such an adapter. Custom edit-capable adapters must set
+     `requires_isolated_workspace = True`. Direct adapter callers must
+     enforce isolation themselves. The CLI's own sandbox or host isolation must enforce access
      outside the checkout. See the [HU-04 findings](hu-04-audit.md).
 3. **Runaway quota and wall-clock cost:**
    - *Failure:* Open-ended debates burn 5-hour quota windows and stall when one

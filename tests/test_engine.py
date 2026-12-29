@@ -222,6 +222,7 @@ def test_guest_pool_deduplicates_core_models_and_falls_back_on_region_error():
     assert rec.guest_selection is not None
     assert rec.guest_selection.chosen_model == "opencode-go/gemini-4-argon"
     assert rec.guest_selection.method.endswith("_fallback")
+    assert rec.review_result()["review_complete"]
     assert "opencode-go/gemini-4-argon" in debate_models
     assert "opencode-go/deepseek-v4-pro" not in debate_models
 

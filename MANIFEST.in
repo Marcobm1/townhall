@@ -1,3 +1,8 @@
 include CHANGELOG.md
 include SECURITY.md
 include docs/release.md
+include docs/integrate.md
+include examples/build_playground.py
+include tests/check_wheel.py
+include examples/python/ask_council.py
+include examples/node/ask-council.mjs

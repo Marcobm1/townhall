@@ -31,9 +31,15 @@ asks for or stores their credentials. Check what it finds before a live run:
 ```bash
 townhall adapters                  # which CLIs are on PATH
 townhall doctor --workspace .      # CLI versions and Git status, no model call
+townhall doctor --participants codex,claude --json  # tools and expected calls
 ```
 
 ## 2. Demo without models or network
+
+The [public demo](https://marcobm1.github.io/townhall/) and the packaged
+`playground.html` contain the same scripted sessions. Pages serves static
+files only. See [publishing the playground](integrate.md#maintaining-the-playground)
+for the separate update and rollback process.
 
 ```bash
 townhall demo
@@ -76,10 +82,12 @@ and git repositories are also copied into a disposable detached worktree.
 
 What the CLI does to warn you:
 
-- `townhall run` prints a **warning** when a workspace is given but is not
-  isolated: a folder that is not a git repository, a repository without a
-  commit, or `--no-worktree`. Read-only flags still apply, but `agy` could
-  change files there. Use a git repository, or leave `gemini` out of such runs.
+- `townhall run` warns when a supplied workspace lacks a disposable checkout.
+  The engine blocks the entire session before voting or model calls if a
+  selected adapter requires isolation, including the default `agy` adapter.
+  This includes non-Git folders, empty repositories, failed checkouts and
+  `--no-worktree`. Use a Git repository with a commit, omit the workspace
+  for a question, or supply strictly read-only adapters through Python.
 - `townhall serve --host <non-loopback>` prints a **warning**. The UI has no
   login: anyone who reaches the address can read saved sessions and start runs
   with your CLI logins. Keep the default `127.0.0.1`, or put it behind your own
@@ -103,7 +111,7 @@ environment, saved transcripts, and model quota.
 
 | Threat | Control | Test or evidence |
 | --- | --- | --- |
-| A model edits or deletes the owner's files | Read-only CLI flags; disposable git worktree; warning when not isolated | `tests/test_cli_adapters.py`, `tests/test_scheduler_web.py` |
+| A model edits or deletes the owner's files | Read-only flags, disposable worktree and pre-dispatch isolation check | `tests/test_cli_adapters.py`, `tests/test_integration.py` |
 | Host secrets leak to a CLI | `sanitize_env()` strips `BATON_*`, `TOWNHALL_*`, `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_PAT`, `ANTHROPIC_API_KEY`, `OPENCODE_PERMISSION`; `doctor` passes only startup variables | `tests/test_cli_adapters.py`, `tests/test_doctor.py` |
 | Prompt injection in workspace files or model output | Model output is data: strict JSON validation for leads and reviewers, authoritative IDs and epochs bound outside model JSON, fail-closed on invalid output | `tests/test_workflow_lead.py`, `tests/test_workflow_review.py` |
 | A model claims success without doing the work | Host-resolved evidence and reviewer independence (AI-02) | `tests/test_workflow_review.py` |
@@ -147,8 +155,10 @@ The model CLIs are installed separately under their own terms.
 
 ## 8. Continuous integration and release checklist
 
-CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`:
-tests on Ubuntu and Windows, and `ruff` on Ubuntu. The workflow has
+CI (`.github/workflows/ci.yml`) runs tests on Ubuntu and Windows with Python
+3.13 and on Ubuntu with 3.11 for every pull request and push to `main`.
+It verifies the embedded playground data, builds and tests the wheel with
+Python and Node consumers and runs `ruff` on Ubuntu. The workflow has
 `permissions: {}` at the top, `contents: read` per job, and only
 `actions/checkout` and `actions/setup-python` pinned to full commit SHAs.
 

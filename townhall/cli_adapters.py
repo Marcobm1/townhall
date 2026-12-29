@@ -485,6 +485,8 @@ class GeminiCLIAdapter:
     when inspecting git repositories so any accidental write is discarded.
     """
 
+    requires_isolated_workspace = True
+
     def __init__(self, binary: str | Sequence[str] | None = None):
         self._binary = binary
 

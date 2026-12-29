@@ -21,12 +21,14 @@ import time
 import urllib.parse
 import uuid
 from dataclasses import dataclass, field
+from importlib.resources import files
 from typing import Any
 
 from .adapter import DemoAdapter, ParticipantAdapter
 from .cli_adapters import build_default_adapters, discover_adapters
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent, SessionRecord
+from .planning import SPEAKERS, detected, preview, select_participants
 from .scheduler import TownHallScheduler
 from .store import TownHallStore, render_markdown
 
@@ -159,16 +161,29 @@ class TownHallRuntime:
             self._active[sid] = run
 
         def _worker() -> None:
+            # A terminal event makes browsers immediately reload the stored record.
+            terminal: SessionEvent | None = None
+
+            def progress(event: SessionEvent) -> None:
+                nonlocal terminal
+                if event.type in ("session_completed", "session_cancelled", "session_failed"):
+                    terminal = event
+                else:
+                    run.push(event)
+
             try:
-                engine = TownHallEngine(self.adapter, on_event=run.push, checkpoints=self.store)
+                engine = TownHallEngine(self.adapter, on_event=progress, checkpoints=self.store)
                 rec = engine.run(config, session_id=sid, cancel_event=run.cancel_event)
                 self.store.save(rec)
+                if terminal is not None:
+                    run.push(terminal)
             except Exception as exc:
                 failed = self.store.get(sid) or stub
                 failed.status = "failed"
                 failed.error = str(exc) or exc.__class__.__name__
                 failed.finished_at = time.time()
                 self.store.save(failed)
+                run.push(SessionEvent("session_failed", sid, time.time()))
             finally:
                 run.mark_done()
 
@@ -253,15 +268,82 @@ def _status_class(status: str) -> str:
     return {"completed": "ok", "running": "warn", "cancelled": "bad", "failed": "bad"}.get(status, "")
 
 
+def _speaker_controls(adapters: dict[str, str | None]) -> str:
+    rows = ["<p>Elige al menos dos participantes. No se añadirá ningún invitado.</p>"]
+    selected = 0
+    for key, (name, provider) in SPEAKERS.items():
+        available = detected(adapters.get(provider))
+        checked = available and selected < 2 and key != "opencode"
+        selected += int(checked)
+        hint = "proveedor/modelo" if key == "opencode" else "Modelo predeterminado"
+        rows.append(
+            f"<div class='row'><label><input type='checkbox' name='seat_{key}' "
+            f"{'checked' if checked else ''} {'' if available else 'disabled'}> {name}"
+            f"{'' if available else ' · no detectado'}</label>"
+            f"<input type='text' name='model_{key}' aria-label='Modelo de {name}' "
+            f"placeholder='{hint}' {'' if available else 'disabled'}></div>"
+        )
+    return "".join(rows)
+
+
+def _plan_session(form: dict[str, str]) -> tuple[SessionConfig, dict]:
+    ids = [key for key in SPEAKERS if form.get(f"seat_{key}")]
+    models = {key: form.get(f"model_{key}", "").strip() for key in ids}
+    people = select_participants(ids, models)
+    seconds = float(form.get("max_seconds") or 600)
+    if not 10 <= seconds <= 3600:
+        raise ValueError("El límite debe estar entre 10 y 3600 segundos.")
+    cfg = SessionConfig(
+        topic=form.get("topic", "").strip(), participants=people, mode=form.get("mode") or "council",
+        workspace=form.get("workspace", "").strip(), require_isolated_workspace=True,
+        debate_rounds=int(form.get("rounds") or 1), max_duration_seconds=seconds,
+        moderator_id=form.get("moderator") or ids[0],
+    )
+    return cfg, preview(cfg, discover_adapters(), source="form")
+
+
+def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict) -> bytes:
+    ws, calls = plan["workspace"], plan["calls"]
+    fields = {
+        "csrf": rt.csrf_token, "topic": cfg.topic, "mode": cfg.mode, "workspace": cfg.workspace,
+        "rounds": str(cfg.debate_rounds), "max_seconds": str(cfg.max_duration_seconds),
+        "moderator": cfg.moderator_id, "commit": ws.get("commit", ""),
+    }
+    recipients = []
+    for p in cfg.participants:
+        fields[f"seat_{p.id}"] = "on"
+        fields[f"model_{p.id}"] = p.model
+        role = " · moderador preferido" if p.id == cfg.moderator_id else ""
+        recipients.append(f"<li>{_esc(p.name)} · {_esc(p.model or 'modelo predeterminado')}{role}</li>")
+    hidden = "".join(f"<input type='hidden' name='{k}' value='{_esc(v)}'>" for k, v in fields.items())
+    source = "Solo la pregunta."
+    if cfg.workspace:
+        source = (f"Pregunta y copia de <code>{_esc(cfg.workspace)}</code> en "
+                  f"<code>{_esc(ws['commit'])}</code> ({_esc(ws['working_tree'])}). "
+                  "Se excluyen los cambios sin confirmar.")
+    body = f"""
+    <section class='card'>
+      <h1>Antes de llamar a los modelos</h1>
+      <pre>{_esc(cfg.topic)}</pre><p>{source}</p>
+      <ul>{''.join(recipients)}</ul>
+      <p><strong>Hasta {calls['maximum']} llamadas</strong> · {calls['independent']} respuestas iniciales,
+       {calls['debate']} críticas, {calls['open_floor']} turnos abiertos y una síntesis. Sin invitado.</p>
+      <p>Debate de hasta {cfg.max_duration_seconds:g} s y otros {cfg.turn_timeout_seconds:g} s para la síntesis.
+       Se guardará la transcripción en SQLite. El precio y los tokens dependen del proveedor.
+       Detectar una herramienta no verifica tu cuenta ni tu cuota.</p>
+      <form method='post' action='/sessions/start'>{hidden}
+        <button type='button' onclick='history.back()'>Editar</button>
+        <button type='submit' class='primary'>Enviar e iniciar el debate</button>
+      </form>
+    </section>"""
+    return _layout("Revisar sesión", body, mode_badge="live")
+
+
 def _render_home(rt: TownHallRuntime) -> bytes:
     csrf = _esc(rt.csrf_token)
     sessions = rt.store.list_sessions(limit=25)
     schedules = rt.store.list_schedules()
     adapters = {} if rt.demo else discover_adapters()
-    adapter_pills = " ".join(
-        f"<span class='pill {'ok' if path else ''}'>{_esc(name)}: {'ok' if path else '—'}</span>"
-        for name, path in adapters.items()
-    )
 
     sess_items = []
     for s in sessions:
@@ -306,21 +388,23 @@ def _render_home(rt: TownHallRuntime) -> bytes:
     )
 
     body = f"""
+<p><a class='btn' href='/playground'>Probar el consejo sin conexión a modelos →</a></p>
 <div class='grid-2'>
   <section class='card'>
     <h2>Nueva sesión de Town Hall</h2>
-    <form method='post' action='/sessions'>
+    <form method='post' action='{"/sessions" if rt.demo else "/sessions/preview"}'>
       <input type='hidden' name='csrf' value='{csrf}'>
       <label for='topic'>{"Título de la demo" if rt.demo else "Pregunta o tarea de revisión"}</label>
       <textarea id='topic' name='topic' required placeholder='¿Qué pruebas faltan antes de publicar esta versión?'>{_esc(DemoAdapter.SAMPLE_TOPIC) if rt.demo else ""}</textarea>
       {"<p class='muted'>La demo usa respuestas de ejemplo en inglés. Cambiar el título no cambia el debate.</p>" if rt.demo else ""}
       <label for='workspace'>Repositorio Git local (opcional)</label>
       <input id='workspace' name='workspace' type='text' placeholder='/ruta/al/proyecto' {"disabled" if rt.demo else ""}>
+      {"" if rt.demo else _speaker_controls(adapters)}
       <div class='row'>
         <div>
           <label for='mode'>Modo</label>
           <select id='mode' name='mode'>
-            <option value='council'>Consejo con invitado</option>
+            <option value='council'>{"Consejo con invitado" if rt.demo else "Consejo"}</option>
             <option value='open_floor'>Debate por turnos</option>
           </select>
         </div>
@@ -335,15 +419,16 @@ def _render_home(rt: TownHallRuntime) -> bytes:
         <div>
           <label for='moderator'>Moderador</label>
           <select id='moderator' name='moderator'>
+            {"" if rt.demo else "<option value=''>Primer participante</option>"}
             <option value='claude'>Claude</option>
             <option value='gemini'>Gemini</option>
             <option value='codex'>Codex</option>
+            {"" if rt.demo else "<option value='opencode'>OpenCode</option>"}
           </select>
         </div>
       </div>
       <div style='margin-top:1rem;display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap'>
-        <div>{adapter_pills}</div>
-        <button type='submit' class='primary'>Iniciar Town Hall</button>
+        <button type='submit' class='primary'>{"Iniciar Town Hall" if rt.demo else "Revisar antes de enviar"}</button>
       </div>
     </form>
   </section>
@@ -414,8 +499,31 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
             "{es.close();location.reload();}};})();</script></section>"
         )
 
+    result = rec.review_result()
+    missing = result["missing_participant_ids"]
+    total = len(rec.participants)
+    coverage = f"Participantes con respuesta: {total - len(missing)}/{total}"
+    if result["critique_attempts"]:
+        coverage += f" · Críticas: {result['critique_replies']}/{result['critique_attempts']}"
     concl_html = ""
-    if rec.conclusion:
+    if not result["review_complete"] and rec.status != "running":
+        notes = []
+        if rec.status == "failed" and rec.error:
+            notes.append(rec.error)
+        if missing:
+            notes.append("Sin respuesta: " + ", ".join(missing))
+        if result["failed_turns"]:
+            notes.append("Turnos fallidos: " + ", ".join(
+                f"{t['participant_id']} ({t['phase']} #{t['round']})" for t in result["failed_turns"]
+            ))
+        if rec.synthesis_failed:
+            notes.append("Falló la síntesis del moderador.")
+        concl_html = (
+            "<section class='card'><h2>Revisión incompleta</h2>"
+            + "".join(f"<p>{_esc(note)}</p>" for note in notes)
+            + "<p>Consulta las respuestas individuales en la conversación.</p></section>"
+        )
+    elif rec.conclusion:
         c = rec.conclusion
         ag = "".join(f"<li>{_esc(x)}</li>" for x in c.agreements)
         dis = "".join(f"<li>{_esc(x)}</li>" for x in c.disagreements)
@@ -451,9 +559,9 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
 
     turns_html = []
     for t in rec.turns:
-        if t.phase == "vote_guest" or (t.phase == "synthesis" and rec.conclusion is not None):
+        if t.phase == "vote_guest" or (t.phase == "synthesis" and result["review_complete"]):
             continue
-        body_txt = f"Error: {t.error}" if t.error else t.content
+        body_txt = t.content if t.ok else f"Error: {t.error or 'Respuesta vacía o inválida'}"
         turns_html.append(
             "<details open>"
             f"<summary>[{_esc(t.phase)} · ronda {t.round_num}] {_esc(t.participant_name)} "
@@ -475,6 +583,7 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
     <div class='muted'>
       <span class='pill {_status_class(rec.status)}'>{_esc(rec.status)}</span>{budget_pill}
       · {_esc(rec.mode)} · {_esc(_fmt_time(rec.started_at))} · {parts}
+      <div>{coverage}</div>
     </div>
   </div>
   <div class='row' style='flex:0'>
@@ -543,6 +652,10 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                 return
             if path == "/":
                 self._send_bytes(200, _render_home(runtime), "text/html; charset=utf-8")
+                return
+            if path == "/playground":
+                page = files("townhall").joinpath("playground.html").read_bytes()
+                self._send_bytes(200, page, "text/html; charset=utf-8")
                 return
             if path == "/api/sessions":
                 self._send_json(200, {"sessions": runtime.store.list_sessions(limit=50)})
@@ -622,6 +735,23 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
             form = self._read_form()
             if not self._check_csrf(form):
                 self._send_json(403, {"error": "invalid csrf token"})
+                return
+
+            if not runtime.demo and path in ("/sessions/preview", "/sessions/start"):
+                try:
+                    cfg, plan = _plan_session(form)
+                    if not plan["ready"]:
+                        raise ValueError(" ".join(plan["issues"]))
+                    if path == "/sessions/preview":
+                        self._send_bytes(200, _render_preview(runtime, cfg, plan), "text/html; charset=utf-8")
+                        return
+                    if form.get("commit") != plan["workspace"].get("commit", ""):
+                        raise ValueError("El repositorio ha cambiado. Revisa la sesión otra vez.")
+                except ValueError as exc:
+                    body = f"<section class='card'><p>{_esc(exc)}</p><button onclick='history.back()'>Editar</button></section>"
+                    self._send_bytes(400, _layout("Revisar sesión", body), "text/html; charset=utf-8")
+                    return
+                self._redirect(f"/sessions/{runtime.start_session(cfg)}")
                 return
 
             if path == "/sessions":

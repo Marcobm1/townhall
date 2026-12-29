@@ -16,7 +16,9 @@ Only the latest released version receives security fixes.
 
 Town Hall asks participants to review without editing. For repositories with
 a commit, the default review runs in a disposable Git worktree. Some tools,
-including `agy`, can write files. The worktree keeps ordinary edits separate
+including `agy`, can write files. When a workspace is requested, the engine
+refuses to dispatch if a selected adapter requires isolation and the worktree
+is unavailable. The worktree keeps ordinary edits separate
 from your checkout but does not restrict access to the rest of the machine.
 
 Town Hall filters [specific environment variables](docs/release.md#6-secrets)

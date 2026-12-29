@@ -125,6 +125,14 @@ class TownHallEngine:
             # Observers must never crash a deliberation.
             pass
 
+    def _requires_isolation(self, participant: Participant) -> bool:
+        try:
+            adapter = self._adapter_for(participant)
+        except KeyError:
+            # Missing adapters produce failed turns without starting a process.
+            return False
+        return getattr(adapter, "requires_isolated_workspace", False)
+
     @staticmethod
     def _key(turn: TurnResult) -> tuple[str, int, str, str]:
         return turn.phase, turn.round_num, turn.participant_id, turn.model
@@ -305,10 +313,7 @@ class TownHallEngine:
         deadline = start_mono + config.max_duration_seconds
 
         participants = list(config.participants)
-        core_models_lower = {p.model.strip().casefold() for p in participants if p.model.strip()}
-        effective_guest_pool = [
-            m for m in config.guest_pool if m.strip() and m.strip().casefold() not in core_models_lower
-        ]
+        effective_guest_pool = config.eligible_guests
 
         record = SessionRecord(
             id=sid,
@@ -349,6 +354,21 @@ class TownHallEngine:
             record.finished_at = time.time()
             self._emit(sid, "session_cancelled")
             return record
+
+        # Check before voting or parallel calls. Guest adapter lookup uses ID
+        # and provider, which are the same for every eligible guest model.
+        if cancel.is_set():
+            return mark_cancelled()
+        if config.workspace and not workspace_isolated:
+            seats = list(participants)
+            if effective_guest_pool:
+                seats.append(_make_guest_participant(effective_guest_pool[0], config.guest_provider))
+            if config.require_isolated_workspace or any(self._requires_isolation(p) for p in seats):
+                record.status = "failed"
+                record.error = "This review requires a disposable Git worktree. No models were called."
+                record.finished_at = time.time()
+                self._emit(sid, "session_failed", error=record.error)
+                return record
 
         # -------------------------------------------- Phase 0: Consensus guest
         guest_candidates: list[str] = []
