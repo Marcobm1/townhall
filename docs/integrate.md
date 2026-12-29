@@ -12,9 +12,11 @@ scripted follow-ups, including questions about privacy, cost and testing.
 **Review a repo** loads a fictional checkout. **Examples** lets
 you remove a reviewer, lose a critique round or interrupt synthesis. Compare
 **Verdict** and **JSON**. **Try your own question** prepares text locally for
-your agent. It never submits that text. **Plan a run** lets you select
-reviewers and copy a dry run for a local checkout. Only a local command
-can check which tools are installed.
+your agent. It never submits that text. **Models → Plan a local run**
+copies the selected reviewers into a dry run builder. **Apply & replay**
+starts a new simulation. Custom groups get scripted turns and follow-ups.
+The conclusion and failure scenarios belong to the three original reviewers.
+**Original example JSON** always opens the corresponding engine fixture.
 
 For a real engine run with scripted replies, use a fresh Python 3.11+ virtual
 environment. From this checkout run the following commands. Installation may
@@ -186,12 +188,24 @@ review any database or exports under the host's retention policy.
 ## Live rooms
 
 The [local server](../README.md#join-a-live-debate) runs a separate room per
-manual session. Each avatar follows a participant. Select it to pin the
+manual session. Use **Foro** to read the thread or **Estudio** to compare
+the latest answer per reviewer. In **Plaza**, select an avatar to pin the
 central caption, then select **Seguir a todos** to follow all speakers.
 The transcript shows concurrent replies even while one is pinned. Until a
 turn finishes its text is provisional. The final report uses completed
 turns and the same incomplete-review checks as other clients.
 
+- The setup form detects executables locally. Codex uses the account configured
+  in the Codex CLI, including an existing ChatGPT login. Selecting its seat
+  does not add another ChatGPT participant. Claude Code and Gemini via
+  `agy` also accept an optional model ID. The local OpenCode picker sends
+  a CSRF-protected `POST /api/models/opencode` on demand. The server runs
+  the detected binary with the fixed argument `models` and a 20-second
+  timeout, then returns validated IDs. The CLI may refresh its catalog.
+  You can enter an ID manually. Access, cost and quota depend on the provider.
+- A confirmed run keeps its model IDs. **Nuevo debate** prepares a new
+  selection. The URL fragments `#forum`, `#studio` and `#plaza` only change
+  the [reading view](room-design.md). The event stream and draft stay open.
 - A browser subscribes to `GET /api/sessions/{id}/events`. Event IDs start
   at 1. Reconnect with `Last-Event-ID` to skip earlier events. Reloading the
   room replays its events while the server is running.

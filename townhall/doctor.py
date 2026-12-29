@@ -7,14 +7,14 @@ from pathlib import Path
 from .cli_adapters import discover_adapters, strip_ansi
 
 
-def _probe(command: list[str]) -> subprocess.CompletedProcess[str]:
-    # Version and Git probes need process startup settings, not provider credentials.
+def _probe(command: list[str], *, timeout: int = 5) -> subprocess.CompletedProcess[str]:
+    # CLI probes need process startup settings, not provider credentials.
     keys = ("PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP",
             "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")
     env = {key: os.environ[key] for key in keys if key in os.environ}
     return subprocess.run(
         command, env={**env, "LC_ALL": "C"}, stdin=subprocess.DEVNULL,
-        capture_output=True, encoding="utf-8", errors="replace", timeout=5,
+        capture_output=True, encoding="utf-8", errors="replace", timeout=timeout,
     )
 
 

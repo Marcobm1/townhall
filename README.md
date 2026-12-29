@@ -13,10 +13,16 @@ disagreements. The full transcript shows who changed their mind and why.
 [Give your agent a task](#give-your-agent-a-task) ·
 [Integrate in Python or Node](docs/integrate.md)
 
-Watch the speakers, open the transcript and type a follow-up. Try
+Choose a reading view. [Forum](https://marcobm1.github.io/townhall/#forum)
+keeps the conversation in order, [Studio](https://marcobm1.github.io/townhall/#studio)
+compares the latest replies and [Plaza](https://marcobm1.github.io/townhall/#plaza)
+lets you follow a speaker. Switch views while typing a follow-up. The same
+discussion keeps running.
+
+Select two to four voices under **Models** and click **Apply & replay**. Try
 **Review a repo** to debate a double-click bug in the fictional
-`sample/cart` checkout. **Examples** shows incomplete reviews and the JSON
-your app would receive. **Plan a run** counts calls and builds a local check.
+`sample/cart` checkout. **Examples** shows the original three-reviewer
+results and JSON. **Plan a local run** counts calls and builds a local check.
 The [offline HTML](townhall/playground.html) and GitHub Pages both use
 scripted replies. Your text stays in the page.
 
@@ -29,12 +35,15 @@ python -m townhall.cli serve
 ```
 
 1. Open <http://127.0.0.1:8765>, enter your question and choose two or more
-   installed reviewers. The local interface is in Spanish.
+   installed reviewers under **Modelos**. The local interface is in Spanish.
+   Codex, Claude Code and Gemini via `agy` can use their CLI defaults or
+   an explicit model ID. For OpenCode, choose **Cargar modelos de OpenCode**
+   or enter `provider/model`. Detection does not verify account access or quota.
 2. Optionally select a folder or click **Cargar mis repositorios de GitHub**.
    The latter uses an existing GitHub CLI login on your machine. Check the
    default branch, exact commit and visibility before sharing any code.
-3. Check the call limit and recipients, then confirm. Watch the transcript
-   or select a character to follow one reviewer. Type a comment and press
+3. Check the call limit and recipients, then confirm. Select **Foro**,
+   **Estudio** or **Plaza**. Type a comment and press
    Enter to redirect the discussion. Shift+Enter inserts a new line.
 
 Replies appear as the tool emits text. Some tools buffer a full answer.

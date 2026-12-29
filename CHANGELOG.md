@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Switch between [Forum, Studio and Plaza](docs/room-design.md) during a debate. Choose demo participants or select detected tools in the local sidebar, with optional OpenCode model discovery.
 - Follow individual speakers in a [live room](README.md#join-a-live-debate), send comments during discussion and optionally reserve bounded follow-up calls. Persist interventions and report which prompts received them.
 - Select owned GitHub repositories in the live loopback UI and confirm the exact revision and recipients before reviewing a temporary copy.
 - Replay three scripted debates and four outcomes in the [public playground](https://marcobm1.github.io/townhall/). Plan a run, copy a dry run command or download the [offline HTML](townhall/playground.html).
