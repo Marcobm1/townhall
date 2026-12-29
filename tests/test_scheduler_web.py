@@ -135,7 +135,9 @@ def test_live_form_previews_without_dispatch_and_rechecks_at_confirmation(tmp_pa
     thread.start()
     try:
         _, home, _ = _http_get(base)
-        assert "/sessions/preview" in home and "Gemini · no detectado" in home
+        assert "/sessions/preview" in home
+        assert re.search(r"name='seat_gemini'[^>]*\bdisabled\b", home)
+        assert "No detectado" in home and "name='model_gemini'" not in home
         url = f"{base}/sessions/preview"
         data = {"csrf": runtime.csrf_token, "topic": "Should we <test> 'this'?", "rounds": "1",
                 "seat_codex": "on", "seat_claude": "on", "model_codex": "example", "moderator": "claude"}

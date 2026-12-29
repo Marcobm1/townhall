@@ -15,6 +15,7 @@ Every CLI adapter:
 
 from __future__ import annotations
 
+import codecs
 import glob
 import json
 import os
@@ -28,7 +29,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Sequence
 
@@ -44,6 +45,9 @@ STRIPPED_ENV_VARS = frozenset({
     "GITHUB_TOKEN",
     "GH_TOKEN",
     "GITHUB_PAT",
+    "GH_CONFIG_DIR",
+    "GH_ENTERPRISE_TOKEN",
+    "GITHUB_ENTERPRISE_TOKEN",
     "OPENCODE_PERMISSION", # prevent overriding deny-first OpenCode rules
 })
 
@@ -226,6 +230,8 @@ def _exec_cli(
     *,
     stdin_text: str | None = None,
     extra_env: Mapping[str, str] | None = None,
+    on_line: Callable[[str], None] | None = None,
+    plain_text: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str] | None, float, str]:
     env = sanitize_env()
     if extra_env:
@@ -274,7 +280,20 @@ def _exec_cli(
         if stream is None:
             return
         try:
-            bucket.append(stream.read())
+            if stream is proc.stdout and request.on_text and on_line:
+                for line in stream:
+                    bucket.append(line)
+                    on_line(strip_ansi(line))
+            elif stream is proc.stdout and request.on_text and plain_text:
+                # read1 returns available bytes even if a CLI has not emitted a newline.
+                decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+                while data := stream.buffer.read1(4096):
+                    text = decoder.decode(data)
+                    bucket.append(text)
+                    request.on_text(strip_ansi(text))
+                bucket.append(decoder.decode(b"", final=True))
+            else:
+                bucket.append(stream.read())
         except (OSError, ValueError):
             pass
         finally:
@@ -373,7 +392,7 @@ class ClaudeCLIAdapter:
             *prefix,
             "-p",
             "--permission-mode", "plan",
-            "--output-format", "json",
+            "--output-format", "stream-json" if request.on_text else "json",
             "--strict-mcp-config",
             "--setting-sources", "local",
             "--allowedTools", "Read,Glob,Grep",
@@ -383,14 +402,35 @@ class ClaudeCLIAdapter:
         if request.participant.effort:
             cmd.extend(["--effort", request.participant.effort])
 
-        proc, dur, err = _exec_cli(cmd, request, stdin_text=_combined_prompt(request))
+        if request.on_text:
+            cmd.extend(["--verbose", "--include-partial-messages"])
+        final = {}
+
+        def handle_line(line: str) -> None:
+            obj = _json_event(line)
+            if obj.get("type") == "result":
+                final.update(obj)
+            event = obj.get("event")
+            if obj.get("type") != "stream_event" or not isinstance(event, dict) or obj.get("parent_tool_use_id"):
+                return
+            delta = event.get("delta")
+            if (event.get("type") == "content_block_delta" and isinstance(delta, dict)
+                    and delta.get("type") == "text_delta" and isinstance(delta.get("text"), str)):
+                request.on_text(delta["text"])
+
+        proc, dur, err = _exec_cli(cmd, request, stdin_text=_combined_prompt(request), on_line=handle_line)
         if err or proc is None:
             return _error_result(request, err or "Claude CLI execution failed", dur)
         if proc.returncode != 0:
             detail = strip_ansi(proc.stderr or proc.stdout).strip()[-400:]
             return _error_result(request, f"Claude exited {proc.returncode}: {detail}", dur)
 
-        raw = strip_ansi(proc.stdout).strip()
+        if request.on_text:
+            if final.get("is_error") or not isinstance(final.get("result"), str) or not final["result"].strip():
+                return _error_result(request, "Claude returned no final answer", dur)
+            raw = json.dumps(final)
+        else:
+            raw = strip_ansi(proc.stdout).strip()
         text, tok_in, tok_out = _parse_claude_output(raw)
         return TurnResult(
             participant_id=request.participant.id,
@@ -412,6 +452,14 @@ def _token_count(usage: dict, *names: str) -> int | None:
             value = usage[name]
             return value if type(value) is int and value >= 0 else None
     return None
+
+
+def _json_event(line: str) -> dict:
+    try:
+        value = json.loads(line)
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def _parse_claude_output(raw: str) -> tuple[str, int | None, int | None]:
@@ -458,7 +506,7 @@ class CodexCLIAdapter:
             cmd.extend(["-c", f"model_reasoning_effort={json.dumps(request.participant.effort)}"])
         cmd.append("-")
 
-        proc, dur, err = _exec_cli(cmd, request, stdin_text=_combined_prompt(request))
+        proc, dur, err = _exec_cli(cmd, request, stdin_text=_combined_prompt(request), plain_text=True)
         if err or proc is None:
             return _error_result(request, err or "Codex CLI execution failed", dur)
         if proc.returncode != 0:
@@ -506,7 +554,17 @@ class GeminiCLIAdapter:
         if request.participant.effort:
             cmd.extend(["--effort", request.participant.effort])
 
-        proc, dur, err = _exec_cli(cmd, request, stdin_text=None)
+        def handle_line(line: str) -> None:
+            event = _json_event(line)
+            step = event.get("step_update")
+            if (event.get("event") == "step_update" and isinstance(step, dict)
+                    and step.get("step_type") == "agent_response" and isinstance(step.get("text_delta"), str)):
+                request.on_text(step["text_delta"])
+            if event.get("type") == "message" and event.get("role") == "assistant" and event.get("delta") is True:
+                if isinstance(event.get("content"), str):
+                    request.on_text(event["content"])
+
+        proc, dur, err = _exec_cli(cmd, request, stdin_text=None, on_line=handle_line)
         if err or proc is None:
             return _error_result(request, err or "Gemini CLI execution failed", dur)
         if proc.returncode != 0:
@@ -515,6 +573,8 @@ class GeminiCLIAdapter:
 
         raw = strip_ansi(proc.stdout).strip()
         text, tok_in, tok_out = _parse_agy_stream_json(raw)
+        if request.on_text and text == raw:
+            return _error_result(request, "Gemini returned no final answer", dur)
         return TurnResult(
             participant_id=request.participant.id,
             participant_name=request.participant.name,
@@ -580,26 +640,74 @@ class OpenCodeCLIAdapter:
             _combined_prompt(request),
         ]
         extra_env = {"OPENCODE_CONFIG_CONTENT": json.dumps(opencode_readonly_config())}
-        proc, dur, err = _exec_cli(cmd, request, stdin_text=None, extra_env=extra_env)
+        parts = []
+        if request.on_text:
+            cmd[-1:-1] = ["--format", "json"]
+
+        def handle_line(line: str) -> None:
+            obj = _json_event(line)
+            part = obj.get("part")
+            if (obj.get("type") == "text" and isinstance(part, dict)
+                    and part.get("type") == "text" and isinstance(part.get("text"), str)):
+                parts.append(part["text"])
+                request.on_text(part["text"])
+
+        proc, dur, err = _exec_cli(cmd, request, stdin_text=None, extra_env=extra_env, on_line=handle_line)
         if err or proc is None:
             return _error_result(request, err or "OpenCode CLI execution failed", dur)
         if proc.returncode != 0:
             detail = strip_ansi(proc.stderr or proc.stdout).strip()[-400:]
             return _error_result(request, f"OpenCode exited {proc.returncode}: {detail}", dur)
 
+        answer = "\n".join(parts).strip() if request.on_text else strip_ansi(proc.stdout).strip()
+        if not answer:
+            return _error_result(request, "OpenCode returned no answer text", dur)
         return TurnResult(
             participant_id=request.participant.id,
             participant_name=request.participant.name,
             model=request.participant.model,
             phase=request.phase,
             round_num=request.round_num,
-            content=strip_ansi(proc.stdout).strip(),
+            content=answer,
             duration_seconds=dur,
             created_at=time.time(),
         )
 
 
 # ----------------------------------------------------------- OpenAI-compatible HTTP
+def _read_completion_stream(response, request: TurnRequest, started: float) -> str:
+    parts = []
+    usage = {}
+    finished = False
+    for line in response:
+        if request.cancel_event and request.cancel_event.is_set():
+            raise OSError("Cancelled")
+        if time.monotonic() - started > request.timeout_seconds:
+            raise TimeoutError("Stream timed out")
+        if not line.startswith(b"data:"):
+            continue
+        data = line[5:].strip()
+        if data == b"[DONE]":
+            break
+        event = _json_event(data.decode("utf-8", errors="replace"))
+        if not event or "error" in event:
+            raise OSError("Invalid stream event")
+        if isinstance(event.get("usage"), dict):
+            usage = event["usage"]
+        for choice in event.get("choices") or []:
+            if not isinstance(choice, dict) or choice.get("index", 0) != 0:
+                continue
+            delta = choice.get("delta")
+            if isinstance(delta, dict) and isinstance(delta.get("content"), str):
+                parts.append(delta["content"])
+                request.on_text(delta["content"])
+            if choice.get("finish_reason") == "stop":
+                finished = True
+    if not finished:
+        raise OSError("Incomplete completion stream")
+    return json.dumps({"choices": [{"message": {"content": "".join(parts)}}], "usage": usage})
+
+
 class OpenAIHTTPAdapter:
     """Standard-library adapter for OpenAI-compatible `/v1/chat/completions` servers.
 
@@ -631,7 +739,7 @@ class OpenAIHTTPAdapter:
                 {"role": "system", "content": request.system_prompt},
                 {"role": "user", "content": request.user_prompt},
             ],
-            "stream": False,
+            "stream": request.on_text is not None,
         }).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self._api_key:
@@ -639,7 +747,10 @@ class OpenAIHTTPAdapter:
         req = urllib.request.Request(self.endpoint, data=payload, headers=headers, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=request.timeout_seconds) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
+                if request.on_text and "text/event-stream" in resp.headers.get("Content-Type", ""):
+                    raw = _read_completion_stream(resp, request, t0)
+                else:
+                    raw = resp.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as exc:
             body = ""
             try:

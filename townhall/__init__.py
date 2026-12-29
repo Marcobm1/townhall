@@ -13,6 +13,7 @@ from .cli_adapters import (
     sanitize_env,
 )
 from .consensus import parse_guest_vote, resolve_consensus
+from .discussion import LiveDiscussion
 from .engine import TownHallEngine
 from .models import (
     Conclusion,
@@ -44,6 +45,7 @@ __all__ = [
     "DemoAdapter",
     "GeminiCLIAdapter",
     "GuestVote",
+    "LiveDiscussion",
     "OpenAIHTTPAdapter",
     "OpenCodeCLIAdapter",
     "Participant",

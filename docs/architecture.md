@@ -47,6 +47,21 @@ tool access in the client. A custom adapter can implement
   For [recovery](team-roadmap.md#recovery-contract), pass a `TownHallStore`
   as `checkpoints` and call `store.save(record)` when the session ends.
 
+### Interactive discussion
+
+The shared [room](../townhall/playground.html) defaults to a scripted
+replay with network access disabled. For a live session the loopback server
+injects escaped session data and permits same-origin events and form posts.
+The server saves the final record before publishing completion. A browser can
+therefore load the report without racing the last SQLite transaction.
+
+Each [discussion](../townhall/discussion.py) serializes comment submission,
+delivery and closure under one lock. A comment is either rejected at closure
+or present in the final snapshot. New inputs are separate from participant
+votes and cannot count as reviewer replies. A follow-up draws from the
+explicitly previewed call limit. The [integration contract](integrate.md#live-rooms)
+describes the stream and optional GitHub source.
+
 ## 2. Review constraints
 
 1. **Anchoring / sycophancy ("me too" bias):**

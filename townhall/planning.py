@@ -54,7 +54,8 @@ def estimate_calls(config: SessionConfig) -> dict[str, int]:
     }
     replacements = min(MAX_GUEST_FALLBACKS, max(0, pool_size - 1)) if council else 0
     expected = sum(phases.values())
-    return {**phases, "expected": expected, "maximum": expected + replacements}
+    reserve = size if config.allow_follow_up else 0
+    return {**phases, "expected": expected, "maximum": expected + replacements + reserve}
 
 
 def _workspace(config: SessionConfig) -> dict:

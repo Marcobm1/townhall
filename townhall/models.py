@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field
 from math import isfinite
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 SessionMode = Literal["council", "open_floor"]
 SessionStatus = Literal["running", "completed", "cancelled", "failed"]
@@ -61,6 +61,9 @@ class TurnRequest:
     timeout_seconds: float = 120.0
     read_only: bool = True
     cancel_event: threading.Event | None = field(default=None, repr=False, compare=False)
+    on_text: Callable[[str], None] | None = field(default=None, repr=False, compare=False)
+    comments: tuple[str, ...] = ()
+    read_updates: Callable[[], tuple[str, ...]] | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -183,6 +186,7 @@ class SessionConfig:
     language: str = "es"
     isolate_workspace: bool = True
     require_isolated_workspace: bool = False
+    allow_follow_up: bool = False
 
     @property
     def eligible_guests(self) -> list[str]:
@@ -245,6 +249,7 @@ class SessionRecord:
     conclusion: Conclusion | None = None
     budget_reached: bool = False
     error: str = ""
+    comments: list[dict] = field(default_factory=list)
 
     @property
     def missing_participant_ids(self) -> list[str]:
@@ -308,6 +313,7 @@ class SessionRecord:
             "finished_at": self.finished_at,
             "guest_selection": self.guest_selection.to_dict() if self.guest_selection else None,
             "turns": [t.to_dict() for t in self.turns],
+            "comments": self.comments,
             "missing_participant_ids": self.missing_participant_ids,
             "synthesis_failed": self.synthesis_failed,
             "partial": self.partial,

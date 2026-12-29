@@ -147,7 +147,7 @@ def test_playground_contains_real_engine_results():
     page = files("townhall").joinpath("playground.html").read_text(encoding="utf-8")
     payload = page.split('<script id="sessions" type="application/json">')[1].split('</script>')[0]
     examples = json.loads(payload)
-    assert len(examples) == 2
+    assert len(examples) == 3 and examples[2]["title"] == "sample/cart"
     for topic in examples:
         results = topic["results"]
         assert len(topic["turns"]) == 6 and results["complete"]["review_complete"]

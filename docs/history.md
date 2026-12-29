@@ -144,3 +144,8 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 - 2026-12-15 (chatgpt): Added the engine half of Huo TC-04. Approved recovery reuses committed turns in both modes ([contract](team-roadmap.md#continuing-a-checkpoint)).
 - 2026-12-15 (chatgpt): DV-02/03 added partial result metadata, approved synthesis retries and SQLite turn checkpoints ([recovery](team-roadmap.md#recovery-contract)).
 - 2026-12-15 (chatgpt): DV-01 keeps the latest valid position per speaker on failed synthesis. Added DV-01 to DV-16 ([plan](team-roadmap.md)).
+
+## Archived from STATUS.md on 2026-12-30 (baton status compact)
+
+### Log
+- 2026-12-15 (chatgpt): DV-04/05 added detached cached reads and consistent polling. Added session offsets and targeted statuses for Huo ([measurements](team-roadmap.md#journal-measurements)).

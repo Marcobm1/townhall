@@ -203,9 +203,191 @@ dialog .row { flex-wrap:wrap }
   .playing .panel > :not([hidden]) { animation:enter .22s ease-out }
   @keyframes enter { from {opacity:.85; transform:translateY(3px)} }
 }
+/* Live room and offline rehearsal share the same speakers and transcript. */
+body.standalone.in-room {
+  min-height:100vh; padding:0 clamp(14px,4vw,70px) 20px;
+  background:radial-gradient(ellipse at 86% 20%,#e0eafe,transparent 58%),
+             radial-gradient(ellipse at 6% 75%,#e9ddff,transparent 62%),#f5f4fc;
+}
+.in-room { --blue:#6651d5; --deep:#382a8a; --wash:#f0edff; --ink:#24243c; --quiet:#676779;
+  --line:#e6e5ee; --paper:#fff; --soft:#f6f6fa; color-scheme:light; color:var(--ink) }
+.in-room header { border:0; max-width:1160px; padding:18px 0 }
+.in-room .brand { font:750 22px/1 var(--type); letter-spacing:-.9px; gap:7px }
+.in-room .brand svg { width:28px; height:28px }
+.in-room .brand,.in-room nav { white-space:nowrap }
+.in-room nav { gap:22px }
+.in-room .primary { background:var(--blue) }
+.in-room .primary:hover,#send:hover { background:#5141ae }
+#room { max-width:1160px; margin:auto; border:1px solid #fff9; background:var(--paper);
+  border-radius:24px; box-shadow:0 12px 45px #28295712,0 1px 5px #29294f0b; overflow:hidden }
+#room button { font:600 13px/1.3 var(--type); letter-spacing:-.12px }
+#roomTop,.rowControls,.roomTitle,.historyHeading,.speakerLine,.speakerHead,.hintLine,.entry,.tools {
+  display:flex; align-items:center; gap:10px }
+#roomTop,.historyHeading,.hintLine { justify-content:space-between }
+#roomTop { min-height:62px; padding:10px 24px; border-bottom:1px solid var(--line); flex-wrap:wrap }
+#roomTop button,#roomTop a { border-radius:9px; min-height:34px; padding:6px 10px; white-space:nowrap }
+#roomTop button:hover,#historyClose:hover,#roomTop a:hover { background:var(--soft) }
+#roomTop .roomTitle button { font-size:15px; font-weight:650; letter-spacing:-.4px }
+.roomTitle { min-width:0 }
+.rowControls { gap:4px }
+#roomTop #historyToggle[aria-expanded=true] { color:#5343bc; background:var(--wash) }
+#sessionFlag { display:inline-flex; align-items:center; gap:6px; padding:4px 10px;
+  color:#39585b; font-size:12px; font-weight:600; background:#e9f8f2; border-radius:24px }
+#sessionFlag:before { content:""; width:7px; height:7px; background:#22a576; border-radius:50% }
+#sessionFlag.paused { background:#f3f2f7; color:var(--quiet) }
+#sessionFlag.paused:before { background:#9391a6 }
+#roomGrid { display:grid; grid-template-columns:minmax(0,1fr) clamp(294px,30%,358px);
+  height:clamp(625px,calc(100dvh - 200px),855px); position:relative }
+#roomGrid.folded { grid-template-columns:minmax(0,1fr) }
+#roomGrid.folded #history { display:none }
+#floor { display:flex; flex-direction:column; min-width:0; min-height:0; padding:0 4% 18px; align-items:center;
+  background:radial-gradient(ellipse at 50% 34%,#f4f3ff 0%,#fcfcff 54%,#fff 77%) }
+#roomTopic { font:680 clamp(19px,2.1vw,27px)/1.22 var(--type); letter-spacing:-.8px; text-align:center;
+  max-width:655px; overflow:auto; overflow-wrap:anywhere; max-height:3.72em; margin:7px 0 0; flex:none; text-wrap:balance }
+#phaseLabel { color:#766aa6; font:700 10.5px/1.4 var(--type); letter-spacing:1.55px; text-transform:uppercase;
+  text-align:center; margin-top:clamp(17px,3.3vh,36px) }
+#cast { flex:1; min-height:0; width:min(100%,615px); position:relative; margin:6px auto 0;
+  background:radial-gradient(ellipse at 50% 51%,#e5e3fcaa,transparent 64%) }
+#cast:before,#cast:after { content:""; position:absolute; border:1.5px dashed #d9d7ec;
+  width:67%; height:58%; left:16.5%; top:21%; border-radius:50%; pointer-events:none }
+#cast:after { width:79%; height:72%; left:10.5%; top:14%; border:1px solid #e8e7f7 }
+#cast .seat { position:absolute; left:var(--x); top:var(--y); transform:translate(-50%,-50%); z-index:1;
+  width:30%; display:flex; flex-direction:column; gap:0; text-align:center; border-radius:20px }
+.figure { position:relative; display:block; width:clamp(76px,13.4vh,129px); aspect-ratio:1 }
+.figure .pal { position:absolute; inset:0 }
+.figure:before { content:""; position:absolute; left:17.5%; bottom:6%; width:65%; height:11%; border-radius:50%;
+  background:radial-gradient(ellipse,#38306135,transparent 70%); filter:blur(2px) }
+.figure:after { content:""; width:95%; height:24%; border-radius:50%; position:absolute; left:2.5%; bottom:0;
+  background:var(--glow); box-shadow:0 0 0 5px #fff9,0 0 0 6px var(--glow); z-index:-1; opacity:0 }
+.seat.speaking .figure:after,.seat:hover .figure:after { opacity:1 }
+.pal { width:100%; height:100%; overflow:visible; filter:drop-shadow(0 5px 4px #4430721a) }
+.seat strong { font-size:15px; font-weight:700; margin-top:4px; letter-spacing:-.3px; max-width:100%;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.seat small { font-size:12px; font-weight:450; color:var(--quiet); margin-top:2px }
+.seat.speaking small,.seat.speaking strong { color:var(--tone) }
+.seat.speaking small { font-weight:650 }
+.wave { display:inline-flex; align-items:center; justify-content:center; gap:2px; height:14px; vertical-align:middle }
+.wave i { width:3px; height:6px; border-radius:2px; background:currentColor }
+.wave i:nth-child(2) { height:13px }
+.wave i:nth-child(3) { height:9px }
+#captionBox { width:min(100%,620px); margin:0 auto 13px; flex:none; text-align:center }
+.speakerLine { justify-content:center; font-size:13px; font-weight:700; gap:7px; margin-bottom:5px }
+#speechText { font-size:clamp(15px,1.35vw,18px); font-weight:500; line-height:1.45; letter-spacing:-.25px;
+  min-height:4.35em; max-height:5.8em; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:pretty }
+#composer { width:min(100%,670px); flex:none }
+.entry { padding:7px 8px 7px 17px; background:white; border:1px solid #dcdbe8; border-radius:19px;
+  box-shadow:0 3px 12px #29294c0b; gap:8px }
+.entry:focus-within { border-color:#927cef; box-shadow:0 0 0 3px #eeeafe }
+#message { border:none; background:none; color:var(--ink); font:15px/1.45 var(--type); resize:none;
+  width:100%; min-width:0; outline:none; padding:5px 0; max-height:82px }
+#send { flex:none; border-radius:13px; background:#262537; color:white; width:40px; height:40px }
+#send:disabled { opacity:.42; cursor:default }
+#room #send svg { width:21px; height:21px }
+.hintLine { margin:9px 5px 0; color:var(--quiet); font-size:12px; gap:6px }
+#room .hintLine button { font-size:12px; color:var(--blue); white-space:nowrap }
+#receipt { overflow-wrap:anywhere }
+#history { min-height:0; display:flex; flex-direction:column; border-left:1px solid var(--line);
+  padding:0 0 10px; background:#fdfdff }
+.historyHeading { padding:18px 20px 10px; font-size:15px; font-weight:650; letter-spacing:-.35px }
+#historyClose { padding:6px; border-radius:6px }
+#feed { min-height:0; flex:1; padding:0 20px 10px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
+#feed article { padding:16px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+#feed article:last-child { border-bottom:0 }
+#feed .speakerHead { gap:7px; color:var(--ink); font-size:14px; font-weight:660 }
+.speakerHead .pal { width:30px; height:30px }
+.speakerHead small { font-weight:450; font-size:11.5px; color:var(--quiet); margin-left:auto }
+#feed p { font-size:14px; line-height:1.55; color:#444456; margin-top:6px; white-space:pre-wrap }
+#feed .self { background:var(--wash); border:0; border-radius:14px; padding:12px 14px; margin:12px 0 }
+#feed .delivery { display:block; font-size:11px; color:#5f509d; margin-top:7px }
+#feed .notice { font-size:12px; color:var(--quiet); text-align:center; padding:10px 0 }
+#history .tools { justify-content:center; padding:8px; gap:18px }
+#history .tools button { color:var(--blue) }
+#roomFooter { max-width:1140px; margin:14px auto; font-size:13px }
+#roomFooter .tools { gap:16px; flex-wrap:wrap }
+#repoGuide .primary { margin-top:10px }
+#repoGuide summary { cursor:pointer }
+#reportLink { background:var(--blue); color:white; border-radius:13px; padding:11px 22px; margin:auto }
+#room #end { color:#ac3647 }
+#cast[data-count="4"] .figure,#cast[data-count="5"] .figure { width:clamp(55px,10vh,90px) }
+#cast[data-count="4"] .seat,#cast[data-count="5"] .seat { transform:translate(-50%,-50%) scale(.9) }
+#roomSettings select { appearance:auto; padding-right:8px; margin:4px 0 16px }
+#roomSettings .caption { margin-top:10px }
+#roomSettings .primary { width:100% }
+@media(prefers-reduced-motion:no-preference) {
+ .seat.speaking .pal { animation:float 2.3s ease-in-out infinite }
+ .seat:hover .pal { transform:translateY(-5px) rotate(3deg) }
+ .seat.thinking .pal { animation:think 3.2s ease-in-out infinite }
+ .wave i { animation:sound .66s ease-in-out infinite alternate }
+ .wave i:nth-child(2) { animation-delay:-.36s }
+ .wave i:nth-child(3) { animation-delay:-.18s }
+ @keyframes sound { to { transform:scaleY(.5) } }
+ @keyframes float { 50% { transform:translateY(-6px) rotate(-3deg) } }
+ @keyframes think { 50% { transform:rotate(5deg) } }
+}
+@media(max-width:850px) {
+ #roomGrid { grid-template-columns:minmax(0,1fr) }
+ #history { position:absolute; inset:0 0 0 auto; z-index:5; width:min(375px,100%); box-shadow:-8px 0 35px #3932601a }
+ #historyToggle span { display:none }
+ #roomTop { padding:8px 14px }
+ .in-room nav { gap:14px }
+}
+@media(max-width:600px) {
+ body.standalone.in-room { padding:0 9px 10px }
+ .in-room header { padding:14px 5px }
+ .in-room .brand { font-size:19px }
+ .in-room .brand svg { width:23px }
+ .in-room nav { gap:11px }
+ .in-room nav a,.in-room nav button { font-size:12px }
+ #room { border-radius:19px }
+ #roomGrid { height:clamp(565px,calc(100svh - 165px),775px) }
+ #roomTop { min-height:50px; padding:7px 8px; gap:3px }
+ #roomTop .roomTitle button { font-size:13px; padding:0 3px }
+ .roomTitle { gap:6px }
+ #sessionFlag { padding:4px 8px; font-size:11px }
+ #roomTop .rowControls button,#roomTop a { padding:6px }
+ .rowControls { gap:1px }
+ #roomTopic { font-size:20px; letter-spacing:-.6px }
+ #phaseLabel { margin-top:18px }
+ #floor { padding:0 13px 15px }
+ .figure { width:clamp(65px,10.8vh,92px) }
+ #cast .seat { width:35% }
+ .seat strong { font-size:14px }
+ .seat small,.hintLine,#room .hintLine button { font-size:11px }
+ #speechText { font-size:15px; max-height:5.8em }
+ #roomFooter { font-size:12px; margin:10px 6px }
+ #roomFooter button { font-size:12px }
+ #message { font-size:16px }
+ .entry { padding:5px 6px 5px 13px; border-radius:16px }
+ #send { width:36px; height:36px }
+}
+@media(max-width:390px) {
+ .in-room .brand svg,.in-room nav a,#replayLabel { display:none }
+ #roomTop .roomTitle button { font-size:12px }
+ #roomTop .roomTitle { gap:4px }
+ #phaseLabel { font-size:10px }
+  #roomTop .rowControls button { padding:5px 3px }
+  #roomTop .rowControls .icon { width:16px }
+}
+@media(prefers-color-scheme:dark) {
+ body.standalone.in-room { background:radial-gradient(ellipse at 30% 20%,#342e52,transparent 65%),#151824 }
+ .in-room { --blue:#b9a7ff; --deep:#e7e1ff; --line:#39374d; --paper:#201f32; --soft:#302f45;
+   --wash:#373350; --ink:#f4f2ff; --quiet:#b7b3d1; color-scheme:dark }
+ #floor { background:radial-gradient(ellipse at 48% 35%,#322f50,#201f32 75%) }
+ #cast { background:none }
+ #cast:before,#cast:after { border-color:#514b6f }
+ #room { border-color:var(--line) }
+ #history { background:#242339 }
+ #roomTop #historyToggle[aria-expanded=true],#feed .delivery,#phaseLabel { color:#c6b7ff }
+ #feed p { color:#dedaf1 }
+ .entry { background:#302f45; border-color:#514b6f }
+ #send,#reportLink,.in-room .primary { background:#6b55db }
+ .entry:focus-within { box-shadow:0 0 0 2px #4e466e }
+ .seat.speaking small,.seat.speaking strong,.speakerLine { color:var(--shine) !important }
+ #room #end { color:#ffb5b5 }
+}
 </style>
 </head>
-<body>
+<body class="in-room">
 <script>if (self === top) document.body.classList.add('standalone')</script>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
@@ -232,17 +414,135 @@ dialog .row { flex-wrap:wrap }
   <rect width="48" height="48" fill="#fde6d7"/><path fill="#a24229" d="M19 11h10v3h5v4h4v5h4v6h-4v6h-6v4h-4v-4h-8v4h-4v-4h-6v-6H6v-6h4v-5h4v-4h5z"/>
   <path fill="#ed885c" d="M19 14h10v3h4v4h2v11H13V21h2v-4h4z"/><path fill="#532f29" d="M16 21h4v6h-4zm12 0h4v6h-4zm-7 7h6v2h-6z"/>
  </symbol>
+<radialGradient id="tangerine" cx=".32" cy=".2" r=".82">
+  <stop stop-color="#ffccb0"/><stop offset=".46" stop-color="#ff966f"/><stop offset=".82" stop-color="#f77454"/><stop offset="1" stop-color="#db4a43"/>
+ </radialGradient>
+ <radialGradient id="berry" cx=".28" cy=".18" r=".85">
+  <stop stop-color="#eddfff"/><stop offset=".44" stop-color="#bba0ff"/><stop offset=".77" stop-color="#9872ee"/><stop offset="1" stop-color="#6465cf"/>
+ </radialGradient>
+ <radialGradient id="jade" cx=".28" cy=".19" r=".88">
+  <stop stop-color="#dcffe4"/><stop offset=".4" stop-color="#8fefcb"/><stop offset=".8" stop-color="#41c5aa"/><stop offset="1" stop-color="#1b928a"/>
+ </radialGradient>
+ <radialGradient id="honey" cx=".3" cy=".24" r=".83">
+  <stop stop-color="#fff5aa"/><stop offset=".65" stop-color="#ffcf54"/><stop offset="1" stop-color="#ee8732"/>
+ </radialGradient>
+ <g id="eyes">
+  <g fill="#282338"><ellipse cx="46" cy="61" rx="4" ry="5.6"/><ellipse cx="74" cy="61" rx="4" ry="5.6"/></g>
+  <g fill="white"><circle cx="45" cy="59" r="1.5"/><circle cx="73" cy="59" r="1.5"/></g>
+  <g fill="#ff6379" opacity=".58"><ellipse cx="37" cy="70" rx="6" ry="3.3"/><ellipse cx="83" cy="70" rx="6" ry="3.3"/></g>
+  <path d="M55 68q5 7 10 0" fill="none" stroke="#382a41" stroke-linecap="round" stroke-width="2.8"/>
+ </g>
+ <symbol id="pal-claude" viewBox="0 0 120 120">
+  <g fill="url(#tangerine)">
+   <ellipse cx="42" cy="96" rx="11" ry="10"/><ellipse cx="78" cy="96" rx="11" ry="10"/>
+   <path d="M30 64C11 63 17 42 9 44S6 78 28 82Z"/><path d="M90 64c19-1 13-22 21-20s3 34-19 38Z"/>
+   <path d="M56 31V18a4 4 0 0 1 8 0v13Z"/><circle cx="60" cy="15" r="8"/>
+   <rect x="17" y="26" width="86" height="70" rx="24"/>
+  </g>
+  <path d="M26 48Q28 33 46 33h14" fill="none" stroke="#fff" opacity=".48" stroke-width="5" stroke-linecap="round"/>
+  <rect x="26" y="44" width="68" height="37" rx="18" fill="#ffcab1" opacity=".48"/>
+  <use href="#eyes"/>
+ </symbol>
+ <symbol id="pal-codex" viewBox="0 0 120 120">
+  <g fill="url(#jade)">
+   <ellipse cx="41" cy="96" rx="13" ry="9"/><ellipse cx="79" cy="96" rx="13" ry="9"/>
+   <path d="M59 37Q37 39 30 16Q57 7 59 37Z"/><path d="M58 34Q54 5 88 8Q88 32 58 34Z"/>
+   <path d="M60 26C32 26 19 46 19 68Q19 99 60 99T101 68C101 46 88 26 60 26Z"/>
+   <ellipse cx="21" cy="75" rx="9" ry="14" transform="rotate(22 21 75)"/><ellipse cx="99" cy="75" rx="9" ry="14" transform="rotate(-22 99 75)"/>
+  </g>
+  <path d="M32 50q5-13 20-16" fill="none" stroke="white" opacity=".56" stroke-width="5" stroke-linecap="round"/>
+  <use href="#eyes"/>
+ </symbol>
+ <symbol id="pal-gemini" viewBox="0 0 120 120">
+  <path fill="url(#berry)" d="M49 18Q60-3 71 18L83 38Q85 42 92 44L108 51Q124 59 105 72L88 82Q84 84 80 91L70 106Q60 120 50 106L39 90Q35 84 30 82L13 71Q-3 60 13 51L32 42Q37 40 39 35Z"/>
+  <path fill="#fff" opacity=".48" d="M33 51Q43 45 50 29Q54 20 57 23Q59 26 53 37Q45 50 33 51"/>
+  <path fill="url(#honey)" d="m93 11 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+  <use href="#eyes"/>
+ </symbol>
+ <symbol id="pal-opencode" viewBox="0 0 120 120">
+  <path fill="url(#honey)" d="M31 94Q7 89 14 67Q-1 44 26 38Q30 13 52 23Q72 0 85 31Q111 24 106 54Q125 75 98 85Q88 111 67 99Q44 116 31 94"/>
+  <use href="#eyes"/>
+ </symbol>
+ <symbol id="bubble" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3V6q0-2 1-2Z"/><path d="M8 9h9M8 13h6"/></symbol>
+ <symbol id="dismiss" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.5 7M4 4v6h6"/></symbol>
 </defs>
 </svg>
 <header>
  <div class="brand"><svg viewBox="0 0 38 38" fill="currentColor" aria-hidden="true"><path d="m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z"/><circle cx="19" cy="10" r="2" fill="white"/></svg>Town Hall</div>
  <nav aria-label="Resources">
+  <button id="examples" class="text">Examples</button>
   <button id="plan" class="text">Plan a run</button>
   <button id="integrate" class="text"><svg class="icon"><use href="#book"/></svg>Integrate</button>
   <a href="https://github.com/Marcobm1/townhall" target="_blank" rel="noopener noreferrer" aria-label="Town Hall on GitHub"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M8 21c-6 2-4-4-7-4m14 5v-4q0-1.6-1-2c3-.3 6-1.6 6-6 0-1.5-.5-2.6-1.5-3.6.1-.6.7-2-.1-4-1.5-.2-3.8 1.4-4.1 1.6a15 15 0 0 0-6 0C8 3.8 5.7 2.2 4.2 2.4c-.8 2-.2 3.4-.1 4C3.2 7.4 2.7 8.5 2.7 10c0 4.4 3 5.7 6.1 6q-1 .6-1 2v4"/></svg><span>GitHub ↗</span></a>
  </nav>
 </header>
-<main>
+<script id="roomData" type="application/json">null</script>
+<main id="room" aria-label="Debate room">
+ <div id="roomTop">
+  <div class="roomTitle">
+   <span id="sessionFlag" role="status">Demo</span>
+   <button id="pick" title="Choose a discussion"><span id="shortTopic">Message retries</span><svg class="icon"><use href="#down"/></svg></button>
+   <a id="backHome" hidden href="/">← Inicio</a>
+  </div>
+  <div class="rowControls">
+   <button id="replay" aria-label="Restart debate" title="Restart debate"><svg class="icon"><use href="#again"/></svg></button>
+   <button id="hold" aria-label="Pause debate"></button>
+   <button id="end" hidden>Finalizar</button>
+   <button id="historyToggle" aria-expanded="true" aria-controls="history" aria-label="Transcript"><svg class="icon"><use href="#bubble"/></svg><span>Transcript</span></button>
+  </div>
+ </div>
+ <div id="roomGrid">
+  <section id="floor" aria-labelledby="roomTopic">
+   <span id="phaseLabel"></span>
+   <h1 id="roomTopic" tabindex="0"></h1>
+   <div id="cast"></div>
+   <div id="captionBox">
+    <div class="speakerLine" id="captionName"></div>
+    <div id="speechText" tabindex="0" aria-label="Speaker's words"></div>
+   </div>
+   <div id="composer">
+    <div class="entry" id="entry">
+     <textarea id="message" rows="1" autocomplete="off" maxlength="800" aria-label="Message everyone" placeholder="Message everyone…"></textarea>
+     <button id="send" disabled aria-label="Send message" title="Send (Enter)"><svg class="icon" viewBox="0 0 24 24"><path stroke-width="2.2" d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    </div>
+    <div class="hintLine"><span id="receipt" role="status"></span><button id="suggest">Try a question</button></div>
+    <a hidden id="reportLink" href="#">Ver informe →</a>
+   </div>
+  </section>
+  <aside id="history" aria-label="Transcript">
+   <div class="historyHeading"><span id="historyTitle">Transcript</span><button id="historyClose" aria-label="Close transcript"><svg class="icon"><use href="#dismiss"/></svg></button></div>
+   <div id="feed" role="log" aria-live="polite" aria-relevant="additions"></div>
+   <div class="tools"><button id="latest" hidden>↓ Latest</button><button id="inspect">Inspect result JSON</button></div>
+  </aside>
+ </div>
+</main>
+<footer id="roomFooter">
+ <span id="disclosure">Scripted demo · No accounts or model calls</span>
+ <div class="tools" id="handOff">
+  <button class="text" id="reviewRepo">Review a repo</button>
+  <button class="text" id="askAgent">Try your own question <svg class="icon"><use href="#arrow"/></svg></button>
+ </div>
+</footer>
+<dialog id="repoGuide" class="box" aria-labelledby="repoTitle">
+ <div class="row"><h2 id="repoTitle">Review a repository</h2><button id="closeRepo" aria-label="Close"><svg class="icon"><use href="#dismiss"/></svg></button></div>
+ <p>Try a fictional shopping cart. Three reviewers inspect a double-click bug in the checkout. No account or real repository is connected here.</p>
+ <button class="primary" id="sampleRepo">Try sample/cart →</button>
+ <h3 style="margin-top:24px">Use your own GitHub repository</h3>
+ <p>With GitHub CLI signed in on your computer, run this from a Town Hall checkout.</p>
+ <pre id="launchCommand" tabindex="0">python -m townhall.cli serve</pre>
+ <div class="row"><a href="https://github.com/Marcobm1/townhall#join-a-live-debate" target="_blank" rel="noopener noreferrer">Setup guide ↗</a>
+ <button class="outline" id="copyLaunch"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
+ <p>Open <code>127.0.0.1:8765</code> and choose <strong>Cargar mis repositorios de GitHub</strong>. Check the exact revision and recipients before sending code.</p>
+</dialog>
+<dialog id="roomSettings" class="box" aria-labelledby="settingsTitle">
+ <div class="row"><h2 id="settingsTitle">Choose a debate</h2><button id="closeSettings" class="surface" aria-label="Close"><svg class="icon"><use href="#dismiss"/></svg></button></div>
+ <p>Each replay uses scripted replies. Sending a message switches to a simulated follow-up. Starting over clears this room.</p>
+ <label class="caption">Question<select id="chooseTopic"></select></label>
+ <label class="caption">Scenario<select id="chooseScenario"></select></label>
+ <button class="primary" id="startReplay">Start debate</button>
+</dialog>
+<main id="lab" hidden>
  <div class="hero">
   <h1>Council playground</h1>
   <p>Explore a scripted debate between three AI models. See what changes when one goes silent.</p>
@@ -345,7 +645,7 @@ dialog .row { flex-wrap:wrap }
  </div>
  <noscript>Enable JavaScript to explore the scripted debates.</noscript>
 </main>
-<footer>
+<footer id="labFooter" hidden>
  <span><svg class="icon" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg>Scripted demo · No accounts or API calls</span>
  <button class="text" id="agent">Try your own question<svg class="icon"><use href="#arrow"/></svg></button>
 </footer>
@@ -368,6 +668,9 @@ dialog .row { flex-wrap:wrap }
  </div>
  <output id="planTotal" aria-live="polite"></output>
  <p>Run this check in the Town Hall checkout to detect local tools. It calls no models and saves no session. Token usage and price are unknown.</p>
+ <details><summary>Review your own GitHub repository</summary>
+  <p>Run <code>python -m townhall.cli serve</code> locally with GitHub CLI signed in. Open <code>127.0.0.1:8765</code>, choose <strong>Cargar mis repositorios</strong> and review the commit and recipients before sending. This demo cannot access your account.</p>
+ </details>
  <pre id="command" tabindex="0"></pre>
  <div class="row">
   <a href="https://github.com/Marcobm1/townhall#try-it-offline" target="_blank" rel="noopener noreferrer">Get Town Hall ↗</a>
@@ -729,6 +1032,174 @@ dialog .row { flex-wrap:wrap }
         "conclusion": null
       }
     }
+  },
+  {
+    "title": "sample/cart",
+    "question": "Can a double click create two orders?",
+    "turns": [
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "phase": "independent",
+        "text": "In cart.js, checkout disables the button only after the request finishes. Disable it on the first click."
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "phase": "independent",
+        "text": "The order handler in orders.py creates a new order on every request. Two tabs can bypass a disabled button."
+      },
+      {
+        "id": "claude",
+        "name": "Claude",
+        "phase": "independent",
+        "text": "The tests cover a single checkout. Add a test that submits the same cart twice before either call returns."
+      },
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "phase": "debate",
+        "text": "That would stop double clicks, but the client can also retry a request after losing the connection."
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "phase": "debate",
+        "text": "Give each checkout an operation ID and enforce a unique order per customer and operation ID."
+      },
+      {
+        "id": "claude",
+        "name": "Claude",
+        "phase": "debate",
+        "text": "Also test two deliberate orders with identical carts. Each new purchase needs a fresh ID."
+      }
+    ],
+    "results": {
+      "complete": {
+        "schema_version": 1,
+        "id": "example-repo-complete",
+        "mode": "council",
+        "status": "completed",
+        "partial": false,
+        "review_complete": true,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 3,
+        "failed_turns": [],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": {
+          "moderator_id": "claude",
+          "moderator_name": "Claude",
+          "summary": "The example checkout accepts duplicate submissions even from separate tabs.",
+          "conclusion": "Deduplicate checkout attempts on the server and disable the button while waiting.",
+          "agreements": [
+            "Retries share an operation ID. New purchases get their own."
+          ],
+          "disagreements": [
+            "Should the client also retry automatically after a timeout?"
+          ],
+          "action_items": [
+            "Submit twice concurrently.",
+            "Repeat with two separate purchase IDs."
+          ]
+        }
+      },
+      "missing": {
+        "schema_version": 1,
+        "id": "example-repo-missing",
+        "mode": "council",
+        "status": "completed",
+        "partial": true,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [
+          "codex"
+        ],
+        "critique_attempts": 3,
+        "critique_replies": 2,
+        "failed_turns": [
+          {
+            "participant_id": "codex",
+            "phase": "independent",
+            "round": 1
+          },
+          {
+            "participant_id": "codex",
+            "phase": "debate",
+            "round": 1
+          }
+        ],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": null
+      },
+      "critique": {
+        "schema_version": 1,
+        "id": "example-repo-critique",
+        "mode": "council",
+        "status": "completed",
+        "partial": false,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 0,
+        "failed_turns": [
+          {
+            "participant_id": "gemini",
+            "phase": "debate",
+            "round": 1
+          },
+          {
+            "participant_id": "codex",
+            "phase": "debate",
+            "round": 1
+          },
+          {
+            "participant_id": "claude",
+            "phase": "debate",
+            "round": 1
+          }
+        ],
+        "synthesis_failed": false,
+        "budget_reached": false,
+        "conclusion": null
+      },
+      "synthesis": {
+        "schema_version": 1,
+        "id": "example-repo-synthesis",
+        "mode": "council",
+        "status": "completed",
+        "partial": true,
+        "review_complete": false,
+        "participant_ids": [
+          "gemini",
+          "codex",
+          "claude"
+        ],
+        "missing_participant_ids": [],
+        "critique_attempts": 3,
+        "critique_replies": 3,
+        "failed_turns": [],
+        "synthesis_failed": true,
+        "budget_reached": false,
+        "conclusion": null
+      }
+    }
   }
 ]
 </script>
@@ -910,6 +1381,7 @@ function enableCopy(button, target) {
 enableCopy($("copyJson"), $("payload"));
 enableCopy($("copyPrompt"), $("prompt"));
 enableCopy($("copyCommand"), $("command"));
+enableCopy($("copyLaunch"), $("launchCommand"));
 function updatePlan() {
   const moderator = $("moderator"), preferred = moderator.value;
   const ids = [], flags = [];
@@ -946,6 +1418,402 @@ $("moderator").onchange = updatePlan;
 $("plan").onclick = () => { stop(); updatePlan(); $("planner").showModal(); };
 $("closePlan").onclick = () => $("planner").close();
 choose("complete");
+// The static page never connects to a server. A running local session supplies its own data.
+const room = JSON.parse($("roomData").textContent);
+const mobile = matchMedia("(max-width:850px)");
+const lang = (en, es) => room ? es : en;
+const people = new Map(), messages = new Map(), updates = new Map();
+const colors = {
+  gemini:["#7450bd","#c9b9ff","#dcd3ff"], claude:["#bc4a32","#ffb5a2","#ffcfc0"],
+  codex:["#097d6d","#84e7cf","#afe9da"], opencode:["#986019","#ffda86","#f6e5bc"]
+};
+const phases = {
+  independent:lang("Opening views","Posiciones iniciales"), debate:lang("Peer critique","Contraste"),
+  open_floor:lang("Open discussion","Debate abierto"), synthesis:lang("Synthesis","Síntesis"),
+  vote_guest:lang("Choosing a guest","Eligiendo invitado"), follow:lang("Your follow-up","Tu intervención")
+};
+let focusID = "", phase = "", paused = false, queue = [], timeout = 0, current = null, sending = false;
+let locked = false, pinned = false, replayTopic = 0, replayCase = "complete", redirected = false;
+const feed = $("feed");
+function transcript(open) {
+  $("roomGrid").classList.toggle("folded", !open);
+  $("historyToggle").setAttribute("aria-expanded", String(open));
+  if (open) { $("historyClose").focus({preventScroll:true}); toBottom(); }
+}
+function adapt() {
+  $("roomGrid").classList.toggle("folded",mobile.matches);
+  $("historyToggle").setAttribute("aria-expanded", String(!mobile.matches));
+}
+adapt();
+mobile.addEventListener("change", adapt);
+$("historyToggle").onclick = () => transcript($("roomGrid").classList.contains("folded"));
+$("historyClose").onclick = () => { transcript(false); $("historyToggle").focus(); };
+document.addEventListener("keydown", e => {
+  if (e.key==="Escape" && mobile.matches && !document.querySelector("dialog[open]")) transcript(false);
+});
+function toBottom() { feed.scrollTop = feed.scrollHeight; $("latest").hidden = true; }
+function follow() { if ($("latest").hidden) toBottom(); }
+feed.onscroll = () => { $("latest").hidden = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 36; };
+$("latest").onclick = toBottom;
+function addLine(node) { feed.append(node); follow(); }
+function note(text) { addLine(elements("p",text,"notice")); }
+function wave() {
+  const pulse = elements("span","","wave");
+  pulse.setAttribute("aria-hidden","true");
+  for(let i=0;i<4;i++) pulse.append(elements("i"));
+  return pulse;
+}
+function status(id,state) {
+  const p = people.get(id);
+  if (!p) return;
+  p.seat.className = "seat " + state;
+  p.state = state;
+  p.label.textContent = ({
+    speaking:lang("Speaking","Hablando"), thinking:lang("Thinking…","Pensando…"),
+    listening:lang("Listening","Escuchando"), missing:lang("No reply","Sin respuesta"),
+    done:lang("Finished","Finalizado")
+  })[state];
+}
+function seat(id,name,model) {
+  if (people.has(id)) return;
+  const style = Object.hasOwn(colors,id) ? id : "opencode";
+  const node = elements("button","","seat"), figure = elements("span","","figure");
+  const label = elements("small"), face = icon("pal-" + style,"pal");
+  const [tone,shine,glow] = colors[style];
+  node.style.setProperty("--tone",tone); node.style.setProperty("--shine",shine); node.style.setProperty("--glow",glow);
+  figure.append(face); node.append(figure,elements("strong",name),label);
+  node.title = name + (model ? " · " + model : "") + lang(" · Show latest reply"," · Ver última respuesta");
+  node.onclick = () => { pinned = focusID !== id || !pinned; focusID = id; caption(); };
+  $("cast").append(node);
+  people.set(id,{name,model,seat:node,label,face,tone,shine,last:null});
+  status(id,"listening");
+}
+function layoutSeats() {
+  const rank = ["claude","codex","gemini","opencode","guest"];
+  const roster = [...people.keys()].sort((a,b) => rank.indexOf(a)-rank.indexOf(b));
+  const coords = {2:[[25,50],[75,50]],3:[[50,27],[20,66],[80,66]],
+    4:[[31,24],[69,24],[19,73],[81,73]],5:[[50,21],[14,34],[86,34],[32,76],[68,76]]};
+  roster.forEach((id,i)=>{
+    const node=people.get(id).seat;
+    const [x,y]=(coords[roster.length]||[[50,50]])[i]||[50,50];
+    node.style.setProperty("--x",x+"%"); node.style.setProperty("--y",y+"%");
+  });
+  $("cast").dataset.count = roster.length;
+}
+function caption() {
+  const here = people.get(focusID);
+  if (!here) return;
+  for (const [id,p] of people) p.seat.setAttribute("aria-pressed",String(pinned && id===focusID));
+  const heading = $("captionName"), text = $("speechText");
+  const keep = text.dataset.id===focusID && text.scrollHeight-text.scrollTop-text.clientHeight>18;
+  heading.style.color=here.tone;heading.style.setProperty("--shine",here.shine);
+  heading.replaceChildren();
+  if (here.state==="speaking") heading.append(wave());
+  heading.append(document.createTextNode(here.name));
+  if (pinned) {
+    const unpin = elements("button",lang("Follow all","Seguir a todos"),"text");
+    unpin.onclick = () => { pinned = false; focusID = [...people.keys()].find(id=>people.get(id).state==="speaking") || focusID; caption(); };
+    heading.append(unpin);
+  }
+  text.dataset.id=focusID;
+  text.textContent = here.last?.body.textContent || lang("Waiting for a reply…","Esperando respuesta…");
+  if (!keep) text.scrollTop=text.scrollHeight;
+}
+function startTurn(id,label) {
+  const p=people.get(id), article=elements("article"), head=elements("div","","speakerHead");
+  head.append(p.face.cloneNode(true),document.createTextNode(p.name),elements("small",label));
+  const body=elements("p",lang("Thinking…","Pensando…"));
+  article.append(head,body); addLine(article);
+  p.last={body,text:""}; status(id,"thinking");
+  if (!focusID || (people.get(focusID).state!=="speaking" && !pinned)) focusID=id;
+  caption();
+}
+function speak(id,text,done=false,ok=true) {
+  const p=people.get(id);
+  if (!p?.last) return;
+  p.last.text = done ? text : p.last.text + text;
+  p.last.body.textContent=ok ? p.last.text : lang("No usable reply.","Sin respuesta válida.");
+  if (!pinned && (!focusID || people.get(focusID).state!=="speaking")) focusID=id;
+  status(id,ok ? (done?"listening":"speaking"):"missing");
+  if (focusID===id && done && !pinned) {
+    focusID=[...people.keys()].find(key=>people.get(key).state==="speaking") || id;
+  }
+  if (focusID===id || done) caption();
+  follow();
+}
+function receipt(number) {
+  const item=messages.get(number);
+  if (!item) return;
+  const names=[...item.sent].map(id=>people.get(id)?.name || id).join(", ");
+  const line = names ? lang("Simulated replies · ","Incluido en el turno de ") + names :
+    lang("Sent to the demo room","En la sala · pendiente del próximo turno");
+  item.delivery.textContent=line;
+  if (number===messages.size) $("receipt").textContent=line;
+}
+function comment(id,text) {
+  if (messages.has(id)) return;
+  const node=elements("article","","self"), delivery=elements("small","","delivery");
+  node.append(elements("strong",lang("You","Tú")),elements("p",text),delivery);
+  addLine(node);
+  messages.set(id,{sent:new Set(),delivery});
+  receipt(id); toBottom();
+}
+function markIncluded(id,ids) {
+  for (const n of ids) { messages.get(n)?.sent.add(id); receipt(n); }
+}
+function setPhase(label) { phase=label; $("phaseLabel").textContent=label; }
+function setFlag(text,muted=false) { $("sessionFlag").textContent=text; $("sessionFlag").classList.toggle("paused",muted); }
+function updateEntry() {
+  const input=$("message");
+  $("send").disabled = sending || locked || !input.value.trim();
+  input.style.height="auto";
+  input.style.height=Math.min(82,input.scrollHeight)+"px";
+}
+$("message").oninput=updateEntry;
+$("message").onkeydown=e=>{
+  if (e.key==="Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!$("send").disabled) $("send").click(); }
+};
+function setLocked() {
+  locked=true; updateEntry(); $("message").readOnly=true;
+  $("message").placeholder=lang("Discussion closed","El debate ha cerrado");
+  if (!messages.size) $("receipt").textContent=lang("Closing…","Preparando el informe…");
+}
+function finish(label) {
+  setFlag(label,true);
+  for (const [id,p] of people) if (p.state!=="missing") status(id,"done");
+  if (room) {
+    setLocked(); $("end").hidden=true;
+    $("reportLink").hidden=false;
+    $("reportLink").href="/sessions/"+encodeURIComponent(room.id);
+    $("entry").hidden=!$("message").value;
+    if (messages.size && !messages.get(messages.size).sent.size) $("receipt").textContent="La intervención no llegó a ningún turno.";
+    note(label);
+  }
+}
+function eventFromServer({type,payload:p}) {
+  const id=p.participant_id;
+  if(type==="phase_started") {
+    setPhase(p.follow_up ? phases.follow : phases[p.phase] || p.phase);
+    if(p.phase==="synthesis") { setLocked(); status(p.moderator_id,"thinking"); }
+  }
+  if(type==="audience_comment") comment(p.id,p.text);
+  if(type==="comments_included") markIncluded(id,p.ids);
+  if(type==="discussion_closed") setLocked();
+  if(type==="guest_selected") { seat("guest","Invitado",p.chosen_model); layoutSeats(); }
+  if(p.phase==="vote_guest" || p.phase==="synthesis") return;
+  if(type==="turn_started") {
+    if(!people.has(id)) { seat(id,p.participant_name,p.model);layoutSeats(); }
+    startTurn(id,phase);
+    updates.set(id,[p.phase,p.round_num]);
+  }
+  if(type==="turn_text" && updates.get(id)?.join() === [p.phase,p.round_num].join()) speak(id,p.text);
+  if(type==="turn_completed") {
+    updates.delete(id);
+    speak(id,p.content || "",true,p.ok);
+  }
+}
+function connect() {
+  document.documentElement.lang="es";document.title="Town Hall · Debate";
+  document.querySelector("nav").hidden=true;
+  for (const id of ["pick","replay","hold","inspect","suggest","handOff"]) $(id).hidden=true;
+  $("end").hidden=false;$("backHome").hidden=false;
+  $("end").textContent="Cancelar";
+  $("historyTitle").textContent="Conversación";
+  $("historyToggle").querySelector("span").textContent="Conversación";
+  $("latest").textContent="↓ Últimos mensajes";
+  $("message").placeholder="Escribe a todos…";
+  $("message").setAttribute("aria-label","Mensaje para todos");
+  $("send").setAttribute("aria-label","Enviar mensaje");
+  $("send").title="Enviar (Intro)";
+  $("disclosure").textContent=room.demo ? "Demo con respuestas simuladas · Sin llamadas a modelos" :
+    "Tus mensajes se guardan en la sesión y se incluyen en los próximos turnos.";
+  $("roomTopic").textContent=room.question;
+  if(room.repository) {
+    const ref=room.repository.split("/");
+    note(ref[3]+"/"+ref[4]+" · "+ref.at(-1).slice(0,8)+" · Solo lectura");
+    $("roomTopic").title=room.repository;
+  }
+  $("receipt").textContent="Intro para enviar · Mayús + Intro para otra línea";
+  if(!room.interactive) { $("entry").hidden=true; $("receipt").textContent="Sesión de solo lectura"; }
+  for(const p of room.participants) seat(p.id,p.name,p.model);
+  layoutSeats();setFlag("Conectando…",true);setPhase("En la sala");
+  $("speechText").textContent=room.repository ? "Preparando la copia temporal del repositorio…" : "Esperando a los participantes…";
+  const base="/api/sessions/"+encodeURIComponent(room.id);
+  const channel=new EventSource(base+"/events");
+  channel.onopen=()=>setFlag(room.demo?"Demo":"En directo");
+  channel.onerror=()=>setFlag("Reconectando…",true);
+  channel.onmessage=async e=>{
+    const event=JSON.parse(e.data);
+    eventFromServer(event);
+    const labels={session_completed:"Finalizado",session_failed:"Fallido",session_cancelled:"Cancelado"};
+    if(Object.hasOwn(labels,event.type)){
+      channel.close();finish(labels[event.type]);setPhase(labels[event.type]);
+      if(event.type==="session_completed"){
+        try{
+          const data=await (await fetch(base)).json();
+          if(data.review_complete && data.conclusion) {
+            pinned=false;focusID=data.conclusion.moderator_id;
+            startTurn(focusID,"Conclusión"); speak(focusID,data.conclusion.conclusion,true);status(focusID,"done");
+            setPhase("Conclusión");
+          } else { setPhase("Revisión incompleta");note("Consulta el informe para ver qué respuestas faltan."); }
+        } catch { note("Abre el informe para consultar la conclusión."); }
+      }
+    }
+  };
+  $("end").onclick=async()=>{
+    if(!confirm("¿Cancelar el debate en curso?")) return;
+    try {
+      const response=await fetch("/sessions/"+encodeURIComponent(room.id)+"/cancel",{
+        method:"POST",body:new URLSearchParams({csrf:room.csrf})});
+      if(!response.ok) throw Error();
+      setLocked();
+    } catch { $("receipt").textContent="No se ha podido cancelar. Vuelve a intentarlo."; }
+  };
+}
+// The public rehearsal branches on a few explicit themes, without contacting providers.
+function replies(text) {
+  const cue=text.replace(/\s+/g," ").slice(0,90);
+  const week=replayTopic===1;
+  let lines;
+  if (replayTopic===2) {
+    lines=["For “"+cue+"”, I’d start at the click handler in cart.js.",
+      "I would replay the same purchase ID from two tabs against orders.py.",
+      "Verify that one receipt is issued and that a deliberate second order still works."];
+  } else if (/cost|budget|precio|dinero|presupuest|money/i.test(text)) {
+    lines=week ? ["Set a weekly overtime cap before the pilot.","Compare staffing cost per resolved case, including Friday coverage.","End the trial if savings require unpaid overtime."] :
+      ["Cap background retries at one per message.","Count failed deliveries and duplicate-processing costs separately.","Use manual retry on metered networks to avoid surprise charges."];
+  } else if (/priva|data|segur|datos|security/i.test(text)) {
+    lines=week ? ["Track queue totals instead of individual work patterns.","Strip customer details from examples before sharing them.","Use an anonymous survey for staff feedback."] :
+      ["Store an opaque message ID instead of another copy of the message.","Scope each receipt to the authenticated sender.","Expire old retry records and explain what the app stores."];
+  } else if (/test|prueba|risk|wrong|riesgo|fail|fall/i.test(text)) {
+    lines=week ? ["Run the pilot during a busy Friday.","Compare the oldest unanswered case across both schedules.","Ask the Friday team whether handoffs left them overloaded."] :
+      ["Simulate losing the connection immediately after tapping Send.","Drop the first receipt and check that retrying creates a single delivery.","Also test a late retry after the sender has changed their mind."];
+  } else {
+    lines=["I’d add “"+cue+"” as a condition before deciding.",week ?
+      "Compare that condition across two similar Fridays with different staffing." :
+      "Check that condition during a lost reply and again when the device reconnects.",
+      "If that test changes the outcome, revisit the original proposal before proceeding."];
+  }
+  return ["gemini","codex","claude"].map((id,i)=>({id,phase:"follow",text:lines[i]}));
+}
+function pauseReplay(value) {
+  paused=value;clearTimeout(timeout);
+  $("hold").replaceChildren(icon(paused?"playIcon":"pause"),elements("span",paused?"Resume":"Pause"));
+  $("hold").lastChild.id="replayLabel";
+  $("hold").setAttribute("aria-label",paused?"Resume debate":"Pause debate");
+  setFlag(paused?"Paused":"Demo",paused);
+  if (!paused) tick();
+}
+function tick() {
+  if (paused || room) return;
+  if (!current) {
+    for (const [id,p] of people) if (p.state==="speaking") status(id,"listening");
+    if (!queue.length) {
+      finish("Finished");$("hold").hidden=true;
+      $("receipt").textContent="Ask a follow-up or replay the debate.";
+      return;
+    }
+    const turn=queue.shift();
+    current={...turn,words:turn.text.match(/\S+\s*/g)||[]};
+    setPhase(phases[turn.phase]);
+    if(turn.phase==="follow") markIncluded(turn.id,[...messages.keys()]);
+    startTurn(turn.id,phase);
+    if(turn.failed) current.words=[];
+  }
+  if(current.words.length) {
+    speak(current.id,current.words.shift());
+    timeout=setTimeout(tick,165);
+  } else {
+    speak(current.id,current.text,true,!current.failed);
+    if(!current.failed) status(current.id,"speaking");
+    current=null;
+    timeout=setTimeout(tick,1700);
+  }
+}
+function beginReplay(index,key) {
+  clearTimeout(timeout);current=null;pinned=false;focusID="";redirected=false;
+  replayTopic=index; replayCase=key;
+  const session=sessions[index], result=session.results[key];
+  $("cast").replaceChildren();feed.replaceChildren();people.clear();messages.clear();
+  $("shortTopic").textContent=session.title;$("roomTopic").textContent=session.question;
+  $("message").value="";updateEntry();$("receipt").textContent="Jump in to steer this scripted debate.";
+  $("hold").hidden=false;$("inspect").textContent="Inspect result JSON";
+  $("chooseTopic").selectedIndex=index;$("chooseScenario").value=key;
+  for(const t of session.turns) seat(t.id,t.name,"");
+  layoutSeats();
+  if(index===2) note("sample/cart · Fictional repository");
+  queue=session.turns.map(t=>({...t,failed:result.failed_turns.some(f=>f.participant_id===t.id && f.phase===t.phase)}));
+  if (result.review_complete) queue.push({phase:"synthesis",id:result.conclusion.moderator_id,text:result.conclusion.conclusion});
+  else note("Incomplete review · " + scenarios[key][0] + ". No recommendation.");
+  pauseReplay(false);
+}
+function showLab(visible) {
+  $("room").hidden=$("roomFooter").hidden=visible;
+  $("lab").hidden=$("labFooter").hidden=!visible;
+  $("examples").textContent=visible?"Debate room":"Examples";
+  document.body.classList.toggle("in-room",!visible);
+  if (visible && !$("hold").hidden) pauseReplay(true);
+  if (!visible) stop();
+}
+$("examples").onclick=()=>showLab($("lab").hidden);
+$("inspect").onclick=()=>{
+  $("topicSelect").selectedIndex=replayTopic;
+  choose(replayCase);showLab(true);display(3);
+};
+$("askAgent").onclick=()=>openGuide(true);
+$("reviewRepo").onclick=()=>{if(!$("hold").hidden)pauseReplay(true);$("repoGuide").showModal();};
+$("closeRepo").onclick=()=>$("repoGuide").close();
+$("sampleRepo").onclick=()=>{$("repoGuide").close();beginReplay(2,"complete");};
+$("suggest").onclick=()=>{
+  $("message").value="What could go wrong? How would you test it?";
+  updateEntry();$("message").focus();
+};
+$("send").onclick=async()=>{
+  const text=$("message").value.trim();
+  if (!text || locked || sending) return;
+  if(room){
+    sending=true;updateEntry();
+    const draft=$("message").value;
+    try {
+      const response=await fetch("/api/sessions/"+encodeURIComponent(room.id)+"/comments",{
+        method:"POST",body:new URLSearchParams({csrf:room.csrf,text})});
+      if(!response.ok){
+        if(response.status===409)setLocked();
+        $("receipt").textContent=response.status===409?"El debate ya se ha cerrado. No se envió tu comentario.":"No enviado. Comprueba el texto y el límite de mensajes.";
+        return;
+      }
+      if($("message").value===draft)$("message").value="";
+    }catch{ $("receipt").textContent="No se pudo confirmar el envío. Comprueba la conversación."; }
+    finally { sending=false; updateEntry(); }
+  } else {
+    if(messages.size>=10){$("receipt").textContent="Replay to start a new discussion.";return;}
+    if(current) {
+      const last=people.get(current.id).last;
+      speak(current.id,last.text.trimEnd()+"…",true);
+    }
+    clearTimeout(timeout);current=null;pinned=false;
+    for(const id of people.keys())status(id,"listening");
+    comment(messages.size+1,text); $("message").value="";
+    $("inspect").textContent="Original example JSON"; $("hold").hidden=false;
+    if(!redirected)note("Scripted follow-up · No models connected");
+    redirected=true;
+    queue=replies(text);
+    pauseReplay(false); updateEntry();
+  }
+  $("message").focus();
+};
+if(room) connect();
+else {
+  for(const [index,s] of sessions.entries()) $("chooseTopic").add(new Option(s.title,index));
+  for(const [key,[title]] of Object.entries(scenarios)) $("chooseScenario").add(new Option(title,key));
+  $("pick").onclick=()=>{ if (!$("hold").hidden) pauseReplay(true); $("roomSettings").showModal(); };
+  $("closeSettings").onclick=()=>$("roomSettings").close();
+  $("startReplay").onclick=()=>{ $("roomSettings").close();beginReplay($("chooseTopic").selectedIndex,$("chooseScenario").value); };
+  $("hold").onclick=()=>pauseReplay(!paused);
+  $("replay").onclick=()=>beginReplay(replayTopic,replayCase);
+  $("play").onclick=()=>{ showLab(false);beginReplay($("topicSelect").selectedIndex,scenario); };
+  beginReplay(0,"complete");
+}
 </script>
 </body>
 </html>

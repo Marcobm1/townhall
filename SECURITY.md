@@ -25,5 +25,11 @@ Town Hall filters [specific environment variables](docs/release.md#6-secrets)
 before launching a CLI. Other variables may pass through. The local web UI
 binds to `127.0.0.1` by default and has no login.
 
+The [GitHub picker](docs/integrate.md#optional-github-source) uses the local
+GitHub CLI session only on loopback. GitHub Pages has no connection to it.
+Use trusted repositories. Archive filters do not guarantee secret removal.
+Selected providers may receive code and audience comments. Full transcripts
+include comments. Do not share secrets or expose the local server to others.
+
 See [docs/release.md](docs/release.md) for permissions, the threat model,
 secrets handling, known limitations and rollback.

@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Replay two scripted debates and four outcomes in the [public playground](https://marcobm1.github.io/townhall/). Plan a run, copy a dry run command or download the [offline HTML](townhall/playground.html).
+- Follow individual speakers in a [live room](README.md#join-a-live-debate), send comments during discussion and optionally reserve bounded follow-up calls. Persist interventions and report which prompts received them.
+- Select owned GitHub repositories in the live loopback UI and confirm the exact revision and recipients before reviewing a temporary copy.
+- Replay three scripted debates and four outcomes in the [public playground](https://marcobm1.github.io/townhall/). Plan a run, copy a dry run command or download the [offline HTML](townhall/playground.html).
 - Select reviewers, models and a preferred moderator with `--participants` or the local form. Preview inputs and call limits with `run --dry-run` and `doctor --participants`. Accept bounded UTF-8 input on stdin.
 - Save the final session before notifying local web clients to refresh.
 - Add [Python and Node integrations](docs/integrate.md) and a compact v1 result via `SessionRecord.review_result()` and `demo`, `run` and `show --json`. Mark incomplete reviews in Markdown and the local web UI.
