@@ -130,3 +130,34 @@ def test_resume_preserves_votes_and_prior_replies_and_can_finish_offline(tmp_pat
     calls.clear()
     final = engine.resume(cfg, after, approved=True)
     assert final.status == "completed" and final.conclusion == complete.conclusion and not calls
+
+
+def test_a_crash_after_the_report_does_not_hide_the_rounds_that_were_skipped(tmp_path):
+    now = [0.0]
+
+    def slow(req):
+        now[0] += 30.0
+        return req.phase
+
+    store = TownHallStore(tmp_path / "t.db")
+    cfg = replace(config(), debate_rounds=2, max_duration_seconds=60)
+    live = TownHallEngine(CallableAdapter(slow), checkpoints=store, clock=lambda: now[0]).run(cfg, session_id="s")
+    assert live.budget_reached and not live.review_result()["review_complete"]
+    crashed = store.get("s")  # The final save never happened.
+    assert crashed.status == "running" and crashed.turns[-1].phase == "synthesis"
+    resumed = TownHallEngine(CallableAdapter(slow), checkpoints=store).resume(cfg, crashed, approved=True)
+    assert resumed.budget_reached and not resumed.review_result()["review_complete"]
+
+
+def test_a_model_stopped_in_mid_answer_is_asked_again_when_the_session_resumes(tmp_path):
+    import threading
+
+    stop = threading.Event()
+
+    def stopped(req):
+        stop.set()
+        raise RuntimeError("Cancelled")
+
+    store = TownHallStore(tmp_path / "t.db")
+    TownHallEngine(CallableAdapter(stopped), checkpoints=store).run(config(), session_id="s", cancel_event=stop)
+    assert store.get("s").turns == []

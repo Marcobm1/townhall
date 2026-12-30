@@ -223,7 +223,7 @@ def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
                 "topic": xss_topic,
                 "mode": "council",
                 "rounds": "1",
-                "max_seconds": "60",
+                "answer_minutes": "1",
                 "moderator": "claude",
             },
         )
@@ -399,7 +399,8 @@ def test_forms_with_bad_numbers_get_an_answer_and_old_runs_leave_memory(tmp_path
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
     try:
-        for path, extra in (("/sessions", {"rounds": "abc"}), ("/sessions", {"max_seconds": "nan"}),
+        for path, extra in (("/sessions", {"rounds": "abc"}), ("/sessions", {"answer_minutes": "nan"}),
+                            ("/sessions", {"total_minutes": "9999"}), ("/schedules", {"name": "n", "total_minutes": "-1"}),
                             ("/schedules", {"name": "n", "interval_hours": "weekly"})):
             body = urllib.parse.urlencode({"csrf": runtime.csrf_token, "topic": "Q", **extra}).encode()
             try:

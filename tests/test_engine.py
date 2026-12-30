@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import threading
 
+import pytest
+
 from townhall import (
     CallableAdapter,
     DemoAdapter,
@@ -15,6 +17,7 @@ from townhall import (
     TurnRequest,
     TurnResult,
 )
+from townhall.engine import parse_conclusion
 
 
 def _core() -> list[Participant]:
@@ -138,6 +141,43 @@ def test_open_floor_honors_time_budget_and_still_synthesizes():
     assert record.conclusion is not None
     assert "Keep weekly reviews" in record.conclusion.conclusion
     assert any(e.type == "budget_reached" for e in events)
+
+
+@pytest.mark.parametrize(("limit", "rounds", "cut"), [(0.0, 3, False), (100.0, 2, True), (150.0, 3, False)])
+def test_a_round_that_starts_gets_its_full_time_and_only_skipped_rounds_count_as_cut(limit, rounds, cut):
+    now = [0.0]
+    timeouts = []
+
+    def slow(req: TurnRequest) -> str:
+        timeouts.append(req.timeout_seconds)
+        now[0] += 25.0  # Two models, so 50 seconds for each round.
+        return "answer"
+
+    engine = TownHallEngine(CallableAdapter(slow), clock=lambda: now[0])
+    record = engine.run(SessionConfig("Long debate", _core()[:2], debate_rounds=2, max_duration_seconds=limit))
+    assert len([t for t in record.turns if t.phase != "synthesis"]) == rounds * 2
+    assert record.budget_reached is cut
+    assert set(timeouts) == {SessionConfig("Q", _core()).turn_timeout_seconds}
+
+
+def test_a_replacement_guest_skipped_for_lack_of_time_counts_as_cut():
+    now = [0.0]
+
+    def slow(req: TurnRequest) -> str:
+        now[0] += 10.0
+        if req.participant.role == "guest":
+            raise RuntimeError("provider down")
+        return json.dumps({"primary": POOL[0], "secondary": POOL[1]}) if req.phase == "vote_guest" else "answer"
+
+    engine = TownHallEngine(CallableAdapter(slow), clock=lambda: now[0])
+    record = engine.run(SessionConfig("Q", _core()[:2], guest_pool=POOL, debate_rounds=0, max_duration_seconds=45))
+    assert record.budget_reached is True
+
+
+def test_a_single_disagreement_written_as_text_is_kept():
+    report = json.dumps({"summary": "s", "conclusion": "c", "disagreements": "A says ship, B says wait", "agreements": ""})
+    conclusion = parse_conclusion(_core()[0], report)
+    assert conclusion.disagreements == ["A says ship, B says wait"] and conclusion.agreements == []
 
 
 def test_cancellation_and_single_participant_failure_resilience():

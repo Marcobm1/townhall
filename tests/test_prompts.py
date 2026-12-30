@@ -76,8 +76,51 @@ def test_long_answers_keep_how_they_open_and_close():
     assert len(sizes) == 3 and max(sizes) - min(sizes) < 20
 
 
+@pytest.mark.parametrize("mode", ["council", "open_floor"])
+def test_nothing_is_cut_when_the_adapter_accepts_long_prompts(mode):
+    calls: list[TurnRequest] = []
+
+    def reply(turn: TurnRequest) -> str:
+        calls.append(turn)
+        name = f"{turn.phase}{turn.round_num}{turn.participant.id}"
+        return REPORT if turn.phase == "synthesis" else f"OPEN-{name} " + "word " * 1800 + f"MIDDLE-{name} " + "word " * 700
+
+    adapter = CallableAdapter(reply)
+    adapter.max_prompt_chars = 200_000
+    TownHallEngine(adapter).run(SessionConfig("Q", SEATS, mode=mode, debate_rounds=3, max_turns=12))
+    assert len(calls) == 13 and not any("cut to fit" in t.user_prompt or "left out" in t.user_prompt for t in calls)
+    assert calls[-1].user_prompt.count("MIDDLE-") == 12
+    assert 'MIDDLE-debate2a' in calls[9].user_prompt if mode == "council" else True
+
+
+def test_the_moderator_gets_the_same_room_from_every_answer_of_a_round():
+    turns = [_turn(phase, n, s, "x" * 6000) for phase, n in (("independent", 1), ("debate", 1), ("debate", 2)) for s in SEATS]
+    _, user = prompts.synthesis_prompts("Q", SEATS[0], turns, None, False, "en")
+    sizes = [block.count("x") for block in user.split("<answer ")[1:]]
+    rounds = [sizes[i:i + 3] for i in (0, 3, 6)]
+    assert all(max(r) - min(r) < 20 for r in rounds)
+    assert rounds[1][0] > rounds[0][0] * 1.5 and abs(rounds[1][0] - rounds[2][0]) < 20
+
+
+@pytest.mark.parametrize("mode", ["council", "open_floor"])
+def test_a_model_without_file_tools_is_not_told_to_read_files(tmp_path, mode):
+    calls: list[TurnRequest] = []
+
+    def reply(turn: TurnRequest) -> str:
+        calls.append(turn)
+        return REPORT if turn.phase == "synthesis" else "answer"
+
+    adapters = {"codex": CallableAdapter(reply, prompt_only=True), "default": CallableAdapter(reply)}
+    TownHallEngine(adapters).run(SessionConfig(
+        "Q", SEATS, mode=mode, max_turns=4, workspace=str(tmp_path), isolate_workspace=False))
+    for turn in calls:
+        if turn.phase != "synthesis":
+            told = str(tmp_path) in turn.user_prompt or "workspace files" in turn.system_prompt
+            assert told is (turn.participant.id != "a")
+
+
 @pytest.mark.parametrize("messages", [0, 8, 40, 200])
-def test_open_discussion_stays_within_the_command_line_limit(messages):
+def test_open_discussion_stays_within_a_small_prompt_limit(messages):
     history = [_turn("open_floor", n + 1, SEATS[n % 3], f"M{n + 1}. " + "y" * 3000) for n in range(messages)]
     system, user = prompts.open_floor_prompts("Q", SEATS[0], messages + 1, history, "en")
     assert len(system) + len(user) <= prompts.MAX_COMBINED_PROMPT_CHARS

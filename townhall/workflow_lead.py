@@ -19,10 +19,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Mapping, Sequence
 
-from .adapter import ParticipantAdapter
+from .adapter import ParticipantAdapter, prompt_limit
 from .cli_adapters import build_default_adapters
-from .models import Participant, TurnRequest, TurnResult
-from .prompts import MAX_COMBINED_PROMPT_CHARS
+from .models import DEFAULT_TURN_TIMEOUT_SECONDS, Participant, TurnRequest, TurnResult
 from .workflow import (
     VERSION,
     Artifact,
@@ -534,7 +533,7 @@ class ReadOnlyLeadAdapter:
         self,
         adapters: ParticipantAdapter | Mapping[str, ParticipantAdapter] | None = None,
         *,
-        timeout_seconds: float = 120.0,
+        timeout_seconds: float = DEFAULT_TURN_TIMEOUT_SECONDS,
         isolate_workspace: bool = True,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
@@ -583,7 +582,8 @@ class ReadOnlyLeadAdapter:
     ) -> Iterator[TurnResult]:
         adapter = self._resolve_adapter(participant)
         require_prompt_only(adapter)
-        budget = max(500, MAX_COMBINED_PROMPT_CHARS - len(system_prompt) - 64)
+        limit = prompt_limit(adapter)
+        budget = max(500, limit - len(system_prompt) - 64)
         # The plan and the workflow state go whole or not at all: a lead cannot keep a task it
         # only half sees. The optional context takes the room that is left.
         if len(user_prompt) > budget:
@@ -592,7 +592,7 @@ class ReadOnlyLeadAdapter:
             room = budget - len(user_prompt) - _FENCE_OVERHEAD
             if room < _MIN_CONTEXT_CHARS:
                 raise LeadTurnRefusedError("The extra context does not fit in the remaining prompt budget.")
-            user_prompt += "\n\n" + _fence_untrusted("context", context, max_chars=min(8000, room))
+            user_prompt += "\n\n" + _fence_untrusted("context", context, max_chars=min(max(8000, limit // 3), room))
         # Inputs go last and get only the remaining room, so their fence is never cut.
         inputs = _granted_inputs(workspace, grants, objective, budget - len(user_prompt) - 2)
         if inputs:

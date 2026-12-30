@@ -516,6 +516,18 @@ def test_evidence_that_fits_is_shown_whole_up_to_the_prompt_limit(tmp_path):
     assert "END-A" in seen[0].user_prompt and "END-B" in seen[0].user_prompt
 
 
+def test_long_evidence_is_shown_whole_to_an_adapter_with_room(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, log="ok line\n" * 5000 + "Total: 12 END-LOG", notes="y" * 9000 + " END-NOTES")
+    seen: list[TurnRequest] = []
+    engine = _approve_everything(seen, "log", "notes")
+    engine._adapters.max_prompt_chars = 200_000
+    assert engine.review_result(REVIEWER_CODEX, task, attempt, items, reader=reader).accepted is True
+    engine.review_result_with_council(
+        (REVIEWER_CLAUDE, REVIEWER_CODEX), REVIEWER_CLAUDE, task, attempt, items, reader=reader)
+    assert len(seen) > 4 and all("END-LOG" in t.user_prompt and "END-NOTES" in t.user_prompt for t in seen)
+
+
 @pytest.mark.parametrize("cut_by_host", [False, True])
 def test_no_model_is_called_when_no_evidence_can_be_shown_whole(tmp_path, cut_by_host):
     *_, task, attempt = _setup_single_task_workflow(tmp_path)

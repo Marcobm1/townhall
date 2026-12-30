@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import http.server
 import json
 import subprocess
 import sys
 import threading
+import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,7 +23,9 @@ from townhall import (
     Participant,
     SessionConfig,
     TownHallEngine,
+    TownHallStore,
     TurnRequest,
+    TurnResult,
     disposable_worktree,
     opencode_readonly_config,
     sanitize_env,
@@ -179,7 +184,7 @@ def test_gemini_cli_adapter_parses_stream_json_and_never_bypasses_permissions(tm
         "fake_agy",
         """
 import json, sys
-assert "-p" in sys.argv
+assert "-p" not in sys.argv and "Inspect the repository." in sys.stdin.read()
 assert "--output-format" in sys.argv and "stream-json" in sys.argv
 assert "--dangerously-skip-permissions" not in sys.argv
 print(json.dumps({"event": "init", "init": {"model": "gemini-4-neon"}}))
@@ -219,7 +224,8 @@ raw_cfg = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
 assert "townhall-ro" in raw_cfg["agents"]
 assert "--agent" in sys.argv and "townhall-ro" in sys.argv
 assert "-m" in sys.argv and "opencode-go/deepseek-v4-pro" in sys.argv
-print("OpenCode read-only guest insight")
+print(json.dumps({"type": "text", "part": {"type": "text", "messageID": "m1", "text": "Let me read the files."}}))
+print(json.dumps({"type": "text", "part": {"type": "text", "messageID": "m2", "text": "OpenCode read-only guest insight"}}))
 """,
     )
     res = OpenCodeCLIAdapter(binary=cmd).run_turn(
@@ -227,6 +233,102 @@ print("OpenCode read-only guest insight")
     )
     assert res.ok
     assert res.content == "OpenCode read-only guest insight"
+
+
+@pytest.mark.parametrize("adapter", [ClaudeCLIAdapter, CodexCLIAdapter, GeminiCLIAdapter, OpenCodeCLIAdapter])
+@pytest.mark.parametrize("live", [False, True])
+def test_every_cli_gets_a_long_prompt_whole(tmp_path, adapter, live):
+    # Windows rejects a command line over 32,767 characters, so no CLI may get its prompt that way.
+    cmd = _write_fake_cli(tmp_path, "fake_reader", """
+import hashlib, json, sys
+text = sys.stdin.buffer.read().decode("utf-8")
+assert sum(map(len, sys.argv)) < 1000
+answer = hashlib.sha256(text.encode()).hexdigest()
+if sys.argv[1] == "ClaudeCLIAdapter":
+    print(json.dumps({"type": "result", "result": answer}))
+elif sys.argv[1] == "GeminiCLIAdapter":
+    print(json.dumps({"event": "result", "result": {"response": answer}}))
+elif sys.argv[1] == "OpenCodeCLIAdapter":
+    print(json.dumps({"type": "text", "part": {"type": "text", "text": answer}}))
+else:
+    print(answer)
+""")
+    text = "START " + 'línea "ñ€" & %PATH%\n' * (adapter.max_prompt_chars // 21) + " END"
+    assert 90_000 < len(text) < adapter.max_prompt_chars
+    request = replace(_req("a", "x", "m"), user_prompt=text, on_text=(lambda _: None) if live else None)
+    result = adapter(binary=[*cmd, adapter.__name__]).run_turn(request)
+    assert result.error == ""
+    assert result.content == hashlib.sha256(f"System instructions\n\n{text}".encode()).hexdigest()
+
+
+@pytest.mark.parametrize("live", [False, True])
+@pytest.mark.parametrize(("adapter", "events"), [
+    (ClaudeCLIAdapter, [{"type": "result", "result": ""}]),
+    (ClaudeCLIAdapter, [{"type": "result", "is_error": True, "result": "API Error: overloaded"}]),
+    (GeminiCLIAdapter, [{"event": "init"}]),
+    (GeminiCLIAdapter, [{"event": "result", "result": {"status": "SUCCESS", "response": ""}}]),
+    (GeminiCLIAdapter, [{"event": "result", "result": {"status": "ERROR", "response": "Half an ans"}}]),
+    (OpenCodeCLIAdapter, [{"type": "error", "error": {"name": "APIError"}}]),
+])
+def test_a_reply_without_an_answer_is_an_error_and_never_raw_json(tmp_path, adapter, events, live):
+    lines = "\n".join(json.dumps(e) for e in events)
+    cmd = _write_fake_cli(tmp_path, "fake_silent", f"import sys\nsys.stdin.read()\nprint({lines!r})")
+    request = replace(_req("a", "x", "m"), on_text=(lambda _: None) if live else None)
+    result = adapter(binary=cmd).run_turn(request)
+    assert not result.ok and result.content == "" and "answer" in result.error
+
+
+@pytest.mark.parametrize(("stop_after", "limit", "reason"), [(0.2, 30.0, "Cancelled"), (None, 0.3, "Timed out")])
+def test_http_calls_obey_stop_and_the_time_limit_while_the_server_is_silent(stop_after, limit, reason):
+    release = threading.Event()
+
+    class Silent(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            release.wait(10)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Silent)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    stop = threading.Event()
+    if stop_after:
+        threading.Timer(stop_after, stop.set).start()
+    try:
+        started = time.monotonic()
+        result = OpenAIHTTPAdapter(f"http://127.0.0.1:{server.server_port}").run_turn(
+            replace(_req("l", "local", "m", timeout=limit), cancel_event=stop))
+        assert reason in result.error and time.monotonic() - started < 3
+    finally:
+        release.set()
+        server.shutdown()
+        server.server_close()
+
+
+def test_ctrl_c_stops_the_models_and_keeps_what_they_said(tmp_path, monkeypatch, capsys):
+    import _thread
+
+    asked = []
+
+    class Slow:
+        def run_turn(self, request):
+            asked.append(request.participant.id)
+            if len(asked) < 3:
+                return TurnResult(request.participant.id, "n", "m", request.phase, request.round_num, "Said this.")
+            _thread.interrupt_main()
+            assert request.cancel_event.wait(10), "Ctrl+C must reach a model that is still running"
+            return TurnResult(request.participant.id, "n", "m", request.phase, request.round_num, "", error="Cancelled")
+
+    monkeypatch.setattr("townhall.cli.build_default_adapters", lambda: Slow())
+    db = tmp_path / "t.sqlite3"
+    assert main(["--db", str(db), "run", "Q", "--no-guest"]) == 1
+    assert "Stopping the models" in capsys.readouterr().err
+    row = TownHallStore(db).list_sessions()[0]
+    saved = TownHallStore(db).get(row["id"])
+    assert saved.status == "cancelled" and [t.content for t in saved.turns if t.ok] == ["Said this."] * 2
+
+
+def test_gemini_refuses_a_prompt_that_its_cli_would_cut(tmp_path):
+    cmd = _write_fake_cli(tmp_path, "never_runs", "raise SystemExit('called')")
+    result = GeminiCLIAdapter(binary=cmd).run_turn(replace(_req("g", "gemini", ""), user_prompt="文" * 64_000))
+    assert "too long for Gemini" in result.error
 
 
 def test_openai_http_adapter_talks_to_local_server_and_validates_url():
@@ -318,10 +420,11 @@ def test_end_to_end_council_with_cli_adapters_and_disposable_worktree(tmp_path):
         "fake_agent",
         f"""
 import json, os, sys, time
+from dataclasses import replace
 from pathlib import Path
 
 mode = sys.argv[1]
-prompt = sys.stdin.read() if mode in ("claude", "codex") else sys.argv[-1]
+prompt = sys.stdin.read()
 # Write one marker file per invocation to avoid concurrent append races on Windows.
 out_dir = Path({str(markers_dir)!r})
 (out_dir / f"{{mode}}-{{os.getpid()}}-{{time.time_ns()}}.json").write_text(
@@ -350,6 +453,8 @@ if mode == "claude":
     print(json.dumps({{"result": out, "usage": {{"input_tokens": 10, "output_tokens": 5}}}}))
 elif mode == "gemini":
     print(json.dumps({{"event": "result", "result": {{"response": out, "usage": {{"input_tokens": 11, "output_tokens": 6}}}}}}))
+elif mode == "opencode":
+    print(json.dumps({{"type": "text", "part": {{"type": "text", "text": out}}}}))
 else:
     print(out)
 """,

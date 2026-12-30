@@ -7,6 +7,7 @@ import time
 from typing import Callable, Protocol, runtime_checkable
 
 from .models import TurnRequest, TurnResult
+from .prompts import MAX_COMBINED_PROMPT_CHARS
 
 
 @runtime_checkable
@@ -16,6 +17,11 @@ class ParticipantAdapter(Protocol):
     def run_turn(self, request: TurnRequest) -> TurnResult:
         """Execute a single read-only turn and return its result."""
         ...
+
+
+def prompt_limit(adapter: object) -> int:
+    """How many characters one prompt may use. An adapter can declare `max_prompt_chars`."""
+    return getattr(adapter, "max_prompt_chars", MAX_COMBINED_PROMPT_CHARS)
 
 
 class CallableAdapter:
@@ -128,7 +134,7 @@ class DemoAdapter:
             )
         elif request.phase in ("independent", "debate"):
             lines = self._script.get(pid, self._script["guest"])
-            content = lines[0 if request.phase == "independent" else request.round_num]
+            content = lines[0 if request.phase == "independent" else min(request.round_num, len(lines) - 1)]
         elif request.phase == "open_floor":
             content = self._floor[(request.round_num - 1) % len(self._floor)]
         elif request.phase == "synthesis":

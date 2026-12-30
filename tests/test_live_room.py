@@ -231,7 +231,8 @@ import json, sys
 if "--standalone" in sys.argv:
     assert "--format" in sys.argv and "townhall-ro" in sys.argv
     print(json.dumps({"type":"tool_use","part":{"type":"tool","text":"private"}}))
-    print(json.dumps({"type":"text","part":{"type":"text","text":"hello"}}))
+    print(json.dumps({"type":"text","part":{"type":"text","messageID":"m1","text":"Reading files."}}))
+    print(json.dumps({"type":"text","part":{"type":"text","messageID":"m2","text":"hello"}}))
 else:
     for kind in ("tool","agent_response"):
         print(json.dumps({"event":"step_update","step_update":{
@@ -242,7 +243,8 @@ else:
     adapter = (GeminiCLIAdapter if provider == "gemini" else OpenCodeCLIAdapter)(binary=[sys.executable, str(program)])
     result = adapter.run_turn(TurnRequest("session", "independent", 1, SEATS[0], "read", "hello",
                                           on_text=chunks.append))
-    assert result.ok and result.content == "hello" and chunks == ["hello"]
+    assert result.ok and result.content == "hello"
+    assert chunks == (["hello"] if provider == "gemini" else ["Reading files.", "hello"])
 
 
 @pytest.mark.parametrize("finished", [True, False])
@@ -495,3 +497,29 @@ def test_github_preview_rechecks_consent_revision_and_isolates_files(tmp_path, m
         assert record.workspace == f"https://github.com/owner/test/tree/{SHA}"
         assert len(calls) == 5 and not calls[0].exists()
         assert sum("zipball" in url for url in api_calls) == 1
+
+
+def test_closing_the_server_stops_running_models_and_saves_the_session(tmp_path):
+    asked = threading.Event()
+
+    class Slow:
+        def run_turn(self, request):
+            asked.set()
+            assert request.cancel_event.wait(10)
+            time.sleep(0.2)  # Killing a process tree takes a moment.
+            raise RuntimeError("Cancelled")
+
+    with serve(tmp_path, Slow()) as (runtime, _, _):
+        sid = runtime.start_session(SessionConfig("Q", SEATS))
+        assert asked.wait(5)
+        runtime.stop()
+        assert runtime.store.get(sid).status == "cancelled"
+
+
+@pytest.mark.parametrize("seat", ["claude", "codex", "gemini", "guest"])
+def test_the_demo_answers_a_late_comment_after_three_rounds(seat):
+    # The follow-up to a three-round debate is round 4, one more than the script has.
+    from townhall import DemoAdapter
+
+    turn = TurnRequest("s", "debate", 4, Participant(seat, seat, "demo", "m"), "", "Q", comments=("Cost?",))
+    assert "Cost?" in DemoAdapter().run_turn(turn).content

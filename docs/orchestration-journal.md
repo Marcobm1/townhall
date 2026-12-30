@@ -434,8 +434,10 @@ it must keep verbatim and the task IDs already used. Before, it was asked to kee
 and states. Handoff turns get the objective and the plan too. These records go whole or the turn is refused before
 the call. Only the optional `context` is shortened, inside its fence.
 
-**Approvals rest on whole evidence (2026-12-30).** Evidence items share the room left in the prompt, about 19,000
-characters, so a large file cannot push another out of sight. An item that does not fit is marked
+**Approvals rest on whole evidence (2026-12-30).** Evidence items share the room left in the prompt, so
+a large file cannot push another out of sight. That is about 19,000 characters by default. A host raises it by
+declaring `max_prompt_chars` on its adapter (2026-12-31), as long as its transport delivers that much. A council uses
+a third of the limit, because the evidence travels next to the members' answers. An item that does not fit is marked
 `"truncated": true`. It can show that a criterion fails, but a pass that cites it is refused. When no item fits
 whole, the result is rejected without calling a model. Set `ResolvedEvidence(truncated=True)` if the host already
 cut the content. A plan is reviewed whole or not at all. The cost is that hosts must split long evidence into

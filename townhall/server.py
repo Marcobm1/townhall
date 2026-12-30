@@ -59,6 +59,7 @@ def _esc(val: object) -> str:
 
 # Finished runs kept in memory so a browser that reconnects can still replay the ending.
 KEEP_FINISHED_RUNS = 20
+STOP_SECONDS = 5.0  # How long a closing server waits for its running CLIs to be stopped.
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
@@ -81,6 +82,19 @@ def _bounded(value: str | None, default: float, low: float, high: float) -> floa
     if number != number:
         raise ValueError("not a number")
     return max(low, min(high, number))
+
+
+def _time_limits(form: dict[str, str]) -> tuple[float, float]:
+    """Seconds per answer and in total. An empty total means that every round runs."""
+    try:
+        answer, total = float(form.get("answer_minutes") or 10), float(form.get("total_minutes") or 0)
+    except ValueError:
+        raise ValueError("Escribe los minutos con números.") from None
+    if not 1 <= answer <= 60:
+        raise ValueError("El tiempo por respuesta debe estar entre 1 y 60 minutos.")
+    if not (total == 0 or 1 <= total <= 600):
+        raise ValueError("El límite total debe estar entre 1 y 600 minutos, o vacío.")
+    return answer * 60, total * 60
 
 
 def _fmt_time(ts: float) -> str:
@@ -142,9 +156,15 @@ class TownHallRuntime:
     def stop(self) -> None:
         self.scheduler.stop()
         with self._lock:
-            for run in self._active.values():
-                run.cancel_event.set()
-                run.mark_done()
+            runs = [run for run in self._active.values() if not run.done]
+        for run in runs:
+            run.cancel_event.set()
+        # Leaving at once would orphan a CLI that is still running and its session in the database.
+        deadline = time.monotonic() + STOP_SECONDS
+        for run in runs:
+            with run.cond:
+                run.cond.wait_for(lambda run=run: run.done, timeout=max(0.0, deadline - time.monotonic()))
+            run.mark_done()
 
     def active_runs(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -595,13 +615,12 @@ def _plan_session(form: dict[str, str]) -> tuple[SessionConfig, dict]:
     models = {key: form.get(f"model_{key}", "").strip() for key in ids}
     efforts = {key: form.get(f"effort_{key}", "") for key in ids}
     people = select_participants(ids, models, efforts)
-    seconds = float(form.get("max_seconds") or 600)
-    if not 10 <= seconds <= 3600:
-        raise ValueError("El límite debe estar entre 10 y 3600 segundos.")
+    answer_seconds, total_seconds = _time_limits(form)
     cfg = SessionConfig(
         topic=form.get("topic", "").strip(), participants=people, mode=form.get("mode") or "council",
         workspace=form.get("workspace", "").strip(), require_isolated_workspace=True,
-        debate_rounds=int(form.get("rounds") or 1), max_duration_seconds=seconds,
+        debate_rounds=int(form.get("rounds") or 1), max_duration_seconds=total_seconds,
+        turn_timeout_seconds=answer_seconds,
         moderator_id=form.get("moderator") or ids[0],
         allow_follow_up=form.get("follow_up") == "on",
     )
@@ -617,7 +636,8 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict, view: s
     ws, calls = plan["workspace"], plan["calls"]
     fields = {
         "view": view, "csrf": rt.csrf_token, "topic": cfg.topic, "mode": cfg.mode, "workspace": cfg.workspace,
-        "rounds": str(cfg.debate_rounds), "max_seconds": str(cfg.max_duration_seconds),
+        "rounds": str(cfg.debate_rounds), "answer_minutes": f"{cfg.turn_timeout_seconds / 60:g}",
+        "total_minutes": f"{cfg.max_duration_seconds / 60:g}" if cfg.max_duration_seconds else "",
         "moderator": cfg.moderator_id, "commit": ws.get("commit", ""),
         "follow_up": "on" if cfg.allow_follow_up else "",
     }
@@ -650,6 +670,8 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict, view: s
         if cfg.allow_follow_up else
         "Los comentarios se incluyen en los turnos pendientes. Al final podrían llegar solo al moderador."
     )
+    limit = (f"No empiezan rondas nuevas después de {cfg.max_duration_seconds / 60:g} min."
+             if cfg.max_duration_seconds else "Sin límite total: se hacen todas las rondas.")
     body = f"""
     <section class='card'>
       <h1>Antes de llamar a los modelos</h1>
@@ -658,8 +680,9 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict, view: s
       <p><strong>Hasta {calls['maximum']} llamadas</strong> · {calls['independent']} respuestas iniciales,
        {calls['debate']} críticas, {calls['open_floor']} turnos abiertos y una síntesis. Sin invitado.</p>
       <p>{audience} Los comentarios se envían a los participantes y se guardan en la transcripción.</p>
-      <p>Debate de hasta {cfg.max_duration_seconds:g} s y otros {cfg.turn_timeout_seconds:g} s para la síntesis.
-       Se guardará la transcripción en SQLite. El precio y los tokens dependen del proveedor.
+      <p>Cada respuesta puede tardar hasta {cfg.turn_timeout_seconds / 60:g} min. {limit}
+       Si todas agotaran su tiempo, el debate duraría {plan["longest_seconds"] / 60:g} min.
+       Puedes detenerlo cuando quieras. Se guardará la transcripción en SQLite. El precio y los tokens dependen del proveedor.
        Detectar una herramienta no verifica tu cuenta ni tu cuota.</p>
       <form method='post' action='/sessions/start'>{hidden}{consent}
         <button type='button' onclick='history.back()'>Editar</button>
@@ -764,8 +787,12 @@ def _render_home(rt: TownHallRuntime) -> bytes:
           <input id='rounds' name='rounds' type='number' min='0' max='3' value='1'>
         </div>
         <div>
-          <label for='max_seconds'>Límite (seg.)</label>
-          <input id='max_seconds' name='max_seconds' type='number' min='10' max='3600' value='600'>
+          <label for='answer_minutes'>Minutos por respuesta</label>
+          <input id='answer_minutes' name='answer_minutes' type='number' min='1' max='60' value='10'>
+        </div>
+        <div>
+          <label for='total_minutes'>Límite total (min.)</label>
+          <input id='total_minutes' name='total_minutes' type='number' min='1' max='600' placeholder='Sin límite'>
         </div>
         <div>
           <label for='moderator'>Moderador</label>
@@ -810,8 +837,8 @@ def _render_home(rt: TownHallRuntime) -> bytes:
           <input id='s-window' name='allowed_hours' type='text' placeholder='09:00-21:00'>
         </div>
         <div>
-          <label for='s-max'>Tope (seg.)</label>
-          <input id='s-max' name='max_seconds' type='number' min='30' max='3600' value='600'>
+          <label for='s-max'>Límite total (min.)</label>
+          <input id='s-max' name='total_minutes' type='number' min='1' max='600' placeholder='Sin límite'>
         </div>
       </div>
       <div style='margin-top:var(--s4);text-align:right'>
@@ -1178,9 +1205,9 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                 mode = form.get("mode") if form.get("mode") in ("council", "open_floor") else "council"
                 try:
                     rounds = max(0, min(3, int(form.get("rounds") or 1)))
-                    max_seconds = _bounded(form.get("max_seconds"), 600.0, 10.0, 3600.0)
+                    answer_seconds, total_seconds = _time_limits(form)
                 except ValueError:
-                    self._send_json(400, {"error": "rounds and max_seconds must be numbers"})
+                    self._send_json(400, {"error": "rounds and minutes must be numbers within their limits"})
                     return
                 moderator = (form.get("moderator") or "claude").strip()
                 workspace = (form.get("workspace") or "").strip()
@@ -1193,7 +1220,8 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     guest_pool=[] if interactive_demo else list(DEFAULT_GUEST_POOL),
                     allow_follow_up=interactive_demo and form.get("follow_up") == "on",
                     debate_rounds=rounds,
-                    max_duration_seconds=max_seconds,
+                    max_duration_seconds=total_seconds,
+                    turn_timeout_seconds=answer_seconds,
                     moderator_id=moderator,
                     isolate_workspace=not runtime.demo,
                 )
@@ -1215,9 +1243,9 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     return
                 try:
                     interval_hours = _bounded(form.get("interval_hours"), 168.0, 1.0, 87600.0)
-                    max_seconds = _bounded(form.get("max_seconds"), 600.0, 30.0, 3600.0)
+                    answer_seconds, total_seconds = _time_limits(form)
                 except ValueError:
-                    self._send_json(400, {"error": "interval_hours and max_seconds must be numbers"})
+                    self._send_json(400, {"error": "hours and minutes must be numbers within their limits"})
                     return
                 spec = ScheduleSpec(
                     id=uuid.uuid4().hex[:10],
@@ -1226,7 +1254,8 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     participants=_default_participants(),
                     workspace=(form.get("workspace") or "").strip(),
                     guest_pool=list(DEFAULT_GUEST_POOL),
-                    max_duration_seconds=max_seconds,
+                    max_duration_seconds=total_seconds,
+                    turn_timeout_seconds=answer_seconds,
                     moderator_id="claude",
                     interval_hours=interval_hours,
                     allowed_hours=(form.get("allowed_hours") or "").strip(),

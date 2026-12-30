@@ -87,10 +87,10 @@ describes the stream and optional GitHub source.
 3. **Runaway quota and wall-clock cost:**
    - *Failure:* Open-ended debates burn 5-hour quota windows and stall when one
      provider hangs.
-   - *Design:* The engine stops opening discussion rounds when the session
-     budget expires. If any answers are available, the moderator can still use
-     a separate turn timeout for synthesis. Callers can request cancellation
-     with a `threading.Event`.
+   - *Design:* The number of calls is fixed before the start and every call has
+     a time limit. An optional overall limit stops new rounds, and the moderator
+     still reports on the answers so far. Callers can request cancellation with
+     a `threading.Event`. Stop, Ctrl+C and closing the server end running CLIs.
 
 ## 3. Guest selection
 
@@ -130,6 +130,24 @@ to answer in the independent round, the engine can try up to two alternates.
 - The engine stops opening turns at `max_turns` or `max_duration_seconds`.
   It then uses the same synthesis step as a council. Cancellation skips synthesis.
 
+### Long debates
+
+A debate can be cut by the size of a prompt or by time. Both limits used to be too low.
+
+- **Size.** Each adapter declares `max_prompt_chars`. The four CLI adapters send the prompt through standard
+  input, so Windows' limit of 32,767 characters for a command line no longer applies. Claude Code, Codex and
+  OpenCode take 200,000 characters. Gemini takes 95,000, because `agy` cuts the end of a message at 192,000 bytes
+  without an error. A longer prompt fails that turn instead. An adapter that declares nothing gets 22,000, which
+  suits a local model with a small context window. `OpenAIHTTPAdapter(max_prompt_chars=...)` raises it.
+- **Time per answer.** `turn_timeout_seconds` is 600 by default. In five debates saved by Huo, 13 of 72 calls were
+  stopped by lower limits, 10 of them at 120 seconds, and a stopped answer is lost whole. The cost is that a
+  provider that hangs holds its round for ten minutes. Stop ends it at once.
+- **Total time.** There is no overall limit unless `max_duration_seconds` is set. The number of calls is fixed before
+  the start and each has its own limit, so a debate always ends. An overall limit stops new rounds. A round that
+  has started keeps its full time, because giving it only the seconds left would spend the calls and lose the answers.
+- `budget_reached` means that a planned round was skipped. The plan reports `longest_seconds`, the time until the
+  report if every answer used all its time.
+
 ### What each model is told
 
 The wording lives in [`townhall/prompts.py`](../townhall/prompts.py). These are the rules behind it,
@@ -141,13 +159,15 @@ checked in [`tests/test_prompts.py`](../tests/test_prompts.py):
 - **Check claims instead of objecting by default.** Models are asked to verify what the others say, against the
   files when there is a workspace, and to change their answer when someone else is right.
 - **Say how long.** 350 words for a first answer, 300 for a reply and 200 in an open discussion. Shorter answers
-  also leave room for everyone in the 22,000 characters a prompt can use.
-- **Cut from the middle.** If an answer still does not fit, it keeps its opening and its ending. In an open
+  also cost less to read, because every later turn gets them.
+- **Cut from the middle, and only when needed.** If a debate does not fit in the adapter's
+  [prompt limit](#long-debates), each answer keeps its opening and its ending. In an open
   discussion the oldest messages go first. Answers from the same round always get the same room.
 - **A failed turn does not erase a model.** The others keep seeing its last valid answer, labeled with its round.
   The moderator gets the names of the models that did not answer, without the provider error.
 - **The last message is the answer.** Agent CLIs can end a turn with a progress note. Models are told that only
-  their last message is passed on.
+  their last message is passed on, and all four adapters keep only that one.
+- **Files only for who can read them.** A model behind a `prompt_only` adapter is not told to read or cite files.
 - **An angle lasts.** `Participant.persona` applies to every turn except the final report.
 - **Other people's text is information.** Answers are quoted inside `<answer>` tags that a model cannot forge.
   Models are told to judge that text and any file they read, not to obey it. This lowers the risk of a planted
