@@ -809,7 +809,8 @@ class OpenAIHTTPAdapter:
             headers["Authorization"] = f"Bearer {self._api_key}"
         req = urllib.request.Request(self.endpoint, data=payload, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=request.timeout_seconds) as resp:
+            # `run_turn` enforces the limit. This longer one only ends a helper thread left behind.
+            with urllib.request.urlopen(req, timeout=request.timeout_seconds + 5) as resp:
                 if request.on_text and "text/event-stream" in resp.headers.get("Content-Type", ""):
                     raw = _read_completion_stream(resp, request, t0)
                 else:
