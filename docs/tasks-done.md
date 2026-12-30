@@ -87,3 +87,4 @@ to these IDs; agents do not need to read it.
 - [x] [IN-13] 2026-12-30 Use [provider marks](room-design.md#provider-marks) and fix the end-of-debate, narrow and report layouts (after: IN-12)
 - [x] [IN-14] 2026-12-30 Explain the steps, modes and views in the demo ([page](room-design.md#how-it-works-page)) (after: IN-13)
 - [x] [IN-15] 2026-12-30 Use the [seats icon](room-design.md#icon) and rewrite How it works in plain language (after: IN-14)
+- [x] [IN-16] 2026-12-30 Rewrite the README and Examples in plain language (after: IN-15)

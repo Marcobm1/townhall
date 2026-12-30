@@ -434,6 +434,8 @@ def test_how_it_works_covers_every_mode_and_view():
     assert linked == names == {"forum", "studio", "plaza"}
     routes = names | {"how-it-works", "examples"}
     assert set(re.findall(r'<a [^>]*href="#([^"]+)"', page)) <= routes
+    # A page link that matches an id would make the browser focus that element.
+    assert not routes & set(re.findall(r'\bid="([^"]+)"', page))
 
 
 def test_github_disabled_in_demo_and_outside_loopback(tmp_path, monkeypatch):

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rewrite the README and the **Examples** page in plain language. The README now opens with a debate and separates what to try in the demo from what a live run needs.
 - Replace the columned building with a new icon, three seats facing a table, in the demo, local pages and favicon.
 - Explain each step, discussion mode and view in [How it works](https://marcobm1.github.io/townhall/#how-it-works). Demo pages have their own links, so Back works, and a paused replay resumes when you return to it.
 - Identify Codex, Claude, Gemini and OpenCode by their [product marks](docs/room-design.md#provider-marks) in the demo, room, local setup and report. A guest model gets a neutral mark. Keep the conclusion in view when a debate ends, show the planned model in the sidebar and label report phases in Spanish.

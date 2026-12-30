@@ -121,14 +121,16 @@ do I need, and where can I run it?
 
 A test compares the explained modes and views with the ones in the code.
 
-Write this page the way you would explain it to someone next to you. The first
-version read like generated text. Its headings repeated one pattern ("Choose
-how they talk", "Choose how you follow it") and every card had the same "Use it
-for" label.
+Write this page, **Examples** and the README the way you would explain them to
+someone next to you. The first version read like generated text. Its headings
+repeated one pattern ("Choose how they talk", "Choose how you follow it") and
+every card had the same "Use it for" label.
 
 - Name things in headings, or ask what the reader is asking.
 - Let sentences and cards differ. Don't fill a template.
 - Give the reason or the catch, such as the first speaker's influence.
+- Say what happened ("Codex doesn't answer") before any internal term
+  ("missing reviewer", "null conclusion").
 
 ## Proposed next
 

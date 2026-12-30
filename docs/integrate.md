@@ -11,7 +11,7 @@ download [playground.html](../townhall/playground.html). The room accepts
 scripted follow-ups, including questions about privacy, cost and testing.
 **Review a repo** loads a fictional checkout. **Examples** lets
 you remove a reviewer, lose a critique round or interrupt synthesis. Compare
-**Verdict** and **JSON**. **Ask your own question** prepares text locally for
+**Conclusion** and **JSON**. **Ask your own question** prepares text locally for
 your agent. It never submits that text. **Models → Plan a run** opens the
 dry run builder with the current selection. Select a provider, search the
 examples or enter an ID, and choose a reasoning level. **Preview command**
