@@ -1,12 +1,13 @@
 import hashlib
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from townhall.adapter import CallableAdapter, DemoAdapter
 from townhall.models import Participant, TurnRequest, TurnResult
+from townhall.prompts import MAX_COMBINED_PROMPT_CHARS
 from townhall.store import TownHallStore
 from townhall.workflow import (
     Artifact,
@@ -463,3 +464,87 @@ def test_council_bridge_persists_session_records_disagreements_and_requires_task
     )
     assert rubber_stamp_verdict.accepted is False
     assert all(f.status == FindingStatus.MISSING_EVIDENCE for f in rubber_stamp_verdict.findings)
+
+
+def _evidence(attempt, **contents):
+    items = [
+        EvidenceItem(name, EvidenceKind.ARTIFACT, f"{name}.md", _sha256(text), producer_id="fake-host",
+                     resource=BRIEFS, attempt_key=attempt.request.key)
+        for name, text in contents.items()
+    ]
+    reader = StaticEvidenceReader({i.evidence_id: ResolvedEvidence(i, content=contents[i.evidence_id]) for i in items})
+    return items, reader
+
+
+def _approve_everything(seen, *cited):
+    def reply(req: TurnRequest) -> str:
+        seen.append(req)
+        if req.phase != "review_result":
+            return DemoAdapter().run_turn(req).content
+        return json.dumps({"summary": "Fine.", "findings": [
+            {"criterion_id": c, "passed": True, "evidence_ids": list(cited), "summary": "ok"}
+            for c in ("exact_total", "no_extra_noise")
+        ]})
+    return EvidenceReviewer(CallableAdapter(reply, prompt_only=True))
+
+
+def test_a_reviewer_cannot_approve_evidence_that_was_cut(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    log = "ok line\n" * 5000 + "FATAL: the total is wrong\n"
+    items, reader = _evidence(attempt, log=log, summary="Total: 12")
+
+    seen: list[TurnRequest] = []
+    verdict = _approve_everything(seen, "log").review_result(REVIEWER_CODEX, task, attempt, items, reader=reader)
+    assert verdict.accepted is False
+    assert all(f.status == FindingStatus.MISSING_EVIDENCE and "was cut to fit" in f.summary for f in verdict.findings)
+    prompt = seen[0].user_prompt
+    assert "Total: 12" in prompt, "a large file must not push another one out of sight"
+    assert '"truncated": true' in prompt and "FATAL" not in prompt
+    assert len(seen[0].system_prompt) + len(prompt) <= MAX_COMBINED_PROMPT_CHARS
+
+    # The item that was shown whole is still enough on its own.
+    assert _approve_everything([], "summary").review_result(
+        REVIEWER_CODEX, task, attempt, items, reader=reader).accepted is True
+
+
+def test_evidence_that_fits_is_shown_whole_up_to_the_prompt_limit(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, log="x" * 12000 + " END-A", notes="y" * 3000 + " END-B")
+    seen: list[TurnRequest] = []
+    verdict = _approve_everything(seen, "log", "notes").review_result(REVIEWER_CODEX, task, attempt, items, reader=reader)
+    assert verdict.accepted is True
+    assert "END-A" in seen[0].user_prompt and "END-B" in seen[0].user_prompt
+
+
+@pytest.mark.parametrize("cut_by_host", [False, True])
+def test_no_model_is_called_when_no_evidence_can_be_shown_whole(tmp_path, cut_by_host):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, log="Total: 12" if cut_by_host else "z" * 40000)
+    if cut_by_host:
+        reader = StaticEvidenceReader({"log": ResolvedEvidence(items[0], content="Total: 12", truncated=True)})
+    seen: list[TurnRequest] = []
+    verdict = _approve_everything(seen, "log").review_result(REVIEWER_CODEX, task, attempt, items, reader=reader)
+    assert verdict.accepted is False and seen == []
+    assert "Split it into smaller items" in verdict.summary
+
+
+def test_a_council_sees_which_evidence_was_cut(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, log="ok line\n" * 5000, summary="Total: 12")
+    seen: list[TurnRequest] = []
+    _approve_everything(seen, "summary").review_result_with_council(
+        (REVIEWER_CLAUDE, REVIEWER_CODEX), REVIEWER_CLAUDE, task, attempt, items, reader=reader)
+    opening = next(r for r in seen if r.phase == "independent").user_prompt
+    assert '"truncated": true' in opening and "Total: 12" in opening
+    assert "exact_total: Confirm Total: 12" in opening
+    assert all(len(r.system_prompt) + len(r.user_prompt) <= MAX_COMBINED_PROMPT_CHARS for r in seen)
+
+
+def test_a_plan_too_long_to_show_whole_is_not_reviewed(tmp_path):
+    _, _, objective, plan, *_ = _setup_single_task_workflow(tmp_path)
+    huge = replace(plan, tasks=(replace(plan.tasks[0], instruction="Write it. " * 4000),))
+    calls = []
+    verdict = EvidenceReviewer(CallableAdapter(lambda r: calls.append(r) or "{}", prompt_only=True)).review_plan(
+        REVIEWER_CODEX, objective, huge)
+    assert verdict.accepted is False and calls == []
+    assert "does not fit" in verdict.summary

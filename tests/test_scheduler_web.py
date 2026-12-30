@@ -359,3 +359,62 @@ def test_cli_run_warns_when_workspace_is_not_isolated(tmp_path, monkeypatch, cap
     db = str(tmp_path / "warn.sqlite3")
     assert main(["--db", db, "run", "Review", "--workspace", str(folder), "--no-guest"]) == 0
     assert "workspace is not isolated" in capsys.readouterr().err
+
+
+def test_a_schedule_that_cannot_run_is_recorded_once_and_does_not_block_the_others(tmp_path):
+    store = TownHallStore(tmp_path / "townhall.sqlite3")
+    for key, rounds in (("a-good", 1), ("b-broken", 9), ("c-good", 1)):
+        store.save_schedule(ScheduleSpec(id=key, name=key, topic=key, participants=_core(), debate_rounds=rounds))
+    scheduler = TownHallScheduler(store, DemoAdapter())
+    ran = {r.topic: r for r in scheduler.tick()}
+    assert {topic: r.status for topic, r in ran.items()} == {
+        "a-good": "completed", "b-broken": "failed", "c-good": "completed"}
+    assert "debate_rounds" in store.get(ran["b-broken"].id).error
+    assert scheduler.tick() == []
+
+
+def test_a_restart_does_not_repeat_a_scheduled_review_that_had_started(tmp_path):
+    class Crash(BaseException):
+        """Stands in for the process dying halfway through a review."""
+
+    store = TownHallStore(tmp_path / "townhall.sqlite3")
+    store.save_schedule(ScheduleSpec(id="weekly", name="weekly", topic="Review", participants=_core()))
+
+    def die(_request):
+        raise Crash
+
+    try:
+        TownHallScheduler(store, CallableAdapter(die)).tick()
+    except Crash:
+        pass
+    calls = []
+    after_restart = TownHallScheduler(store, CallableAdapter(lambda r: calls.append(r) or "ok"))
+    assert after_restart.tick() == [] and calls == []
+    assert store.get(store.get_schedule("weekly").last_session_id).status == "running"
+
+
+def test_forms_with_bad_numbers_get_an_answer_and_old_runs_leave_memory(tmp_path, monkeypatch):
+    monkeypatch.setattr("townhall.server.KEEP_FINISHED_RUNS", 2)
+    server, runtime = create_server(TownHallStore(tmp_path / "t.sqlite3"), port=0, demo=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        for path, extra in (("/sessions", {"rounds": "abc"}), ("/sessions", {"max_seconds": "nan"}),
+                            ("/schedules", {"name": "n", "interval_hours": "weekly"})):
+            body = urllib.parse.urlencode({"csrf": runtime.csrf_token, "topic": "Q", **extra}).encode()
+            try:
+                urllib.request.urlopen(base + path, body, timeout=5)
+                raise AssertionError("expected a 400")
+            except urllib.error.HTTPError as exc:
+                assert exc.code == 400 and "must be numbers" in exc.read().decode()
+        config = ScheduleSpec(id="x", name="x", topic="Q", participants=_core()).to_session_config()
+        for _ in range(5):
+            sid = runtime.start_session(config, interactive=False)
+            run = runtime.get_active(sid)
+            with run.cond:
+                assert run.cond.wait_for(lambda run=run: run.done, timeout=10)
+        assert len(runtime._active) == 3 and sid in runtime._active
+    finally:
+        server.shutdown()
+        server.server_close()
+        runtime.stop()

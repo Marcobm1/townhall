@@ -167,7 +167,10 @@ def test_real_lead_adapter_recommends_plans_hands_off_and_records_rationales(tmp
             ],
         }),
     }
+    seen: dict[str, TurnRequest] = {}
+
     def respond(req):
+        seen[req.phase] = req
         if req.phase == "lead_amend":
             assert "Permitted input contents" in req.user_prompt
             assert "Write-only contents" not in req.user_prompt
@@ -239,6 +242,21 @@ def test_real_lead_adapter_recommends_plans_hands_off_and_records_rationales(tmp
     amended = coordinator.propose_amendment(amend_prop.plan, actor_id="codex", reason=amend_prop.rationale)
     assert amended.plan_revision == 2 and amended.state == WorkflowState.ACTIVE
     assert journal.events(OBJECTIVE)[-1].reason == amend_prop.rationale
+
+    # 6. Every colleague saw the goal and the plan it was asked to judge or change.
+    for phase in ("lead_handoff_offer", "lead_handoff_decide", "lead_amend"):
+        assert "Summarize counts.csv into summary.md." in seen[phase].user_prompt
+        assert "Write verified total into summary.md." in seen[phase].user_prompt
+    amend = seen["lead_amend"]
+    assert 'Keep verbatim: ["sum_counts"]' in amend.user_prompt
+    assert 'Task IDs already used: ["sum_counts", "write_brief"]' in amend.user_prompt
+    assert "criteria: [{criterion_id, verify, output_id}]" in amend.system_prompt
+    # A kept task can be copied from the prompt into the reply without changing it.
+    start = amend.user_prompt.index('source="current_plan">>>\n') + len('source="current_plan">>>\n')
+    shown = json.loads(amend.user_prompt[start:amend.user_prompt.index("\n<<<END_UNTRUSTED_DATA>>>", start)])
+    original = json.loads(_valid_plan_json().removeprefix("```json\n").removesuffix("\n```"))
+    assert shown == {"tasks": original["tasks"], "completion": original["completion"]}
+    assert all("language of the objective's goal" in turn.system_prompt for turn in seen.values())
 
 
 def test_handoff_retain_and_decline_preserve_rationales(tmp_path):
@@ -612,3 +630,17 @@ def test_malformed_snapshots_and_unsafe_grants_refuse_before_the_call():
     for snapshot, grants, message in cases:
         with pytest.raises(LeadTurnRefusedError, match=message):
             adapter.propose_plan(CLAUDE_LEAD, objective, workspace=snapshot, grants=grants)
+
+
+def test_a_long_context_is_cut_inside_its_fence_and_the_rest_goes_whole():
+    captured: list[TurnRequest] = []
+
+    def capture(req: TurnRequest) -> str:
+        captured.append(req)
+        return _valid_plan_json()
+
+    adapter = ReadOnlyLeadAdapter(CallableAdapter(capture, prompt_only=True))
+    adapter.propose_plan(CLAUDE_LEAD, _summary_objective(), context="A" * 40000)
+    prompt = captured[0].user_prompt
+    assert prompt.count("<<<UNTRUSTED_DATA ") == prompt.count("<<<END_UNTRUSTED_DATA>>>") == 2
+    assert "[truncated]" in prompt and prompt.endswith("<<<END_UNTRUSTED_DATA>>>")

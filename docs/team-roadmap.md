@@ -80,6 +80,10 @@ Beyond per-task review, link claims to criteria and flag omissions, contradictio
 
 Extend AD-01 with team-level acceptance, corrections, observed usage and latency. Test sparse samples, unavailable providers and missing data.
 
+### DV-17 · Ask before continuing a debate cut by a restart
+
+The engine can resume a checkpoint, but the local server never calls it. A session cut by a restart stays "En curso" forever. Mark it as interrupted only once its process is known to be gone, because the CLI can share the database. Save the full configuration, then offer Continue with explicit approval and an exclusive claim. Test a real restart with test doubles, a second live process and a session with audience comments.
+
 ## Recovery contract
 
 Pass `checkpoints=store` to the engine and save the final record as usual. Completed turns are committed before their events. A running transcript uses completion order until the final transaction restores debate order. Read the stored record after interruption. Never restart a nonempty session under the same ID.

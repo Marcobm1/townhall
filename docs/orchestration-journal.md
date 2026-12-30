@@ -429,6 +429,18 @@ counted in a final `omitted_artifacts` line. Snapshot keys that are not
 before the call. Reviewers and their council receive host-resolved evidence and
 workflow records directly in the prompt.
 
+**What colleagues see (2026-12-30).** An amendment turn gets the current plan in the shape of its reply, the tasks
+it must keep verbatim and the task IDs already used. Before, it was asked to keep tasks while seeing only their IDs
+and states. Handoff turns get the objective and the plan too. These records go whole or the turn is refused before
+the call. Only the optional `context` is shortened, inside its fence.
+
+**Approvals rest on whole evidence (2026-12-30).** Evidence items share the room left in the prompt, about 19,000
+characters, so a large file cannot push another out of sight. An item that does not fit is marked
+`"truncated": true`. It can show that a criterion fails, but a pass that cites it is refused. When no item fits
+whole, the result is rejected without calling a model. Set `ResolvedEvidence(truncated=True)` if the host already
+cut the content. A plan is reviewed whole or not at all. The cost is that hosts must split long evidence into
+smaller items.
+
 The host resolves snapshot contents and their provenance before calling Town Hall.
 Keys are logical artifact paths. Town Hall never opens them. Each model sees only
 the bounded prompt and has no workspace handle. The built-in HTTP transport sends

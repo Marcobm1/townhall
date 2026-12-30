@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Refuse an approval that cites [evidence the reviewer did not see whole](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage). Evidence items share the prompt fairly, and a result with no whole item is rejected without a model call. **Hosts must split evidence longer than about 19,000 characters.**
+- Show a lead the current plan when it amends it, and the goal and plan when leadership changes hands.
+- Count a scheduled review when it starts, so a restart does not repeat it and spend quota again. A schedule that cannot run is saved as a failed session and no longer blocks the others.
+- Mark a review as incomplete when the moderator's JSON cannot be read. Answer forms with bad numbers with a 400, and drop old finished runs from server memory.
 - Rewrite [what each model is told](docs/architecture.md#what-each-model-is-told) in a debate. Models answer the question first, check each other's claims and keep to a length. The moderator reports disagreement instead of looking for a consensus.
 - Keep a model's last valid answer in the discussion when one of its replies fails, and tell the moderator who did not answer.
 - Keep a CLI answer that was already complete when a helper process outlives the CLI. It was recorded as empty. An empty Codex answer is now an error.

@@ -118,6 +118,9 @@ contract. A host should tolerate extra fields and reject unknown versions.
 For instance, both reviewers may answer initially and then time out during
 critique. The session can have `status="completed"` and `partial=false` while
 `review_complete=false`. A complete review can still contain disagreement.
+A moderator report that was meant as JSON but cannot be read sets
+`synthesis_failed`, because its list of disagreements is lost. Its text is
+kept as written and the synthesis can be retried.
 It confers no authority to edit, merge or execute a plan.
 
 The compact response omits the topic, raw transcript, error details and

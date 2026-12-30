@@ -6,6 +6,7 @@ import datetime as dt
 import re
 import threading
 import time
+import uuid
 from typing import Callable
 
 from .adapter import ParticipantAdapter
@@ -88,12 +89,24 @@ class TownHallScheduler:
         now_ts: float | None = None,
         cancel_event: threading.Event | None = None,
     ) -> SessionRecord:
-        """Run one schedule immediately, persisting both the session and the updated schedule timestamp."""
-        engine = TownHallEngine(self.adapter, on_event=self._on_event, checkpoints=self.store)
-        record = engine.run(schedule.to_session_config(), cancel_event=cancel_event)
-        self.store.save(record)
+        """Run one schedule immediately and save its session, including one that could not run."""
         run_ts = time.time() if now_ts is None else float(now_ts)
-        self.store.mark_schedule_run(schedule.id, run_ts, record.id)
+        sid = uuid.uuid4().hex[:12]
+        # Count the run before it starts. After a crash or an error, the next tick must not
+        # repeat a review that may already have used quota.
+        self.store.mark_schedule_run(schedule.id, run_ts, sid)
+        try:
+            engine = TownHallEngine(self.adapter, on_event=self._on_event, checkpoints=self.store)
+            record = engine.run(schedule.to_session_config(), session_id=sid, cancel_event=cancel_event)
+        except Exception as exc:
+            record = self.store.get(sid) or SessionRecord(
+                id=sid, topic=schedule.topic, mode=schedule.mode, status="failed", workspace=schedule.workspace,
+                language=schedule.language, participants=list(schedule.participants), started_at=run_ts,
+            )
+            record.status = "failed"
+            record.error = str(exc) or exc.__class__.__name__
+            record.finished_at = time.time()
+        self.store.save(record)
         if self._on_finished is not None:
             try:
                 self._on_finished(schedule, record)
