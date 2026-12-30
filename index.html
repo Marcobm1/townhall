@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://marcobm1.github.io/townhall/">
 <meta property="og:title" content="Town Hall · Debates between AI models">
 <meta property="og:description" content="Watch three AI reviewers debate a decision, explore missing replies and plan your own Town Hall run. Scripted examples, no sign-in or model calls.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Cpath fill='%235b7cf0' d='m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%235b7cf0' d='M4 38A28 28 0 0 1 15.9 15.1L23.5 28.2A13 13 0 0 0 19 38ZM20.2 12.6A28 28 0 0 1 43.8 12.6L36.2 25.7A13 13 0 0 0 27.8 25.7ZM48.1 15.1A28 28 0 0 1 60 38H45A13 13 0 0 0 40.5 28.2ZM21 45h22v11H21z'/%3E%3C/svg%3E">
 <title>Town Hall · Council playground</title>
 <style>
 /* Town Hall tokens */
@@ -387,7 +387,7 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 }
 /* How it works explains each step next to what the reviewers said in the scripted example. */
 #how section { padding-bottom:var(--s12) }
-#how section > p { color:var(--quiet); margin-top:var(--s1); max-width:640px }
+#how section > p { color:var(--quiet); margin-top:var(--s1); text-wrap:pretty }
 #how h3 { font:var(--body); font-weight:600; letter-spacing:-.01em }
 #how ol,#how dl { margin:var(--s4) 0 0; padding:0; list-style:none }
 #how dd { margin:0 }
@@ -410,8 +410,7 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 .kinds article { display:flex; flex-direction:column; padding:var(--s6) }
 .kinds h3 .badge { padding-block:0 }
 .kinds h3 { display:flex; align-items:center; gap:var(--s2); margin-top:var(--s4) }
-.kinds .fit { color:var(--ink); margin-top:var(--s3) }
-.kinds .fit strong { display:block; font:var(--meta); font-weight:600; color:var(--accent) }
+.kinds .fit { color:var(--ink); margin-top:var(--s2) }
 .kinds a { align-self:start; justify-self:start; color:var(--accent); margin-top:auto; padding-top:var(--s4) }
 .kinds a .icon,.places .icon { width:16px; height:16px }
 .sketch { width:100%; max-width:264px; height:auto; display:block; fill:none; stroke:var(--edge); stroke-width:1.5; stroke-linecap:round }
@@ -701,6 +700,8 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 <script>if (self === top) document.body.classList.add('standalone')</script>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
+ <!-- Three seats facing a table: the reviewers and the moderator. The favicon repeats this path. -->
+ <symbol id="logo" viewBox="0 0 64 64" fill="currentColor" stroke="none"><path d="M4 38A28 28 0 0 1 15.9 15.1L23.5 28.2A13 13 0 0 0 19 38ZM20.2 12.6A28 28 0 0 1 43.8 12.6L36.2 25.7A13 13 0 0 0 27.8 25.7ZM48.1 15.1A28 28 0 0 1 60 38H45A13 13 0 0 0 40.5 28.2ZM21 45h22v11H21z"/></symbol>
  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
  <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
@@ -785,7 +786,7 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 </defs>
 </svg>
 <header>
- <a class="brand" href="#forum"><svg viewBox="0 0 38 38" fill="currentColor" aria-hidden="true"><path d="m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z"/><circle cx="19" cy="10" r="2" fill="white"/></svg>Town Hall</a>
+ <a class="brand" href="#forum"><svg aria-hidden="true"><use href="#logo"/></svg>Town Hall</a>
  <nav aria-label="Resources">
   <a id="debate" class="text" href="#forum">Debate</a>
   <a id="howLink" class="text" href="#how-it-works">How it works</a>
@@ -876,88 +877,88 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 </dialog>
 <main id="how" hidden>
  <div class="hero">
-  <h1>How Town Hall works</h1>
-  <p>You ask a question. Several AI models answer it separately, then question each other’s answers. One of them writes the conclusion, including anything they still disagree on.</p>
+  <h1>How it works</h1>
+  <p>You ask something and a few AI models argue about it. Then one of them writes up what they settled and what they didn't.</p>
  </div>
  <section aria-labelledby="stepsTitle">
-  <h2 id="stepsTitle">A debate, step by step</h2>
-  <p>The example comes from the scripted demo.</p>
+  <h2 id="stepsTitle">What happens when you ask</h2>
+  <p>This is the debate from the demo, so the replies are scripted.</p>
   <ol class="steps box" id="steps">
-   <li><div><h3>You ask</h3><p>Write a question or paste a plan. Add a project folder or a GitHub repository if the models need to read the code.</p></div></li>
-   <li><div><h3>Each model answers alone</h3><p>Nobody can see the other answers yet, so the first reply doesn’t steer the rest.</p></div></li>
-   <li><div><h3>They question each other</h3><p>Every model reads the other answers, looks for problems and can change its mind. You choose up to three rounds, or none.</p></div></li>
-   <li><div><h3>A moderator writes the conclusion</h3><p>One of the models lists what they agree on, what is still open and what to do next. You make the decision.</p></div></li>
+   <li><div><h3>You bring a question</h3><p>Or a plan you're not sure about. If it's about code, you can attach a folder or a GitHub repo.</p></div></li>
+   <li><div><h3>They answer separately</h3><p>None of them can see what the others wrote. If they could, they'd tend to agree with whoever went first.</p></div></li>
+   <li><div><h3>Then they read each other</h3><p>This is where they find the holes, and sometimes change their minds. It's one round unless you ask for more (three at most) or skip it.</p></div></li>
+   <li><div><h3>One of them sums it up</h3><p>You get a recommendation, whatever they couldn't agree on and some next steps. What you do with it is up to you.</p></div></li>
   </ol>
  </section>
  <section aria-labelledby="modesTitle">
-  <h2 id="modesTitle">Choose how they talk</h2>
-  <p>The format changes who sees what, and when. The demo uses a council.</p>
+  <h2 id="modesTitle">Council or open floor?</h2>
+  <p>It depends on whether you want separate opinions or more of a conversation. The demo is a council.</p>
   <div class="kinds">
    <article class="box" data-mode="council">
     <svg class="sketch" viewBox="8 0 256 96" aria-hidden="true"><path d="M38 12L122 12"/><path d="M38 12L122 36"/><path d="M38 12L122 60"/><path d="M38 36L122 12"/><path d="M38 36L122 36"/><path d="M38 36L122 60"/><path d="M38 60L122 12"/><path d="M38 60L122 36"/><path d="M38 60L122 60"/><path d="M134 12L216 36"/><path d="M134 36L216 36"/><path d="M134 60L216 36"/><circle class="dot" cx="32" cy="12" r="6"/><circle class="dot" cx="32" cy="36" r="6"/><circle class="dot" cx="32" cy="60" r="6"/><circle class="dot" cx="128" cy="12" r="6"/><circle class="dot" cx="128" cy="36" r="6"/><circle class="dot" cx="128" cy="60" r="6"/><circle class="end" cx="224" cy="36" r="8"/><text x="32" y="88">Answers</text><text x="128" y="88">Critique</text><text x="218" y="88">Conclusion</text></svg>
     <h3>Council <span class="badge">Default</span></h3>
-    <p>Everyone answers at once and critiques afterwards. Two models and one round take five calls.</p>
-    <p class="fit"><strong>Use it for</strong>Decisions, plans and code reviews where you want independent opinions.</p>
+    <p>They all answer at the same time and comment on each other afterwards. With two models and one round, that's five calls.</p>
+    <p class="fit">Good for decisions, plans and code reviews.</p>
    </article>
    <article class="box" data-mode="open_floor">
     <svg class="sketch" viewBox="24 0 256 96" aria-hidden="true"><path d="M32 36H224"/><path d="M32 30Q72 10 112 30"/><path d="M32 30Q92 0 152 30"/><path d="M72 30Q112 10 152 30"/><circle class="dot" cx="32" cy="36" r="6"/><circle class="dot" cx="72" cy="36" r="6"/><circle class="dot" cx="112" cy="36" r="6"/><circle class="dot" cx="152" cy="36" r="6"/><circle class="end" cx="224" cy="36" r="8"/><text x="92" y="88">Turn by turn</text><text x="218" y="88">Conclusion</text></svg>
     <h3>Open floor</h3>
-    <p>They speak in turn, and each one reads everything said so far. Whoever starts can influence the rest.</p>
-    <p class="fit"><strong>Use it for</strong>Exploring an idea or building on it together.</p>
+    <p>They take turns, and each one reads everything said before. It feels more like a chat, but whoever goes first has a lot of influence.</p>
+    <p class="fit">Better when the idea is still half-baked.</p>
    </article>
    <article class="box" data-mode="schedule">
     <svg class="sketch" viewBox="8 0 256 96" aria-hidden="true"><path stroke-dasharray="3 5" d="M32 36H224"/><circle class="on" cx="32" cy="36" r="22"/><circle class="end" cx="24" cy="41" r="3.5"/><circle class="end" cx="40" cy="41" r="3.5"/><circle class="end" cx="32" cy="28" r="3.5"/><circle class="on" cx="128" cy="36" r="22"/><circle class="end" cx="120" cy="41" r="3.5"/><circle class="end" cx="136" cy="41" r="3.5"/><circle class="end" cx="128" cy="28" r="3.5"/><circle class="on" cx="224" cy="36" r="22"/><circle class="end" cx="216" cy="41" r="3.5"/><circle class="end" cx="232" cy="41" r="3.5"/><circle class="end" cx="224" cy="28" r="3.5"/><text x="32" y="88">Week 1</text><text x="128" y="88">Week 2</text><text x="224" y="88">Week 3</text></svg>
     <h3>Recurring review</h3>
-    <p>Repeats a council or an open floor on a schedule while Town Hall is running on your computer. You can’t step in.</p>
-    <p class="fit"><strong>Use it for</strong>Checking a project regularly for new risks or forgotten work.</p>
+    <p>The same question again every week, or as often as you like. Town Hall has to be running on your computer, and you can't join in.</p>
+    <p class="fit">Handy for keeping an eye on a project.</p>
    </article>
   </div>
  </section>
  <section aria-labelledby="viewsTitle">
-  <h2 id="viewsTitle">Choose how you follow it</h2>
-  <p>Switch views at any time. The debate carries on and your draft stays where it was.</p>
+  <h2 id="viewsTitle">Forum, Studio and Plaza</h2>
+  <p>They all show the same debate. You can switch halfway through without losing what you were typing.</p>
   <div class="kinds">
    <article class="box">
     <svg class="sketch" viewBox="12 0 256 92" aria-hidden="true"><circle class="dot" cx="20" cy="16" r="7"/><path d="M40 12h150M40 22h196"/><circle class="dot" cx="20" cy="46" r="7"/><path d="M40 42h196M40 52h110"/><circle class="on" cx="20" cy="76" r="7"/><path d="M40 72h170M40 82h204"/></svg>
     <h3>Forum</h3>
-    <p>Every reply in order, like a group chat.</p>
-    <p class="fit"><strong>Use it for</strong>Following the argument from start to finish.</p>
+    <p>One long thread, like a group chat.</p>
+    <p class="fit">Start here if you're not sure.</p>
     <a href="#forum">Open Forum <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
    </article>
    <article class="box">
     <svg class="sketch" viewBox="4 0 256 92" aria-hidden="true"><rect class="dot" x="6" y="6" width="74" height="80" rx="8"/><path d="M18 40h50M18 52h42M18 64h30"/><circle class="end" cx="23" cy="22" r="5"/><rect class="on" x="91" y="6" width="74" height="80" rx="8"/><path d="M103 40h50M103 52h50M103 64h38"/><circle class="end" cx="108" cy="22" r="5"/><rect class="dot" x="176" y="6" width="74" height="80" rx="8"/><path d="M188 40h50M188 52h36M188 64h46"/><circle class="end" cx="193" cy="22" r="5"/></svg>
     <h3>Studio</h3>
-    <p>The latest reply from each model, side by side.</p>
-    <p class="fit"><strong>Use it for</strong>Comparing positions and spotting where they differ.</p>
+    <p>Each model's latest answer, next to the others.</p>
+    <p class="fit">The quickest way to see where they disagree.</p>
     <a href="#studio">Open Studio <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
    </article>
    <article class="box">
     <svg class="sketch" viewBox="42 0 256 92" aria-hidden="true"><path class="dot" d="M44 58V30a22 22 0 0 1 44 0v28z"/><circle class="end" cx="66" cy="34" r="8"/><path class="on" d="M106 58V30a22 22 0 0 1 44 0v28z"/><circle class="end" cx="128" cy="34" r="8"/><path class="dot" d="M168 58V30a22 22 0 0 1 44 0v28z"/><circle class="end" cx="190" cy="34" r="8"/><path d="M56 74h144M82 86h92"/></svg>
     <h3>Plaza</h3>
-    <p>A stage with one large caption. It follows whoever is speaking, or the model you pick.</p>
-    <p class="fit"><strong>Use it for</strong>Watching a live debate without reading the whole thread.</p>
+    <p>The models on a stage, with a big caption for whoever is talking. Click one to follow only that model.</p>
+    <p class="fit">Nice to have open while a live debate is running.</p>
     <a href="#plaza">Open Plaza <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
    </article>
   </div>
  </section>
  <section aria-labelledby="factsTitle">
-  <h2 id="factsTitle">What you control</h2>
+  <h2 id="factsTitle">A few more things</h2>
   <dl class="facts">
-   <div><dt>Step in</dt><dd>In the room, you can write to everyone during a debate. Each model gets your message on its next turn, and a receipt names the ones that received it.</dd></div>
-   <div><dt>Pick the models</dt><dd>Combine Codex, Claude, Gemini and OpenCode. Choose a version and a reasoning level for each one.</dd></div>
-   <div><dt>Check before you spend</dt><dd>A dry run counts the calls and checks which tools you have installed. It doesn’t call any model.</dd></div>
-   <div><dt>Share a repository</dt><dd>The models work from a temporary copy instead of your folder. The code they read can go to the providers you choose.</dd></div>
-   <div><dt>Invite a guest</dt><dd>Give the models a list of extra reviewers and they vote for one to join. It’s optional.</dd></div>
-   <div><dt>Know when something is missing</dt><dd>If a model doesn’t reply or a critique fails, the review is marked incomplete and gives no recommendation. <button class="text" id="seeGap">See an example</button></dd></div>
+   <div><dt>You can interrupt</dt><dd>Write something while they're debating and they'll read it on their next turn. You can see who got the message.</dd></div>
+   <div><dt>Mix whichever models you want</dt><dd>Codex, Claude, Gemini and OpenCode, each with its own version and reasoning level.</dd></div>
+   <div><dt>Count the calls first</dt><dd>A dry run tells you how many calls a debate would make and which tools you're missing. It doesn't use any model.</dd></div>
+   <div><dt>Your code</dt><dd>They work on a temporary copy, not in your folder. But whatever they read can end up with the providers you picked, so check that first.</dd></div>
+   <div><dt>They can invite someone</dt><dd>Give them a list of extra models and they'll vote one in. You can also turn this off.</dd></div>
+   <div><dt>When a model doesn't answer</dt><dd>The review is marked as incomplete and you don't get a recommendation, because it would be missing an opinion. <button class="text" id="seeGap">See an example</button></dd></div>
   </dl>
  </section>
  <section aria-labelledby="placesTitle">
-  <h2 id="placesTitle">Where you can use it</h2>
+  <h2 id="placesTitle">Where to run it</h2>
   <dl class="places box">
-   <div><dt>This demo</dt><dd>Scripted replies. Try the views and step in without an account.</dd><dd><a href="#forum">Open the debate <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a></dd></div>
-   <div><dt>On your computer</dt><dd>A live room with the model tools you already have. Sessions are saved locally and export to Markdown or JSON. The interface is in Spanish.</dd><dd><a href="https://github.com/Marcobm1/townhall#join-a-live-debate" target="_blank" rel="noopener noreferrer">Setup guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></dd></div>
-   <div><dt>In the terminal</dt><dd>Choose the models here and copy the command.</dd><dd><button class="text" id="plan">Plan a run <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></dd></div>
-   <div><dt>In your own app or agent</dt><dd>Call it from Python, or read a JSON result from any other language.</dd><dd><button class="text" id="integrateToo">Integrate <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></dd></div>
+   <div><dt>Right here</dt><dd>The replies are scripted, so you don't need an account. You can still interrupt.</dd><dd><a href="#forum">Open the debate <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a></dd></div>
+   <div><dt>On your computer</dt><dd>Real debates, using the model tools you already have. They're saved on your machine and you can export them as Markdown or JSON. The interface is in Spanish.</dd><dd><a href="https://github.com/Marcobm1/townhall#join-a-live-debate" target="_blank" rel="noopener noreferrer">Setup guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></dd></div>
+   <div><dt>From the terminal</dt><dd>Pick the models here and copy the command.</dd><dd><button class="text" id="plan">Plan a run <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></dd></div>
+   <div><dt>Inside your own app or agent</dt><dd>Call it from Python. From any other language, run the command and read the JSON.</dd><dd><button class="text" id="integrateToo">Integrate <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></dd></div>
   </dl>
  </section>
 </main>
@@ -2615,7 +2616,7 @@ function showSteps() {
   };
   const closing=said({id:end.moderator_id,name:end.moderator_name,text:end.conclusion});
   closing.className="closing";
-  closing.lastChild.append(elements("p","Still open: "+end.disagreements[0]));
+  closing.lastChild.append(elements("p","Still undecided: "+end.disagreements[0]));
   const parts=[[elements("p",question)],turns.filter(t=>t.phase==="independent").map(said),
     turns.filter(t=>t.phase==="debate").map(said),[closing]];
   [...$("steps").children].forEach((step,i)=>{
