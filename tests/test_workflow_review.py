@@ -45,6 +45,7 @@ from townhall.workflow_review import (
     ResolvedEvidence,
     ReviewVerdict,
     StaticEvidenceReader,
+    _render_evidence,
     record_review_verdict,
 )
 from townhall.workflow_store import EventKind, HostOutcome, WorkflowJournal
@@ -516,6 +517,18 @@ def test_evidence_that_fits_is_shown_whole_up_to_the_prompt_limit(tmp_path):
     assert "END-A" in seen[0].user_prompt and "END-B" in seen[0].user_prompt
 
 
+def test_long_evidence_is_shown_whole_to_an_adapter_with_room(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, log="ok line\n" * 5000 + "Total: 12 END-LOG", notes="y" * 9000 + " END-NOTES")
+    seen: list[TurnRequest] = []
+    engine = _approve_everything(seen, "log", "notes")
+    engine._adapters.max_prompt_chars = 200_000
+    assert engine.review_result(REVIEWER_CODEX, task, attempt, items, reader=reader).accepted is True
+    engine.review_result_with_council(
+        (REVIEWER_CLAUDE, REVIEWER_CODEX), REVIEWER_CLAUDE, task, attempt, items, reader=reader)
+    assert len(seen) > 4 and all("END-LOG" in t.user_prompt and "END-NOTES" in t.user_prompt for t in seen)
+
+
 @pytest.mark.parametrize("cut_by_host", [False, True])
 def test_no_model_is_called_when_no_evidence_can_be_shown_whole(tmp_path, cut_by_host):
     *_, task, attempt = _setup_single_task_workflow(tmp_path)
@@ -532,12 +545,125 @@ def test_a_council_sees_which_evidence_was_cut(tmp_path):
     *_, task, attempt = _setup_single_task_workflow(tmp_path)
     items, reader = _evidence(attempt, log="ok line\n" * 5000, summary="Total: 12")
     seen: list[TurnRequest] = []
-    _approve_everything(seen, "summary").review_result_with_council(
-        (REVIEWER_CLAUDE, REVIEWER_CODEX), REVIEWER_CLAUDE, task, attempt, items, reader=reader)
+    council = (REVIEWER_CLAUDE, REVIEWER_CODEX), REVIEWER_CLAUDE, task, attempt
+    accepted, _ = _approve_everything(seen, "summary").review_result_with_council(*council, items, reader=reader)
+    assert accepted.accepted is True
     opening = next(r for r in seen if r.phase == "independent").user_prompt
     assert '"truncated": true' in opening and "Total: 12" in opening
     assert "exact_total: Confirm Total: 12" in opening
     assert all(len(r.system_prompt) + len(r.user_prompt) <= MAX_COMBINED_PROMPT_CHARS for r in seen)
+
+    # The moderator sees 12,000 characters whole at the end, but the council that debated them did not.
+    items, reader = _evidence(attempt, log="x" * 12000, summary="Total: 12")
+    refused, _ = _approve_everything([], "log").review_result_with_council(*council, items, reader=reader)
+    assert refused.accepted is False
+    assert all(f.status == FindingStatus.MISSING_EVIDENCE and "did not see log whole" in f.summary
+               for f in refused.findings)
+
+    # With nothing whole to discuss there is no debate to pay for.
+    items, reader = _evidence(attempt, log="x" * 40000)
+    calls: list[TurnRequest] = []
+    empty, session = _approve_everything(calls, "log").review_result_with_council(*council, items, reader=reader)
+    assert empty.accepted is False and session is None and calls == []
+
+
+def test_a_council_is_told_which_evidence_is_unusable(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, _ = _evidence(attempt, summary="Total: 12", old="Total: 9")
+    reader = StaticEvidenceReader({
+        "summary": "Total: 12", "old": ResolvedEvidence(items[1], content="Total: 9", stale=True)})
+    seen: list[TurnRequest] = []
+    _approve_everything(seen, "summary").review_result_with_council(
+        (REVIEWER_CLAUDE, REVIEWER_CODEX), REVIEWER_CLAUDE, task, attempt, items, reader=reader)
+    for turn in seen:
+        assert '"status": "stale_evidence"' in turn.user_prompt and "Total: 9" not in turn.user_prompt
+
+
+@pytest.mark.parametrize("broken", ["synthesis", "debate"])
+def test_a_council_that_did_not_finish_cannot_approve(tmp_path, broken):
+    """A report without JSON hides its disagreements, and a missing reply hides an objection."""
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, summary="Total: 12")
+    seen: list[TurnRequest] = []
+    approve = _approve_everything(seen, "summary")._adapters
+
+    class Broken:
+        prompt_only = True
+
+        def run_turn(self, request):
+            result = approve.run_turn(request)
+            if request.phase != broken or request.participant.id != REVIEWER_CLAUDE.id:
+                return result
+            if broken == "synthesis":
+                return replace(result, content="Codex objects: the total is wrong. We could not agree.")
+            return replace(result, content="", error="provider failed")
+
+    verdict, session = EvidenceReviewer(Broken()).review_result_with_council(
+        (REVIEWER_CLAUDE, REVIEWER_CODEX), REVIEWER_CLAUDE, task, attempt, items, reader=reader,
+        reject_on_disagreement=True)
+    assert session.status == "completed" and verdict.council_session_id == session.id
+    assert verdict.accepted is False
+    assert all(f.status == FindingStatus.REVIEWER_ERROR for f in verdict.findings)
+    assert not any(turn.phase == "review_result" for turn in seen)
+
+
+def test_a_file_longer_than_the_reader_limit_cannot_prove_anything(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    text = "Total: 12\n" + "." * 200 + "\nTotal: 13\n"
+    (tmp_path / "log.md").write_bytes(text.encode())
+    items, _ = _evidence(attempt, log=text)
+    review = _approve_everything([], "log").review_result
+    assert review(REVIEWER_CODEX, task, attempt, items, reader=FileEvidenceReader(tmp_path)).accepted is True
+    cut = review(REVIEWER_CODEX, task, attempt, items, reader=FileEvidenceReader(tmp_path, max_bytes=100))
+    assert cut.accepted is False and cut.findings[0].status == FindingStatus.MISSING_EVIDENCE
+
+
+def test_two_items_with_the_same_id_prove_nothing(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, log="Total: 12", summary="Total: 12")
+    repeated = [*items, replace(items[0], evidence_id=" log ", locator="other.md")]
+    verdict = _approve_everything([], "log").review_result(REVIEWER_CODEX, task, attempt, repeated, reader=reader)
+    assert {f.status for f in verdict.findings} == {FindingStatus.CONTRADICTORY_EVIDENCE}
+    assert _approve_everything([], "summary").review_result(
+        REVIEWER_CODEX, task, attempt, repeated, reader=reader).accepted is True
+
+    # Spaces around an ID are not part of it, because the reviewer's citation loses them.
+    spaced = [replace(items[0], evidence_id=" log ")]
+    reader = StaticEvidenceReader({" log ": "Total: 12"})
+    assert _approve_everything([], "log").review_result(
+        REVIEWER_CODEX, task, attempt, spaced, reader=reader).accepted is True
+
+
+def test_a_criterion_judged_twice_is_refused(tmp_path):
+    *_, task, attempt = _setup_single_task_workflow(tmp_path)
+    items, reader = _evidence(attempt, summary="Total: 12")
+    rows = [{"criterion_id": c, "passed": ok, "evidence_ids": ["summary"], "summary": "x"}
+            for c, ok in (("exact_total", False), ("no_extra_noise", True), ("exact_total", True))]
+    reviewer = EvidenceReviewer(CallableAdapter(lambda _: json.dumps({"findings": rows}), prompt_only=True))
+    verdict = reviewer.review_result(REVIEWER_CODEX, task, attempt, items, reader=reader)
+    assert verdict.accepted is False and "more than one finding" in verdict.summary
+
+
+def test_rendered_evidence_fits_and_names_what_was_left_out(tmp_path):
+    *_, attempt = _setup_single_task_workflow(tmp_path)
+    items, _ = _evidence(attempt, **{f"item{n:03}": "x" for n in range(200)})
+    crowd = {i.evidence_id: ResolvedEvidence(i, content="x") for i in items}
+    text, cut = _render_evidence(crowd, 20_000)
+    assert len(text) <= 20_000 and cut
+    note = json.loads(text.splitlines()[-1])
+    shown = {json.loads(line)["evidence_id"] for line in text.splitlines()[:-1]}
+    assert note["omitted_count"] == len(crowd) - len(shown) and set(note["omitted_evidence"]) <= cut
+
+    # Quotes and line breaks take twice the room, and long names count too.
+    check = EvidenceItem("tests", EvidenceKind.CHECK, "ci/" + "p" * 300, "d", producer_id="host",
+                         check_name="pytest", input_revision="r1", observed_outcome="pass")
+    mixed = {"quotes": ResolvedEvidence(replace(items[0], evidence_id="quotes"), content='"\n' * 40_000),
+             "tests": ResolvedEvidence(check, content="ok")}
+    text, cut = _render_evidence(mixed, 5000)
+    lines = [json.loads(line) for line in text.splitlines()]
+    assert len(text) <= 5000 and cut == {"quotes"}
+    assert len(lines[0]["content"]) > 1000 and lines[0]["truncated"] is True
+    assert lines[1]["check_name"] == "pytest" and lines[1]["truncated"] is False
 
 
 def test_a_plan_too_long_to_show_whole_is_not_reviewed(tmp_path):

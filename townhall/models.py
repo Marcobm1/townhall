@@ -168,9 +168,17 @@ class Conclusion:
         }
 
 
+# In 56 real answers, 8 took over two minutes and one over five. Stopping an answer loses all of it.
+DEFAULT_TURN_TIMEOUT_SECONDS = 600.0
+
+
 @dataclass(frozen=True)
 class SessionConfig:
-    """Configuration and hard safety/cost budgets for one Town Hall session."""
+    """Configuration and hard limits for one Town Hall session.
+
+    The number of calls is fixed before it starts and every call has a time limit, so a session
+    always ends. `max_duration_seconds` stops new rounds. It never cuts one that has started.
+    """
 
     topic: str
     participants: list[Participant]
@@ -180,8 +188,8 @@ class SessionConfig:
     guest_provider: str = "opencode"
     debate_rounds: int = 1
     max_turns: int = 8            # used in open_floor mode
-    max_duration_seconds: float = 600.0
-    turn_timeout_seconds: float = 120.0
+    max_duration_seconds: float = 0.0     # 0 = run every planned round
+    turn_timeout_seconds: float = DEFAULT_TURN_TIMEOUT_SECONDS
     moderator_id: str = ""        # empty => first core participant
     language: str = "es"
     isolate_workspace: bool = True
@@ -204,8 +212,8 @@ class SessionConfig:
             raise ValueError("debate_rounds must be between 0 and 3")
         if self.max_turns < 1:
             raise ValueError("max_turns must be >= 1")
-        if not isfinite(self.max_duration_seconds) or self.max_duration_seconds <= 0:
-            raise ValueError("max_duration_seconds must be > 0")
+        if not isfinite(self.max_duration_seconds) or self.max_duration_seconds < 0:
+            raise ValueError("max_duration_seconds must be 0 (no limit) or more")
         if not isfinite(self.turn_timeout_seconds) or self.turn_timeout_seconds <= 0:
             raise ValueError("turn_timeout_seconds must be > 0")
         ids = [p.id for p in self.participants]
@@ -337,8 +345,8 @@ class ScheduleSpec:
     guest_provider: str = "opencode"
     debate_rounds: int = 1
     max_turns: int = 8
-    max_duration_seconds: float = 600.0
-    turn_timeout_seconds: float = 180.0
+    max_duration_seconds: float = 0.0
+    turn_timeout_seconds: float = DEFAULT_TURN_TIMEOUT_SECONDS
     moderator_id: str = ""
     language: str = "es"
     interval_hours: float = 168.0       # default: weekly (7 * 24h)

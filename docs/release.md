@@ -118,7 +118,7 @@ environment, saved transcripts, and model quota.
 | Orchestration exceeds its mandate | Owner-approved mandate bound to a digest, budgets and turn limits, refusal of ungranted plans before dispatch | `tests/test_workflow_governance.py`, `tests/test_workflow_policy.py` |
 | Cross-site requests to the local web UI | Per-server CSRF token on every POST, HTML escaping, CSP and `nosniff` | `tests/test_scheduler_web.py` |
 | DNS rebinding against the local web UI | Loopback server answers only loopback `Host` names (421 otherwise) | `test_loopback_server_rejects_foreign_host_header` |
-| Runaway sessions burn quota | Session time budget, per-turn timeout, turn cap, Stop; process tree killed on timeout | `tests/test_engine.py` |
+| Runaway sessions burn quota | Fixed number of calls, time limit per answer, optional overall limit, Stop and Ctrl+C; process tree killed on timeout | `tests/test_engine.py` |
 | Malicious or replayed host results | Versioned host protocol, attempt identity checks, and idempotent delivery. Huo still needs independent evidence review on its normal service path. | `tests/test_workflow_host.py`, `tests/test_workflow_standalone.py`, [HU-04 audit](hu-04-audit.md) |
 | Supply chain | Zero runtime dependencies; dev tools pinned to exact versions; CI actions pinned by SHA | `pyproject.toml`, `.github/workflows/ci.yml` |
 

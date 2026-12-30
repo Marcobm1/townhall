@@ -257,8 +257,10 @@ real model can propose:
 - a handoff offer or retain decision (`propose_handoff()`), and
 - a successor acceptance or decline (`decide_handoff()`).
 
-Every untrusted input is fenced inside `<<<UNTRUSTED_DATA ...>>>` markers and
-clipped to `MAX_COMBINED_PROMPT_CHARS`. Authoritative workflow fields
+Every untrusted input is fenced inside `<<<UNTRUSTED_DATA ...>>>` markers. The
+prompt never exceeds the adapter's `max_prompt_chars` (22,000 characters by
+default). A reply must contain exactly one JSON object, so a draft or a quoted
+example cannot pass for the decision. Authoritative workflow fields
 (`objective_id`, `proposer_id`, `revision`, `lead_epoch`, `offer_id`,
 `successor_id`, `observed_sequence`) are bound from trusted state rather than
 model prose, and explicit mismatches raise `LeadOutputError`. Missing or
@@ -277,9 +279,10 @@ DS-03 reviewer independence on top of Town Hall's read-only adapters and
 - **Host-resolved evidence (`EvidenceItem`, `ResolvedEvidence`, `FileEvidenceReader`, `StaticEvidenceReader`):**
   every result review resolves artifacts/diffs/checks through an authorized
   reader, verifying SHA-256 digests, path containment, attempt key matching and
-  input revision freshness (`base` vs `head`). Missing, stale, unresolvable,
-  contradictory or failing-check evidence fails closed even if a model claims
-  `passed: true`.
+  input revision freshness (`base` vs `head`). A criterion that cites missing,
+  stale, unresolvable, contradictory or failing-check evidence fails even if a
+  model claims `passed: true`. The reviewer sees the list of unusable items. A
+  failing check that no criterion cites does not reject the result by itself.
 - **Reviewer independence & fail-closed errors:** rejects self-review
   (`reviewer.id == worker_id`), optionally requires a distinct model family
   (`require_distinct_family=True`), refuses reviewers without a prompt-only
@@ -430,16 +433,25 @@ before the call. Reviewers and their council receive host-resolved evidence and
 workflow records directly in the prompt.
 
 **What colleagues see (2026-12-30).** An amendment turn gets the current plan in the shape of its reply, the tasks
-it must keep verbatim and the task IDs already used. Before, it was asked to keep tasks while seeing only their IDs
-and states. Handoff turns get the objective and the plan too. These records go whole or the turn is refused before
-the call. Only the optional `context` is shortened, inside its fence.
+it must keep verbatim, the task IDs already used and the mandate's limits. Before, it was asked to keep tasks while
+seeing only their IDs and states. Handoff turns get the objective and the plan too. The objective, plan, workflow
+state and handoff offer go whole or the turn is refused before the call. Only the optional `context` is shortened,
+inside its fence.
 
-**Approvals rest on whole evidence (2026-12-30).** Evidence items share the room left in the prompt, about 19,000
-characters, so a large file cannot push another out of sight. An item that does not fit is marked
-`"truncated": true`. It can show that a criterion fails, but a pass that cites it is refused. When no item fits
-whole, the result is rejected without calling a model. Set `ResolvedEvidence(truncated=True)` if the host already
-cut the content. A plan is reviewed whole or not at all. The cost is that hosts must split long evidence into
-smaller items.
+**Approvals rest on whole evidence (2026-12-30).** Evidence items share the room left in the prompt, so
+a large file cannot push another out of sight. That is about 19,000 characters by default. A host raises it by
+declaring `max_prompt_chars` on its adapter (2026-12-31), as long as its transport delivers that much. An item that
+does not fit is marked `"truncated": true`. It can show that a criterion fails, but a pass that cites it is refused.
+Items with no room at all are listed by ID in a final `omitted_evidence` line. When no item fits whole, the result is
+rejected without calling a model. `FileEvidenceReader` marks a file longer than its `max_bytes` as truncated. Set
+`ResolvedEvidence(truncated=True)` if your own reader cuts the content. Two items with the same ID are both unusable.
+A plan is reviewed whole or not at all. The cost is that hosts must split long evidence or raise the limit.
+
+**What a council can approve (2026-12-31).** Its evidence gets up to two fifths of the limit (about 8,000 characters
+by default), because it travels next to the members' answers. A pass that cites an item the council did not see whole
+is refused, even if the moderator saw it later. So is every pass when a member's answer is missing, the debate was cut
+short or the moderator's report has no readable JSON, because an objection could be hidden there. The verdict is
+`REVIEWER_ERROR`, and running the council again is the way forward.
 
 The host resolves snapshot contents and their provenance before calling Town Hall.
 Keys are logical artifact paths. Town Hall never opens them. Each model sees only

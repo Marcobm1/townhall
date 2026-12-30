@@ -77,6 +77,21 @@ def test_planned_calls_with_guests_and_open_floor(local, capsys, extra, expected
     assert len(calls) == expected
 
 
+@pytest.mark.parametrize(("extra", "limit", "longest"), [
+    (["--no-guest", "--rounds", "3"], None, 50),                      # opening, 3 rounds, report
+    ([], None, 60),                                                   # vote, opening, 2 fallbacks, round, report
+    (["--no-guest", "--mode", "open_floor", "--max-turns", "9"], None, 100),
+    (["--no-guest", "--rounds", "3", "--max-seconds", "15"], 15, 35),  # the round open at the limit finishes
+])
+def test_plan_tells_how_long_a_run_can_last(local, capsys, extra, limit, longest):
+    assert main(["run", "Test", "--turn-timeout", "10", *extra, "--dry-run", "--json"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert (plan["discussion_seconds"], plan["longest_seconds"]) == (limit, longest)
+    assert main(["run", "Test", "--turn-timeout", "10", *extra, "--dry-run"]) == 0
+    text = capsys.readouterr().out
+    assert f"At most {longest}s" in text and ("no overall limit" in text) is (limit is None)
+
+
 def test_maximum_includes_actual_guest_fallbacks():
     cfg = SessionConfig("Test", select_participants(["codex", "claude"], {}),
                         guest_pool=["a", "b", "c", "d"])

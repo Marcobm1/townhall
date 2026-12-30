@@ -30,14 +30,24 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Sequence
 
 from .models import TurnRequest, TurnResult
+from .prompts import MAX_COMBINED_PROMPT_CHARS
 
 _NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _WRAPPER_EXTS = (".cmd", ".ps1", ".bat")
+
+# Every CLI reads its prompt from standard input. As an argument, Windows would cap it at 32,767
+# characters. About 55,000 tokens fit the models these CLIs offer and leave them room to read files.
+CLI_PROMPT_CHARS = 200_000
+# agy 1.6.6 cuts the end of a message at 192,000 bytes and still answers. Accents, Greek and
+# Cyrillic take up to two bytes per character.
+AGY_PROMPT_CHARS = 95_000
+AGY_PROMPT_BYTES = 190_000
 
 STRIPPED_ENV_PREFIXES = ("BATON_", "TOWNHALL_")
 STRIPPED_ENV_VARS = frozenset({
@@ -312,8 +322,9 @@ def _exec_cli(
     if stdin_text is not None and proc.stdin is not None:
         def _feed() -> None:
             try:
-                proc.stdin.write(stdin_text)
-                proc.stdin.flush()
+                # Bytes, because text mode would turn every line break into two characters on Windows.
+                proc.stdin.buffer.write(stdin_text.encode("utf-8", errors="replace"))
+                proc.stdin.buffer.flush()
             except (OSError, ValueError):
                 pass
             finally:
@@ -377,6 +388,8 @@ def _error_result(request: TurnRequest, error: str, duration: float = 0.0) -> Tu
 class ClaudeCLIAdapter:
     """One-shot read-only Claude Code CLI adapter (`claude -p --permission-mode plan`)."""
 
+    max_prompt_chars = CLI_PROMPT_CHARS
+
     def __init__(self, binary: str | Sequence[str] | None = None):
         self._binary = binary
 
@@ -430,13 +443,10 @@ class ClaudeCLIAdapter:
             detail = strip_ansi(proc.stderr or proc.stdout).strip()[-400:]
             return _error_result(request, f"Claude exited {proc.returncode}: {detail}", dur)
 
-        if request.on_text:
-            if final.get("is_error") or not isinstance(final.get("result"), str) or not final["result"].strip():
-                return _error_result(request, "Claude returned no final answer", dur)
-            raw = json.dumps(final)
-        else:
-            raw = strip_ansi(proc.stdout).strip()
+        raw = json.dumps(final) if request.on_text else strip_ansi(proc.stdout).strip()
         text, tok_in, tok_out = _parse_claude_output(raw)
+        if not text:
+            return _error_result(request, "Claude returned no final answer", dur)
         return TurnResult(
             participant_id=request.participant.id,
             participant_name=request.participant.name,
@@ -473,17 +483,19 @@ def _parse_claude_output(raw: str) -> tuple[str, int | None, int | None]:
     except ValueError:
         return raw, None, None
     if isinstance(data, dict):
-        result = str(data.get("result") or data.get("content") or "").strip()
+        result = "" if data.get("is_error") else str(data.get("result") or data.get("content") or "").strip()
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
         tok_in = _token_count(usage, "input_tokens")
         tok_out = _token_count(usage, "output_tokens")
-        return result or raw, tok_in, tok_out
+        return result, tok_in, tok_out
     return raw, None, None
 
 
 # ----------------------------------------------------------- Codex
 class CodexCLIAdapter:
     """One-shot read-only Codex CLI adapter (`codex exec -s read-only -`)."""
+
+    max_prompt_chars = CLI_PROMPT_CHARS
 
     def __init__(self, binary: str | Sequence[str] | None = None):
         self._binary = binary
@@ -535,13 +547,17 @@ class CodexCLIAdapter:
 
 # ----------------------------------------------------------- Gemini (agy)
 class GeminiCLIAdapter:
-    """One-shot Gemini Antigravity CLI adapter (`agy -p ... --output-format stream-json`).
+    """One-shot Gemini Antigravity CLI adapter (`agy --output-format stream-json`).
+
+    `agy` runs once and exits when its prompt arrives on standard input. `-p` would need the
+    prompt as an argument.
 
     Never passes `--dangerously-skip-permissions`. Pair with `disposable_worktree`
     when inspecting git repositories so any accidental write is discarded.
     """
 
     requires_isolated_workspace = True
+    max_prompt_chars = AGY_PROMPT_CHARS
 
     def __init__(self, binary: str | Sequence[str] | None = None):
         self._binary = binary
@@ -556,7 +572,10 @@ class GeminiCLIAdapter:
         prefix = self._cmd_prefix()
         if not prefix:
             return _error_result(request, "Gemini Antigravity CLI (agy) not found (set TOWNHALL_AGY_BIN).")
-        cmd = [*prefix, "-p", _combined_prompt(request), "--output-format", "stream-json"]
+        prompt = _combined_prompt(request)
+        if len(prompt.encode("utf-8", errors="replace")) > AGY_PROMPT_BYTES:
+            return _error_result(request, "The prompt is too long for Gemini (agy), which would cut its end.")
+        cmd = [*prefix, "--output-format", "stream-json"]
         if request.participant.model:
             cmd.extend(["--model", request.participant.model])
         if request.participant.effort:
@@ -572,7 +591,7 @@ class GeminiCLIAdapter:
                 if isinstance(event.get("content"), str):
                     request.on_text(event["content"])
 
-        proc, dur, err = _exec_cli(cmd, request, stdin_text=None, on_line=handle_line)
+        proc, dur, err = _exec_cli(cmd, request, stdin_text=prompt, on_line=handle_line)
         if err or proc is None:
             return _error_result(request, err or "Gemini CLI execution failed", dur)
         if proc.returncode != 0:
@@ -581,7 +600,7 @@ class GeminiCLIAdapter:
 
         raw = strip_ansi(proc.stdout).strip()
         text, tok_in, tok_out = _parse_agy_stream_json(raw)
-        if request.on_text and text == raw:
+        if not text or text == raw and (request.on_text or raw.startswith("{")):
             return _error_result(request, "Gemini returned no final answer", dur)
         return TurnResult(
             participant_id=request.participant.id,
@@ -612,16 +631,26 @@ def _parse_agy_stream_json(output: str) -> tuple[str, int | None, int | None]:
             last_result = ev["result"]
     if not last_result:
         return output, None, None
-    response = str(last_result.get("response") or "").strip()
+    response = "" if last_result.get("status") == "ERROR" else str(last_result.get("response") or "").strip()
     usage = last_result.get("usage") if isinstance(last_result.get("usage"), dict) else {}
     tok_in = _token_count(usage, "input_tokens", "prompt_tokens")
     tok_out = _token_count(usage, "output_tokens", "completion_tokens")
-    return response or output, tok_in, tok_out
+    return response, tok_in, tok_out
 
 
 # ----------------------------------------------------------- OpenCode
+def _opencode_text(line: str) -> dict | None:
+    """The text part of one `--format json` event, or None for tools, steps and errors."""
+    event = _json_event(line)
+    part = event.get("part")
+    is_text = event.get("type") == "text" and isinstance(part, dict) and part.get("type") == "text"
+    return part if is_text and isinstance(part.get("text"), str) else None
+
+
 class OpenCodeCLIAdapter:
     """One-shot read-only OpenCode CLI adapter using deny-first `townhall-ro` rules."""
+
+    max_prompt_chars = CLI_PROMPT_CHARS
 
     def __init__(self, binary: str | Sequence[str] | None = None):
         self._binary = binary
@@ -645,29 +674,25 @@ class OpenCodeCLIAdapter:
             "-m", request.participant.model,
             "--archived",
             "--title", f"Town Hall {request.session_id}",
-            _combined_prompt(request),
+            "--format", "json",
         ]
         extra_env = {"OPENCODE_CONFIG_CONTENT": json.dumps(opencode_readonly_config())}
-        parts = []
-        if request.on_text:
-            cmd[-1:-1] = ["--format", "json"]
 
         def handle_line(line: str) -> None:
-            obj = _json_event(line)
-            part = obj.get("part")
-            if (obj.get("type") == "text" and isinstance(part, dict)
-                    and part.get("type") == "text" and isinstance(part.get("text"), str)):
-                parts.append(part["text"])
+            if part := _opencode_text(line):
                 request.on_text(part["text"])
 
-        proc, dur, err = _exec_cli(cmd, request, stdin_text=None, extra_env=extra_env, on_line=handle_line)
+        proc, dur, err = _exec_cli(cmd, request, stdin_text=_combined_prompt(request), extra_env=extra_env,
+                                   on_line=handle_line)
         if err or proc is None:
             return _error_result(request, err or "OpenCode CLI execution failed", dur)
         if proc.returncode != 0:
             detail = strip_ansi(proc.stderr or proc.stdout).strip()[-400:]
             return _error_result(request, f"OpenCode exited {proc.returncode}: {detail}", dur)
 
-        answer = "\n".join(parts).strip() if request.on_text else strip_ansi(proc.stdout).strip()
+        # Notes written between tool calls are earlier messages. The last one is the answer.
+        parts = [part for line in strip_ansi(proc.stdout).splitlines() if (part := _opencode_text(line))]
+        answer = "\n".join(p["text"] for p in parts if p.get("messageID") == parts[-1].get("messageID")).strip()
         if not answer:
             return _error_result(request, "OpenCode returned no answer text", dur)
         return TurnResult(
@@ -724,7 +749,9 @@ class OpenAIHTTPAdapter:
 
     prompt_only = True  # No local process or tool dispatch.
 
-    def __init__(self, base_url: str, *, api_key: str = ""):
+    def __init__(self, base_url: str, *, api_key: str = "", max_prompt_chars: int = MAX_COMBINED_PROMPT_CHARS):
+        # Local servers often run with a small context window. Raise this if yours has more.
+        self.max_prompt_chars = max_prompt_chars
         url = (base_url or "").strip().rstrip("/")
         if not url.startswith(("http://", "https://")):
             raise ValueError("base_url must start with http:// or https://")
@@ -740,6 +767,34 @@ class OpenAIHTTPAdapter:
         return f"{self.base_url}/v1/chat/completions"
 
     def run_turn(self, request: TurnRequest) -> TurnResult:
+        """Call the server on a helper thread, so Stop and the time limit hold while it is silent."""
+        started = time.monotonic()
+        abandoned = threading.Event()
+        results: list[TurnResult] = []
+
+        def on_text(text: str) -> None:
+            if not abandoned.is_set():
+                request.on_text(text)
+
+        def call() -> None:
+            try:
+                results.append(self._call(replace(request, on_text=on_text) if request.on_text else request))
+            except Exception as exc:
+                results.append(_error_result(request, str(exc) or exc.__class__.__name__))
+
+        worker = threading.Thread(target=call, daemon=True)
+        worker.start()
+        while worker.is_alive():
+            worker.join(0.05)
+            elapsed = time.monotonic() - started
+            stopped = request.cancel_event is not None and request.cancel_event.is_set()
+            if not results and (stopped or elapsed > request.timeout_seconds):
+                abandoned.set()
+                reason = "Cancelled" if stopped else f"Timed out after {int(request.timeout_seconds)}s"
+                return _error_result(request, reason, elapsed)
+        return results[0]
+
+    def _call(self, request: TurnRequest) -> TurnResult:
         t0 = time.monotonic()
         payload = json.dumps({
             "model": request.participant.model,
@@ -754,7 +809,8 @@ class OpenAIHTTPAdapter:
             headers["Authorization"] = f"Bearer {self._api_key}"
         req = urllib.request.Request(self.endpoint, data=payload, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=request.timeout_seconds) as resp:
+            # `run_turn` enforces the limit. This longer one only ends a helper thread left behind.
+            with urllib.request.urlopen(req, timeout=request.timeout_seconds + 5) as resp:
                 if request.on_text and "text/event-stream" in resp.headers.get("Content-Type", ""):
                     raw = _read_completion_stream(resp, request, t0)
                 else:

@@ -9,8 +9,8 @@ import re
 
 from .models import ConsensusSelection, Participant, TurnResult
 
-# Keep combined prompts safely below Windows CreateProcess's 32,767-char CLI arg
-# limit (used by `agy -p <prompt>` and `opencode run ... <prompt>`).
+# Room for one prompt when the adapter does not declare its own `max_prompt_chars`. It suits a
+# local model with a small context window. The bundled CLI adapters accept far more.
 MAX_COMBINED_PROMPT_CHARS = 22000
 
 _LANGUAGES = {
@@ -90,8 +90,9 @@ def _budget_turns(turns: list[TurnResult], budget_chars: int, *, even: bool = Fa
 
     # A transcript gives its later half twice the room, so the latest positions stay clear.
     # Answers from the same round are equals: list order must not decide who gets heard.
-    n = len(ok_turns)
-    weights = [2 if idx >= n // 2 and not even else 1 for idx in range(n)]
+    rounds = list(dict.fromkeys((t.phase, t.round_num) for t in ok_turns))
+    late = set() if even else set(rounds[len(rounds) // 2:])
+    weights = [2 if (t.phase, t.round_num) in late else 1 for t in ok_turns]
     total_w = sum(weights)
     for t, w in zip(ok_turns, weights, strict=True):
         header_overhead = len(_quote_turn(t, "")) + 4
@@ -155,6 +156,7 @@ def debate_prompts(
     peer_turns: list[TurnResult],
     language: str,
     workspace: str = "",
+    max_chars: int = MAX_COMBINED_PROMPT_CHARS,
 ) -> tuple[str, str]:
     check = (
         "Check the claims that matter against the workspace files and say what you found. "
@@ -173,9 +175,8 @@ def debate_prompts(
         "could change the decision. "
         + _RULES + " " + _length(300, language)
     )
-    own_budget = 4500
-    peers_budget = max(4000, MAX_COMBINED_PROMPT_CHARS - len(system) - len(topic) - own_budget - 800)
-    own_text = _clip_text(own_previous, own_budget) or "(You haven't answered yet. Give your answer now.)"
+    own_text = _clip_text(own_previous, max_chars // 5) or "(You haven't answered yet. Give your answer now.)"
+    peers_budget = max(max_chars // 6, max_chars - len(system) - len(topic) - len(own_text) - 800)
     peers_block = _budget_turns(peer_turns, peers_budget, even=True) or "(Nobody else has answered yet.)"
     user = (
         f"{_workspace_line(workspace)}"
@@ -195,6 +196,7 @@ def open_floor_prompts(
     total_turns: int = 0,
     last_turn: bool = False,
     workspace: str = "",
+    max_chars: int = MAX_COMBINED_PROMPT_CHARS,
 ) -> tuple[str, str]:
     system = (
         f"You are {participant.name}, one of several AI models talking a question through, one "
@@ -205,7 +207,7 @@ def open_floor_prompts(
         "change your mind, say what changed it. "
         + _RULES + " " + _length(200, language)
     )
-    hist_budget = max(4000, MAX_COMBINED_PROMPT_CHARS - len(system) - len(topic) - 700)
+    hist_budget = max(max_chars // 6, max_chars - len(system) - len(topic) - 700)
     transcript = _budget_turns(history, hist_budget) or "(Nobody has spoken yet. You open the discussion.)"
     count = f"message {turn_index} of {total_turns}" if total_turns else f"message {turn_index}"
     closing = " It is your last one, so end with the answer you stand by." if last_turn else ""
@@ -233,6 +235,7 @@ def synthesis_prompts(
     guest_selection: ConsensusSelection | None,
     budget_reached: bool,
     language: str,
+    max_chars: int = MAX_COMBINED_PROMPT_CHARS,
 ) -> tuple[str, str]:
     substantive = [t for t in turns if t.ok and t.phase not in ("vote_guest", "synthesis")]
     took_part = any(t.participant_id == moderator.id for t in substantive)
@@ -272,12 +275,12 @@ def synthesis_prompts(
     notes = (
         f"\nNo answer from: {', '.join(silent)}. Don't count silence as agreement.\n" if silent else ""
     ) + (
-        "\nThe time limit was reached before every round finished. Work with the answers below.\n"
+        "\nThe time limit was reached, so part of the discussion was skipped. Work with the answers below.\n"
         if budget_reached else ""
     )
     transcript_budget = max(
-        6000,
-        MAX_COMBINED_PROMPT_CHARS - len(system) - len(topic) - len(guest_block) - len(notes) - 300,
+        max_chars // 6,
+        max_chars - len(system) - len(topic) - len(guest_block) - len(notes) - 300,
     )
     user = (
         f"You are {moderator.name} ({moderator.model}).\n\n"

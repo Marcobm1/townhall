@@ -12,17 +12,15 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any, Mapping, Sequence
 
-from .adapter import ParticipantAdapter
+from .adapter import ParticipantAdapter, prompt_limit
 from .cli_adapters import build_default_adapters
-from .models import Participant, TurnRequest, TurnResult
-from .prompts import MAX_COMBINED_PROMPT_CHARS
+from .models import DEFAULT_TURN_TIMEOUT_SECONDS, Participant, TurnRequest, TurnResult
 from .workflow import (
     VERSION,
     Artifact,
@@ -124,8 +122,6 @@ def _granted_inputs(
     return fenced
 
 
-_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
-_BRACE_RE = re.compile(r"\{.*\}", re.DOTALL)
 # Every shape is spelled out: a guess such as "read" for an operation, a bare
 # string for an artifact or a path as a check name fails validation and the
 # whole plan is refused (all three found in the HU-05 pilot, 2026-12-03).
@@ -248,23 +244,30 @@ def _reject_json_constant(token: str) -> Any:
 
 
 def _extract_strict_json_object(raw: str) -> dict[str, Any]:
+    """The one JSON object in a reply. Two different ones are refused: a quoted example or an
+    earlier draft must never be taken for the decision."""
     text = (raw or "").strip()
     if not text:
         raise LeadOutputError("Model returned an empty response.")
-    candidates = [text]
-    for match in _FENCE_RE.finditer(text):
-        candidates.insert(0, match.group(1).strip())
-    brace = _BRACE_RE.search(text)
-    if brace:
-        candidates.append(brace.group(0).strip())
-    for chunk in candidates:
+    decoder = json.JSONDecoder(parse_constant=_reject_json_constant)
+    found: list[dict[str, Any]] = []
+    start = text.find("{")
+    while start >= 0:
         try:
-            parsed = json.loads(chunk, parse_constant=_reject_json_constant)
-        except (json.JSONDecodeError, ValueError):
-            continue
-        if isinstance(parsed, dict):
-            return parsed
-    raise LeadOutputError("Model response did not contain a valid JSON object.")
+            parsed, end = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            end = start + 1  # A brace in the prose around the object.
+        except ValueError as exc:
+            raise LeadOutputError(f"Model response contained {exc}.") from exc
+        else:
+            if parsed and parsed not in found:
+                found.append(parsed)
+        start = text.find("{", end)
+    if len(found) > 1:
+        raise LeadOutputError("Model response contained more than one JSON object.")
+    if not found:
+        raise LeadOutputError("Model response did not contain a valid JSON object.")
+    return found[0]
 
 
 def _fence_untrusted(source: str, content: str, *, max_chars: int = 8000) -> str:
@@ -500,7 +503,7 @@ def _plan_json(plan: Plan) -> str:
     return json.dumps({"tasks": tasks, "completion": completion}, ensure_ascii=False, separators=(",", ":"))
 
 
-def _view_snapshot_json(view: WorkflowView) -> str:
+def _view_snapshot_json(view: WorkflowView, **extra: Any) -> str:
     payload = {
         "objective_id": view.objective.objective_id,
         "state": str(view.state),
@@ -515,16 +518,23 @@ def _view_snapshot_json(view: WorkflowView) -> str:
             {"operation": str(g.operation), "resource": {"kind": str(g.resource.kind), "key": g.resource.key}, "scope": g.scope}
             for g in (view.mandate.grants if view.mandate is not None else ())
         ],
+        **extra,
     }
+    if view.mandate is not None:
+        payload["mandate"] = {
+            "limits": asdict(view.mandate.limits),
+            "allowed_replanning": view.mandate.allowed_replanning,
+            "expires_at": view.mandate.expires_at,
+        }
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
 
 def _checkpoint_blocks(view: WorkflowView) -> list[str]:
     """What a colleague needs to judge a handoff: the goal, the plan and how far it got."""
-    blocks = [_fence_untrusted("objective", _objective_snapshot_json(view.objective))]
+    blocks = [_fence_whole("objective", _objective_snapshot_json(view.objective))]
     if view.plan is not None:
-        blocks.append(_fence_untrusted("current_plan", _plan_json(view.plan), max_chars=6000))
-    return [*blocks, _fence_untrusted("workflow_state", _view_snapshot_json(view))]
+        blocks.append(_fence_whole("current_plan", _plan_json(view.plan)))
+    return [*blocks, _fence_whole("workflow_state", _view_snapshot_json(view))]
 
 
 class ReadOnlyLeadAdapter:
@@ -534,7 +544,7 @@ class ReadOnlyLeadAdapter:
         self,
         adapters: ParticipantAdapter | Mapping[str, ParticipantAdapter] | None = None,
         *,
-        timeout_seconds: float = 120.0,
+        timeout_seconds: float = DEFAULT_TURN_TIMEOUT_SECONDS,
         isolate_workspace: bool = True,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
@@ -583,7 +593,8 @@ class ReadOnlyLeadAdapter:
     ) -> Iterator[TurnResult]:
         adapter = self._resolve_adapter(participant)
         require_prompt_only(adapter)
-        budget = max(500, MAX_COMBINED_PROMPT_CHARS - len(system_prompt) - 64)
+        limit = prompt_limit(adapter)
+        budget = max(500, limit - len(system_prompt) - 64)
         # The plan and the workflow state go whole or not at all: a lead cannot keep a task it
         # only half sees. The optional context takes the room that is left.
         if len(user_prompt) > budget:
@@ -592,7 +603,7 @@ class ReadOnlyLeadAdapter:
             room = budget - len(user_prompt) - _FENCE_OVERHEAD
             if room < _MIN_CONTEXT_CHARS:
                 raise LeadTurnRefusedError("The extra context does not fit in the remaining prompt budget.")
-            user_prompt += "\n\n" + _fence_untrusted("context", context, max_chars=min(8000, room))
+            user_prompt += "\n\n" + _fence_untrusted("context", context, max_chars=min(max(8000, limit // 3), room))
         # Inputs go last and get only the remaining room, so their fence is never cut.
         inputs = _granted_inputs(workspace, grants, objective, budget - len(user_prompt) - 2)
         if inputs:
@@ -653,7 +664,7 @@ class ReadOnlyLeadAdapter:
         )
         parts = [
             f"Eligible lead candidates (pick one exact ID): {json.dumps(list(candidates))}",
-            _fence_untrusted("objective", _objective_snapshot_json(objective)),
+            _fence_whole("objective", _objective_snapshot_json(objective)),
         ]
         with self._run_readonly_turn(
             advisor,
@@ -693,7 +704,7 @@ class ReadOnlyLeadAdapter:
         )
         parts = [
             f"Lead ID: {lead.id} | Lead epoch: {lead_epoch} | Target plan revision: 1",
-            _fence_untrusted("objective", _objective_snapshot_json(objective)),
+            _fence_whole("objective", _objective_snapshot_json(objective)),
         ]
         with self._run_readonly_turn(
             lead,
@@ -731,8 +742,8 @@ class ReadOnlyLeadAdapter:
             "You are the active read-only workflow lead in Town Hall. "
             "Propose a bounded in-mandate plan amendment as strict JSON. "
             "Return the whole plan: current_plan is already in the shape of your reply. "
-            "Copy every task listed under 'Keep verbatim' without changing anything, give any new or changed "
-            "task a task_id that was never used, stay within existing mandate grants and caps, and explain why. "
+            "Copy every task listed in keep_verbatim without changing anything, give any new or changed task a "
+            "task_id that is not in used_task_ids, stay within the grants and mandate limits, and explain why. "
             + _TASK_ADVICE + _TURN_RULES + _PLAN_KEYS + _PLAN_SHAPES
         )
         keep = {key.task_id for key in view.attempts}
@@ -740,11 +751,11 @@ class ReadOnlyLeadAdapter:
         used = {task.task_id for revision in view.plans.values() for task in revision.tasks}
         parts = [
             f"Lead ID: {lead.id} | Active epoch: {view.active_lead_epoch} | "
-            f"Parent revision: {view.plan.revision} | Next revision: {next_revision}\n"
-            f"Keep verbatim: {json.dumps(sorted(keep))}\nTask IDs already used: {json.dumps(sorted(used))}",
-            _fence_untrusted("objective", _objective_snapshot_json(view.objective)),
+            f"Parent revision: {view.plan.revision} | Next revision: {next_revision}",
+            _fence_whole("objective", _objective_snapshot_json(view.objective)),
             _fence_whole("current_plan", _plan_json(view.plan)),
-            _fence_untrusted("workflow_state", _view_snapshot_json(view)),
+            _fence_whole("workflow_state", _view_snapshot_json(
+                view, keep_verbatim=sorted(keep), used_task_ids=sorted(used))),
         ]
         with self._run_readonly_turn(
             lead,
@@ -871,7 +882,7 @@ class ReadOnlyLeadAdapter:
             "reason": offer.reason,
         }
         parts = [
-            _fence_untrusted("handoff_offer", json.dumps(offer_summary, indent=2, ensure_ascii=False)),
+            _fence_whole("handoff_offer", json.dumps(offer_summary, indent=2, ensure_ascii=False)),
             *_checkpoint_blocks(view),
         ]
         with self._run_readonly_turn(

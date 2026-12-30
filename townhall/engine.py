@@ -13,10 +13,11 @@ from typing import Callable
 from .store import TownHallStore
 
 from . import prompts
-from .adapter import ParticipantAdapter
+from .adapter import ParticipantAdapter, prompt_limit
 from .consensus import extract_json_object, parse_guest_vote, rank_candidates, resolve_consensus
 from .discussion import LiveDiscussion, with_comments
 from .models import (
+    DEFAULT_TURN_TIMEOUT_SECONDS,
     Conclusion,
     ConsensusSelection,
     GuestVote,
@@ -46,6 +47,8 @@ def _make_guest_participant(model_id: str, provider: str) -> Participant:
 
 
 def _str_list(value: object) -> list[str]:
+    if isinstance(value, str):
+        value = [value]  # A model that writes one item as text still means it.
     if not isinstance(value, list):
         return []
     return [str(x).strip() for x in value if str(x).strip()]
@@ -119,6 +122,26 @@ class TownHallEngine:
             )
         return self._adapters
 
+    def _prompt_limit(self, participant: Participant) -> int:
+        try:
+            return prompt_limit(self._adapter_for(participant))
+        except KeyError:
+            return prompt_limit(None)  # The turn itself reports the missing adapter.
+
+    def _out_of_time(self, record: SessionRecord, **skipped) -> None:
+        """Part of the plan was skipped. Save it now, or a resumed session would look complete."""
+        record.budget_reached = True
+        if self._checkpoints is not None:
+            self._checkpoints.save(self._preserve(record))
+        self._emit(record.id, "budget_reached", **skipped)
+
+    def _readable_workspace(self, participant: Participant, workspace: str) -> str:
+        """A model without file tools must not be told to read files."""
+        try:
+            return "" if getattr(self._adapter_for(participant), "prompt_only", False) else workspace
+        except KeyError:
+            return workspace
+
     def _emit(self, session_id: str, event_type: str, **payload) -> None:
         if self._on_event is None:
             return
@@ -182,7 +205,8 @@ class TownHallEngine:
         if request.phase == "synthesis" and res.ok and _is_broken_report(res.content):
             # Its list of disagreements is unreadable, so the review must not count as complete.
             res = replace(res, error="The report is not valid JSON")
-        if self._checkpoints is not None:
+        stopped = request.cancel_event is not None and request.cancel_event.is_set() and not res.ok
+        if self._checkpoints is not None and not stopped:  # A resumed session asks a stopped model again.
             self._checkpoints.checkpoint_turn(request.session_id, res)
         self._emit(
             request.session_id,
@@ -296,7 +320,8 @@ class TownHallEngine:
         return replace(record, turns=[*record.turns, *missing]) if missing else record
 
     def retry_synthesis(
-        self, record: SessionRecord, *, approved: bool = False, timeout_seconds: float = 120,
+        self, record: SessionRecord, *, approved: bool = False,
+        timeout_seconds: float = DEFAULT_TURN_TIMEOUT_SECONDS,
         cancel_event: threading.Event | None = None,
     ) -> SessionRecord:
         """Retry the same moderator on a detached copy. The caller commits the result."""
@@ -315,6 +340,7 @@ class TownHallEngine:
         turns = [t for t in record.turns if t.phase != "synthesis"]
         system, user = prompts.synthesis_prompts(
             record.topic, moderator, turns, record.guest_selection, record.budget_reached, record.language,
+            max_chars=self._prompt_limit(moderator),
         )
         # Synthesis needs only the transcript. Do not reopen an old workspace path.
         with tempfile.TemporaryDirectory(prefix="townhall-retry-") as workspace:
@@ -339,7 +365,7 @@ class TownHallEngine:
         prior: SessionRecord | None = None,
     ) -> SessionRecord:
         start_mono = self._clock()
-        deadline = start_mono + config.max_duration_seconds
+        deadline = start_mono + (config.max_duration_seconds or float("inf"))
 
         participants = list(config.participants)
         effective_guest_pool = config.eligible_guests
@@ -367,16 +393,6 @@ class TownHallEngine:
             workspace_isolated=workspace_isolated,
             participants=[p.to_dict() for p in participants],
         )
-
-        def remaining() -> float:
-            return max(0.0, deadline - self._clock())
-
-        def turn_timeout() -> float:
-            rem = remaining()
-            return min(config.turn_timeout_seconds, rem) if rem > 0 else config.turn_timeout_seconds
-
-        def budget_exhausted() -> bool:
-            return self._clock() >= deadline
 
         def mark_cancelled() -> SessionRecord:
             record.status = "cancelled"
@@ -419,7 +435,7 @@ class TownHallEngine:
                         system_prompt=sys_p,
                         user_prompt=usr_p,
                         workspace=effective_workspace,
-                        timeout_seconds=turn_timeout(),
+                        timeout_seconds=config.turn_timeout_seconds,
                         read_only=True,
                         cancel_event=cancel,
                     )
@@ -458,12 +474,11 @@ class TownHallEngine:
                 effective_workspace,
                 cancel,
                 deadline,
-                turn_timeout,
                 guest_candidates,
             )
         else:
             self._run_open_floor(
-                config, record, participants, effective_workspace, cancel, deadline, turn_timeout
+                config, record, participants, effective_workspace, cancel, deadline
             )
 
         if cancel.is_set():
@@ -471,16 +486,15 @@ class TownHallEngine:
 
         if self._discussion:
             comments = self._discussion.close()
-            if comments and config.allow_follow_up and not budget_exhausted() and not record.budget_reached:
+            if comments and config.allow_follow_up and not record.budget_reached:
                 waiting = [p for p in participants if p.id not in comments[-1]["sent_to"]]
-                if waiting:
-                    self._follow_up(config, record, waiting, effective_workspace, cancel, turn_timeout)
+                if waiting and self._clock() >= deadline:
+                    self._out_of_time(record, phase="debate", follow_up=True)
+                elif waiting:
+                    self._follow_up(config, record, waiting, effective_workspace, cancel)
 
         if cancel.is_set():
             return mark_cancelled()
-        if budget_exhausted() and not record.budget_reached:
-            record.budget_reached = True
-            self._emit(sid, "budget_reached", phase="pre_synthesis")
 
         # -------------------------------------------- Final synthesis
         substantive = [t for t in record.turns if t.ok and t.phase != "vote_guest"]
@@ -501,6 +515,7 @@ class TownHallEngine:
             record.guest_selection,
             record.budget_reached,
             config.language,
+            max_chars=self._prompt_limit(moderator),
         )
         synth_res = self._run_one(
             TurnRequest(
@@ -522,7 +537,7 @@ class TownHallEngine:
         return self._finish_synthesis(record, moderator, synth_res)
 
     def _follow_up(self, config: SessionConfig, record: SessionRecord, waiting: list[Participant],
-                   workspace: str, cancel: threading.Event, turn_timeout: Callable[[], float]) -> None:
+                   workspace: str, cancel: threading.Event) -> None:
         # A late comment gets at most one extra response from each seat still missing it.
         latest = {t.participant_id: t for t in record.turns if t.ok and t.phase != "vote_guest"}
         round_num = config.debate_rounds + 1 if config.mode == "council" else 1
@@ -533,12 +548,12 @@ class TownHallEngine:
             peers = [t for pid, t in latest.items() if pid != participant.id]
             system, user = prompts.debate_prompts(
                 record.topic, participant, round_num, own.content if own else "", peers, config.language,
-                workspace,
+                self._readable_workspace(participant, workspace), max_chars=self._prompt_limit(participant),
             )
             requests.append(TurnRequest(
                 session_id=record.id, phase="debate", round_num=round_num, participant=participant,
                 system_prompt=system, user_prompt=user, workspace=workspace,
-                timeout_seconds=turn_timeout(), cancel_event=cancel,
+                timeout_seconds=config.turn_timeout_seconds, cancel_event=cancel,
             ))
         record.turns.extend(self._run_parallel(requests))
 
@@ -589,7 +604,6 @@ class TownHallEngine:
         effective_workspace: str,
         cancel: threading.Event,
         deadline: float,
-        turn_timeout: Callable[[], float],
         guest_candidates: list[str],
     ) -> list[Participant]:
         """If the consensus guest failed in Round 1, try next Borda candidates cleanly."""
@@ -605,11 +619,14 @@ class TownHallEngine:
         fallbacks = [m for m in guest_candidates if m.casefold() not in tried][:MAX_GUEST_FALLBACKS]
 
         for alt_model in fallbacks:
-            if cancel.is_set() or self._clock() >= deadline:
+            if cancel.is_set():
+                break
+            if self._clock() >= deadline:
+                self._out_of_time(record, phase="independent", round_num=1)
                 break
             alt_guest = _make_guest_participant(alt_model, config.guest_provider)
             sys_p, usr_p = prompts.independent_prompts(
-                record.topic, alt_guest, effective_workspace, config.language
+                record.topic, alt_guest, self._readable_workspace(alt_guest, effective_workspace), config.language
             )
             alt_res = self._run_one(
                 TurnRequest(
@@ -620,7 +637,7 @@ class TownHallEngine:
                     system_prompt=sys_p,
                     user_prompt=usr_p,
                     workspace=effective_workspace,
-                    timeout_seconds=turn_timeout(),
+                    timeout_seconds=config.turn_timeout_seconds,
                     read_only=True,
                     cancel_event=cancel,
                 )
@@ -664,19 +681,17 @@ class TownHallEngine:
         effective_workspace: str,
         cancel: threading.Event,
         deadline: float,
-        turn_timeout: Callable[[], float],
         guest_candidates: list[str],
     ) -> None:
         # Phase 1: Blind parallel independent analysis
         if self._clock() >= deadline:
-            record.budget_reached = True
-            self._emit(record.id, "budget_reached", phase="independent")
+            self._out_of_time(record, phase="independent")
             return
         self._emit(record.id, "phase_started", phase="independent", round_num=1)
         indep_reqs = []
         for p in participants:
             sys_p, usr_p = prompts.independent_prompts(
-                record.topic, p, effective_workspace, config.language
+                record.topic, p, self._readable_workspace(p, effective_workspace), config.language
             )
             indep_reqs.append(
                 TurnRequest(
@@ -687,7 +702,7 @@ class TownHallEngine:
                     system_prompt=sys_p,
                     user_prompt=usr_p,
                     workspace=effective_workspace,
-                    timeout_seconds=turn_timeout(),
+                    timeout_seconds=config.turn_timeout_seconds,
                     read_only=True,
                     cancel_event=cancel,
                 )
@@ -706,7 +721,6 @@ class TownHallEngine:
             effective_workspace,
             cancel,
             deadline,
-            turn_timeout,
             guest_candidates,
         )
 
@@ -717,8 +731,7 @@ class TownHallEngine:
             if cancel.is_set():
                 return
             if self._clock() >= deadline:
-                record.budget_reached = True
-                self._emit(record.id, "budget_reached", phase="debate", round_num=rnum)
+                self._out_of_time(record, phase="debate", round_num=rnum)
                 return
             self._emit(record.id, "phase_started", phase="debate", round_num=rnum)
             debate_reqs = []
@@ -732,7 +745,8 @@ class TownHallEngine:
                     own.content if own else "",
                     peers,
                     config.language,
-                    effective_workspace,
+                    self._readable_workspace(p, effective_workspace),
+                    max_chars=self._prompt_limit(p),
                 )
                 debate_reqs.append(
                     TurnRequest(
@@ -743,7 +757,7 @@ class TownHallEngine:
                         system_prompt=sys_p,
                         user_prompt=usr_p,
                         workspace=effective_workspace,
-                        timeout_seconds=turn_timeout(),
+                        timeout_seconds=config.turn_timeout_seconds,
                         read_only=True,
                         cancel_event=cancel,
                     )
@@ -760,7 +774,6 @@ class TownHallEngine:
         effective_workspace: str,
         cancel: threading.Event,
         deadline: float,
-        turn_timeout: Callable[[], float],
     ) -> None:
         self._emit(record.id, "phase_started", phase="open_floor", round_num=1)
         floor_history: list[TurnResult] = []
@@ -768,8 +781,7 @@ class TownHallEngine:
             if cancel.is_set():
                 return
             if self._clock() >= deadline:
-                record.budget_reached = True
-                self._emit(record.id, "budget_reached", phase="open_floor", round_num=idx + 1)
+                self._out_of_time(record, phase="open_floor", round_num=idx + 1)
                 return
             speaker = participants[idx % len(participants)]
             sys_p, usr_p = prompts.open_floor_prompts(
@@ -780,7 +792,8 @@ class TownHallEngine:
                 config.language,
                 total_turns=config.max_turns,
                 last_turn=idx + len(participants) >= config.max_turns,
-                workspace=effective_workspace,
+                workspace=self._readable_workspace(speaker, effective_workspace),
+                max_chars=self._prompt_limit(speaker),
             )
             res = self._run_one(
                 TurnRequest(
@@ -791,7 +804,7 @@ class TownHallEngine:
                     system_prompt=sys_p,
                     user_prompt=usr_p,
                     workspace=effective_workspace,
-                    timeout_seconds=turn_timeout(),
+                    timeout_seconds=config.turn_timeout_seconds,
                     read_only=True,
                     cancel_event=cancel,
                 )

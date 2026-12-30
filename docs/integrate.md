@@ -69,10 +69,14 @@ session records errors. The call blocks, so a UI can start it on a worker.
 Set the `threading.Event` passed as `stop` to request cancellation and have
 the client honor `turn.cancel_event` to interrupt calls in flight.
 
+A debate runs every planned round by default, and each answer may take up to 600 seconds
+(`turn_timeout_seconds`). Set `max_duration_seconds` to stop starting rounds after a while. Prompts stay
+under 22,000 characters unless your adapter sets `max_prompt_chars`. Set it to what your model and
+transport accept, or long debates are shortened. See [Long debates](architecture.md#long-debates).
+
 With two models and no guest, one critique round means five model calls.
 Set `debate_rounds=0` on `SessionConfig` for two opinions and a synthesis
-without peer critique. Synthesis has its own timeout after the discussion
-budget. The CLI has a different roster. Its three core participants make
+without peer critique. An overall limit never cuts the synthesis. The CLI has a different roster. Its three core participants make
 seven calls with `--no-guest` and one critique round, or normally twelve
 with guest selection and no replacements.
 
@@ -141,7 +145,8 @@ Use the first command for tool discovery without a question. Use the second
 with the exact options you would send. Both accept `--json`. A v1 preview
 has `kind="preview"`, selected participants and model IDs, the input source
 and character count, workspace details, time limits, retention and a call
-breakdown. Check `ready` and `issues`. A blocked preview exits 1. Invalid
+breakdown. `discussion_seconds` is null without an overall limit, and `longest_seconds` is how long the
+run takes if every answer uses all its time. Check `ready` and `issues`. A blocked preview exits 1. Invalid
 arguments exit 2. A preview omits the question, executable paths and file names.
 It cannot establish account access, token counts or price.
 
@@ -173,7 +178,7 @@ adapter invocations. A provider CLI might make additional requests internally.
 Council mode adds one opening and one turn per critique round per participant,
 then one synthesis. A guest adds a vote per core speaker and up to two
 replacement attempts. Open floor uses the turn cap in place of openings
-and critiques. Synthesis has a separate timeout. Cancellation, missing
+and critiques. Cancellation, missing
 replies and time limits may shorten a run.
 
 For a draft or patch, supply up to 12,000 bytes of UTF-8 on standard input.
@@ -243,7 +248,7 @@ turns and the same incomplete-review checks as other clients.
   comments at synthesis when that phase runs.
 - The confirmation screen includes the maximum cost in adapter calls.
   When enabled, `allow_follow_up` permits at most one extra critique per
-  reviewer missing the latest intervention. It uses the original time limit.
+  reviewer missing the latest intervention. It is skipped once an overall time limit has passed.
   If disabled, a late message might reach only the moderator. No extra calls
   are made for comments that all seats already received.
 - Full session JSON, Markdown and SQLite retain interventions and their

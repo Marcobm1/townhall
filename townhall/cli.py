@@ -6,20 +6,26 @@ import argparse
 import json
 import os
 import sys
+import threading
 import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
+from typing import TypeVar
 
 from .adapter import DemoAdapter
 from .cli_adapters import build_default_adapters, discover_adapters
 from .doctor import print_diagnostics
 from .engine import TownHallEngine
-from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent
+from .models import DEFAULT_TURN_TIMEOUT_SECONDS, Participant, ScheduleSpec, SessionConfig, SessionEvent
 from .planning import EFFORTS, MODEL_ID, SPEAKERS, preview, print_preview, select_participants
-from .scheduler import TownHallScheduler
+from .scheduler import TownHallScheduler, check_schedule
 from .server import create_server, is_loopback_host
 from .store import TownHallStore, render_markdown
 from .workflow_demo import run_offline_demo
 from .workflow_pilot_cli import add_pilot_parser, run_pilot_command
+
+T = TypeVar("T")
 
 DEFAULT_GUEST_POOL = [
     "opencode-go/deepseek-v4-pro",
@@ -83,8 +89,9 @@ def _add_session_flags(subparser: argparse.ArgumentParser, *, demo: bool = False
     subparser.add_argument("--mode", choices=["council", "open_floor"], default="council")
     subparser.add_argument("--rounds", type=int, default=1, help="Cross-critique rounds in council mode (0-3).")
     subparser.add_argument("--max-turns", type=int, default=6, help="Turn cap in open_floor mode.")
-    subparser.add_argument("--max-seconds", type=float, default=600.0, help="Discussion budget. Synthesis has its own turn timeout.")
-    subparser.add_argument("--turn-timeout", type=float, default=180.0, help="Per-turn CLI timeout in seconds.")
+    subparser.add_argument("--max-seconds", type=float, default=0.0,
+                           help="Stop starting rounds after this long. 0 (default) runs every planned round.")
+    subparser.add_argument("--turn-timeout", type=float, default=DEFAULT_TURN_TIMEOUT_SECONDS, help="Time limit for each answer, in seconds.")
     subparser.add_argument("--moderator", default="claude" if demo else None, help="Preferred moderator (first selected participant, otherwise Claude).")
     subparser.add_argument("--lang", default="es", choices=["es", "en"])
     subparser.add_argument("--no-guest", action="store_true", help="Skip Phase 0 guest-model election.")
@@ -132,7 +139,8 @@ def build_parser() -> argparse.ArgumentParser:
     s_add.add_argument("--hours", type=float, default=168.0, help="Interval in hours (168 = weekly).")
     s_add.add_argument("--allowed-hours", default="", help="Optional HH:MM-HH:MM window (e.g. 09:00-21:00).")
     s_add.add_argument("--mode", choices=["council", "open_floor"], default="council")
-    s_add.add_argument("--max-seconds", type=float, default=600.0)
+    s_add.add_argument("--max-seconds", type=float, default=0.0,
+                       help="Stop starting rounds after this long. 0 (default) runs every planned round.")
     s_add.add_argument("--moderator", default="claude")
 
     s_toggle = sched_sub.add_parser("toggle", help="Enable or pause a schedule.")
@@ -169,6 +177,21 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _run_until_stopped(run: Callable[[threading.Event], T]) -> T:
+    """Ctrl+C stops the models and saves what they said, instead of leaving them running."""
+    stop = threading.Event()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        job = pool.submit(run, stop)
+        while True:
+            try:
+                while not job.done():
+                    wait([job], timeout=0.2)  # Windows only delivers Ctrl+C between short waits.
+                return job.result()
+            except KeyboardInterrupt:
+                print("Stopping the models...", file=sys.stderr)
+                stop.set()
+
+
 def _handle_schedule(args: argparse.Namespace, store: TownHallStore) -> int:
     if args.sched_cmd == "list":
         rows = store.list_schedules()
@@ -178,23 +201,30 @@ def _handle_schedule(args: argparse.Namespace, store: TownHallStore) -> int:
         for s in rows:
             st = "on " if s.enabled else "off"
             win = f" ({s.allowed_hours})" if s.allowed_hours else ""
-            print(f"{s.id}  [{st}]  every {s.interval_hours:g}h{win}  {s.name} — {s.topic[:60]}")
+            limits = f"{s.turn_timeout_seconds / 60:g} min per answer" + (
+                f", {s.max_duration_seconds / 60:g} min in all" if s.max_duration_seconds else "")
+            print(f"{s.id}  [{st}]  every {s.interval_hours:g}h{win}, {limits}  {s.name} — {s.topic[:60]}")
         return 0
 
     if args.sched_cmd == "add":
-        spec = ScheduleSpec(
-            id=uuid.uuid4().hex[:10],
-            name=args.name,
-            topic=args.topic,
-            participants=default_core_participants(),
-            mode=args.mode,
-            workspace=args.workspace,
-            guest_pool=list(DEFAULT_GUEST_POOL),
-            max_duration_seconds=args.max_seconds,
-            moderator_id=args.moderator,
-            interval_hours=args.hours,
-            allowed_hours=args.allowed_hours,
-        )
+        try:
+            spec = ScheduleSpec(
+                id=uuid.uuid4().hex[:10],
+                name=args.name,
+                topic=args.topic,
+                participants=default_core_participants(),
+                mode=args.mode,
+                workspace=args.workspace,
+                guest_pool=list(DEFAULT_GUEST_POOL),
+                max_duration_seconds=args.max_seconds,
+                moderator_id=args.moderator,
+                interval_hours=args.hours,
+                allowed_hours=args.allowed_hours,
+            )
+            check_schedule(spec)
+        except ValueError as exc:
+            print(f"Could not create the schedule: {exc}", file=sys.stderr)
+            return 2
         store.save_schedule(spec)
         print(f"Created schedule {spec.id}: {spec.name} (every {spec.interval_hours:g}h)")
         return 0
@@ -218,7 +248,7 @@ def _handle_schedule(args: argparse.Namespace, store: TownHallStore) -> int:
     if args.sched_cmd == "tick":
         adapter = DemoAdapter() if args.demo else build_default_adapters()
         scheduler = TownHallScheduler(store, adapter, on_event=_print_event)
-        ran = scheduler.tick()
+        ran = _run_until_stopped(lambda stop: scheduler.tick(cancel_event=stop))
         print(f"Ran {len(ran)} due schedule(s).")
         return 0
 
@@ -371,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
             _print_event(ev, machine=args.json)
 
         engine = TownHallEngine(adapter, on_event=_on_event, checkpoints=store)
-        record = engine.run(config)
+        record = _run_until_stopped(lambda stop: engine.run(config, cancel_event=stop))
         store.save(record)
         if args.json:
             print(json.dumps(record.review_result()))

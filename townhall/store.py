@@ -88,8 +88,8 @@ CREATE TABLE IF NOT EXISTS schedules (
     guest_provider TEXT NOT NULL DEFAULT 'opencode',
     debate_rounds INTEGER NOT NULL DEFAULT 1,
     max_turns INTEGER NOT NULL DEFAULT 8,
-    max_duration_seconds REAL NOT NULL DEFAULT 600.0,
-    turn_timeout_seconds REAL NOT NULL DEFAULT 180.0,
+    max_duration_seconds REAL NOT NULL DEFAULT 0,
+    turn_timeout_seconds REAL NOT NULL DEFAULT 600.0,
     moderator_id TEXT NOT NULL DEFAULT '',
     language TEXT NOT NULL DEFAULT 'es',
     interval_hours REAL NOT NULL DEFAULT 168.0,
@@ -453,6 +453,16 @@ class TownHallStore:
             cur = conn.execute(
                 "UPDATE schedules SET last_run_at = ?, last_session_id = ? WHERE id = ?",
                 (float(run_at), session_id, schedule_id),
+            )
+            return cur.rowcount > 0
+
+    def claim_schedule(self, schedule: ScheduleSpec, run_at: float, session_id: str) -> bool:
+        """Mark a due run, unless another process ran, paused or deleted it since `schedule` was read."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE schedules SET last_run_at = ?, last_session_id = ?"
+                " WHERE id = ? AND enabled = 1 AND last_run_at = ? AND last_session_id = ?",
+                (float(run_at), session_id, schedule.id, schedule.last_run_at, schedule.last_session_id),
             )
             return cur.rowcount > 0
 

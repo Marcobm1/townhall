@@ -90,3 +90,5 @@ to these IDs; agents do not need to read it.
 - [x] [IN-16] 2026-12-30 Rewrite the README and Examples in plain language (after: IN-15)
 - [x] [IN-17] 2026-12-30 Rewrite [what each model is told](architecture.md#what-each-model-is-told) in a debate and keep answers that were being lost (after: IN-16)
 - [x] [IN-18] 2026-12-30 Show leads and reviewers [everything they are asked to judge](orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage) and fix scheduled reviews that repeated after a restart (after: IN-17)
+- [x] [IN-19] 2026-12-31 Let [long debates](architecture.md#long-debates) run whole: prompts through standard input, ten minutes per answer and no overall limit by default (after: IN-18)
+- [x] [IN-20] 2026-12-31 Close gaps in [team reviews](orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage), lead prompts and schedules found by a second review (after: IN-19)
