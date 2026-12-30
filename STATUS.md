@@ -107,9 +107,9 @@ links:
 - 2026-12-01 (antigravity): HU-02 connects `WorkflowCoordinator` via versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient`, pausing on conflicts and separating enqueue from completion ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 
 ## Log
+- 2026-12-30 (claude-code): Rewrote [what models are told](docs/architecture.md#what-each-model-is-told) in a debate, kept answers after a failed turn and fixed a Codex answer lost by the CLI reader. Compared both wordings with 14 model calls.
 - 2026-12-30 (claude-code): Rewrote the README and [Examples](https://marcobm1.github.io/townhall/#examples) in plain language. Verified 1006 browser checks, README links, Ruff and 345 tests. No model calls.
 - 2026-12-30 (claude-code): Marco chose the [seats icon](docs/room-design.md#icon). Rewrote How it works in plain language. Verified 766 browser checks, Ruff and 345 tests. No model calls.
 - 2026-12-30 (claude-code): Added [How it works](https://marcobm1.github.io/townhall/#how-it-works) and linkable demo pages. Verified 766 browser checks, Ruff and 344 tests. No model calls.
 - 2026-12-30 (claude-code): Added [provider marks](docs/room-design.md#provider-marks) and fixed the hidden conclusion, 320 px toolbar and report labels. Verified 286 layout and behavior checks, Ruff and 343 tests. No model calls.
 - 2026-12-30 (codex): Added eight [Claude versions](https://marcobm1.github.io/townhall/#plan/claude) and keyboard selection. Verified 48 version and effort combinations in each picker, 342 tests, Ruff and installed Python and Node consumers. No model calls.
-- 2026-12-30 (codex): Updated the [demo](https://marcobm1.github.io/townhall/) and local model controls. Verified 112 plans at six widths, three CLI catalogs, Ruff, 341 tests and installed Python and Node consumers. No model calls.

@@ -284,16 +284,18 @@ def _exec_cli(
                 for line in stream:
                     bucket.append(line)
                     on_line(strip_ansi(line))
-            elif stream is proc.stdout and request.on_text and plain_text:
-                # read1 returns available bytes even if a CLI has not emitted a newline.
+            else:
+                # read1 returns available bytes even if a CLI has not emitted a newline. Keep them as
+                # they arrive: a helper process that outlives the CLI can hold the pipe open, and
+                # waiting for its end would lose an answer that was already complete.
+                live = stream is proc.stdout and request.on_text and plain_text
                 decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
                 while data := stream.buffer.read1(4096):
                     text = decoder.decode(data)
                     bucket.append(text)
-                    request.on_text(strip_ansi(text))
+                    if live:
+                        request.on_text(strip_ansi(text))
                 bucket.append(decoder.decode(b"", final=True))
-            else:
-                bucket.append(stream.read())
         except (OSError, ValueError):
             pass
         finally:
@@ -351,8 +353,8 @@ def _exec_cli(
     completed = subprocess.CompletedProcess(
         args=cmd,
         returncode=int(proc.returncode or 0),
-        stdout="".join(out_chunks),
-        stderr="".join(err_chunks),
+        stdout="".join(out_chunks).replace("\r\n", "\n"),
+        stderr="".join(err_chunks).replace("\r\n", "\n"),
     )
     return completed, dur, ""
 
@@ -418,7 +420,10 @@ class ClaudeCLIAdapter:
                     and delta.get("type") == "text_delta" and isinstance(delta.get("text"), str)):
                 request.on_text(delta["text"])
 
-        proc, dur, err = _exec_cli(cmd, request, stdin_text=_combined_prompt(request), on_line=handle_line)
+        # Claude Code loads the user's private notes about a project as instructions. An answer
+        # is shown to models from other providers, so those notes stay out of the debate.
+        proc, dur, err = _exec_cli(cmd, request, stdin_text=_combined_prompt(request), on_line=handle_line,
+                                   extra_env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
         if err or proc is None:
             return _error_result(request, err or "Claude CLI execution failed", dur)
         if proc.returncode != 0:
@@ -512,6 +517,9 @@ class CodexCLIAdapter:
         if proc.returncode != 0:
             detail = strip_ansi(proc.stderr or proc.stdout).strip()[-400:]
             return _error_result(request, f"Codex exited {proc.returncode}: {detail}", dur)
+        answer = strip_ansi(proc.stdout).strip()
+        if not answer:
+            return _error_result(request, "Codex returned no answer text", dur)
 
         return TurnResult(
             participant_id=request.participant.id,
@@ -519,7 +527,7 @@ class CodexCLIAdapter:
             model=request.participant.model,
             phase=request.phase,
             round_num=request.round_num,
-            content=strip_ansi(proc.stdout).strip(),
+            content=answer,
             duration_seconds=dur,
             created_at=time.time(),
         )

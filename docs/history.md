@@ -5,6 +5,7 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 
 ## Archived log (2026-12-30)
 
+- 2026-12-30 (codex): Updated the [demo](https://marcobm1.github.io/townhall/) and local model controls. Verified 112 plans at six widths, three CLI catalogs, Ruff, 341 tests and installed Python and Node consumers. No model calls.
 - 2026-12-30 (codex): Published three [room views](https://marcobm1.github.io/townhall/) and added a local model sidebar. Checked 11 rosters at three widths, the OpenCode catalog, Ruff, 336 tests and installed Python and Node consumers. No model calls.
 - 2026-12-30 (codex): Published the [new room](https://marcobm1.github.io/townhall/) and added GitHub selection. Verified matching Pages HTML, 48 views, 112 planner combinations, a public snapshot with five simulated turns, Ruff, 330 tests and wheel consumers on Windows. No live model calls.
 - 2026-12-29 (codex): Published the [playground](https://marcobm1.github.io/townhall/) and added model selection, previews and stdin. Verified HTTP 200, matching HTML, 112 planner commands, Ruff, 311 tests and installed Python and Node examples on Windows. No live calls.
