@@ -227,6 +227,30 @@ def _playground() -> str:
     return files("townhall").joinpath("playground.html").read_text(encoding="utf-8")
 
 
+def _sprite() -> str:
+    """Reuse the playground's icons in server-rendered pages."""
+    defs = _playground().split("<defs>")[1].split("</defs>")[0]
+    return ("<svg width='0' height='0' aria-hidden='true' style='position:absolute'>"
+            f"<defs>{defs}</defs></svg>")
+
+
+def _mark(participant_id: str) -> str:
+    # A guest can come from any provider, so it never borrows a provider logo.
+    name = participant_id if participant_id in SPEAKERS else "other"
+    return f"<svg class='mark' aria-hidden='true'><use href='#mark-{name}'/></svg>"
+
+
+_LABELS = {
+    "completed": "Completada", "running": "En curso", "cancelled": "Cancelada", "failed": "Fallida",
+    "council": "Consejo", "open_floor": "Debate abierto", "independent": "Posiciones iniciales",
+    "debate": "Contraste", "synthesis": "Síntesis",
+}
+
+
+def _label(value: str) -> str:
+    return _esc(_LABELS.get(value, value))
+
+
 _CSS = """
 a { color:var(--accent); text-decoration:none }
 a:hover { text-decoration:underline; text-underline-offset:4px }
@@ -272,6 +296,12 @@ pre.turn { font:var(--body); margin:var(--s2) 0 0 }
 details { border:1px solid var(--line); border-radius:var(--r-control); padding:var(--s3) var(--s4);
   background:var(--soft); margin:var(--s2) 0 }
 summary { font:var(--label); cursor:pointer }
+.speaker { display:flex; align-items:center; gap:var(--s3); list-style:none }
+.speaker::-webkit-details-marker { display:none }
+.speaker .mark { width:20px; height:20px }
+.speaker .when { margin-left:auto; font:var(--meta) }
+.speaker .icon { width:16px; height:16px; color:var(--quiet); transform:rotate(-90deg) }
+details[open] > .speaker .icon { transform:none }
 ul.clean { margin:var(--s1) 0 var(--s3) var(--s6); padding:0 }
 .intro { margin:var(--s4) 0 var(--s6) }
 .intro a { font:var(--label) }
@@ -304,7 +334,7 @@ ul.clean { margin:var(--s1) 0 var(--s3) var(--s6); padding:0 }
 #configure { width:min(744px,calc(100% - var(--s6))); max-height:calc(100dvh - var(--s8));
   background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:var(--r-dialog);
   padding:var(--s6); box-shadow:var(--shadow); margin:auto }
-#configure::backdrop { background:#070c1e85; backdrop-filter:blur(4px) }
+#configure::backdrop { background:var(--scrim); backdrop-filter:blur(4px) }
 .pickerActions { display:flex; justify-content:flex-end; gap:var(--s3); margin-top:var(--s4) }
 @media(max-width:680px) { #configure { padding:var(--s3) } }
 .person:not(:has(:checked)) > :not(label) { display:none }
@@ -330,11 +360,13 @@ ul.clean { margin:var(--s1) 0 var(--s3) var(--s6); padding:0 }
 
 def _layout(title: str, body: str, *, mode_badge: str = "") -> bytes:
     badge = f'<span class="pill">{_esc(mode_badge)}</span>' if mode_badge else ""
-    tokens = _playground().split("/* Town Hall tokens */")[1].split("/* End tokens */")[0]
+    page = _playground()
+    tokens = page.split("/* Town Hall tokens */")[1].split("/* End tokens */")[0]
+    icon = '<link rel="icon"' + page.split('<link rel="icon"')[1].split(">", 1)[0] + ">"
     doc = (
         "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        f"<title>{_esc(title)} · Town Hall</title><style>{tokens}{_CSS}</style></head><body>"
+        f"<title>{_esc(title)} · Town Hall</title>{icon}<style>{tokens}{_CSS}</style></head><body>"
         "<div class='wrap'><header>"
         "<a class='brand' href='/'><svg aria-hidden='true' viewBox='0 0 38 38' fill='currentColor'>"
         "<path d='m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z'/>"
@@ -438,8 +470,8 @@ def _speaker_controls(adapters: dict[str, str | None], demo: bool, local: bool) 
         selected += int(checked)
         hint = "Simulado" if demo else (tools[key] if available else "No detectado")
         rows.append(
-            f"<div class='person' data-id='{key}' data-name='{name}'><label><svg class='mark {key}' aria-hidden='true'>"
-            f"<use href='#mark-{key}'/></svg><span>{name}<small>{hint}</small></span>"
+            f"<div class='person' data-id='{key}' data-name='{name}'><label>{_mark(key)}<span>"
+            f"{name}<small>{hint}</small></span>"
             f"<input class='toggle' type='checkbox' name='seat_{key}' value='on' "
             f"{'checked' if checked or demo else ''} {'' if available else 'disabled'}></label>"
         )
@@ -622,7 +654,7 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict, view: s
         <button type='submit' class='primary'>Enviar e iniciar el debate</button>
       </form>
     </section>"""
-    return _layout("Revisar sesión", body, mode_badge="live")
+    return _layout("Revisar sesión", body, mode_badge="en vivo")
 
 
 def _render_home(rt: TownHallRuntime) -> bytes:
@@ -637,9 +669,9 @@ def _render_home(rt: TownHallRuntime) -> bytes:
         sess_items.append(
             "<li class='item'><div>"
             f"<a href='/sessions/{_esc(s['id'])}'><strong>{_esc(s['topic'][:120])}</strong></a>"
-            f"<div class='muted'>{_esc(_fmt_time(s['started_at']))} · {_esc(s['mode'])}{guest}</div>"
+            f"<div class='muted'>{_esc(_fmt_time(s['started_at']))} · {_label(s['mode'])}{guest}</div>"
             "</div>"
-            f"<span class='pill {_status_class(s['status'])}'>{_esc(s['status'])}</span></li>"
+            f"<span class='pill {_status_class(s['status'])}'>{_label(s['status'])}</span></li>"
         )
     sessions_html = (
         f"<ul class='list'>{''.join(sess_items)}</ul>"
@@ -661,7 +693,7 @@ def _render_home(rt: TownHallRuntime) -> bytes:
             f"<strong>{_esc(sc.name)}</strong> "
             f"<span class='pill {'ok' if sc.enabled else ''}'>{'activa' if sc.enabled else 'pausada'}</span>"
             f"<div class='muted'>{_esc(sc.topic[:100])} · cada {sc.interval_hours:g}h{hours}{last_link}</div>"
-            "</div><div class='row' style='flex:0;gap:var(--s1)'>"
+            "</div><div class='row' style='flex:none;max-width:100%;gap:var(--s1)'>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/run'><input type='hidden' name='csrf' value='{csrf}'><button type='submit'>Ejecutar</button></form>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/toggle'><input type='hidden' name='csrf' value='{csrf}'><button type='submit'>{toggle_label}</button></form>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/delete'><input type='hidden' name='csrf' value='{csrf}'><button type='submit' class='danger'>Borrar</button></form>"
@@ -673,9 +705,8 @@ def _render_home(rt: TownHallRuntime) -> bytes:
         else "<p class='muted'>Sin programaciones todavía (por ejemplo, una revisión semanal de proyectos).</p>"
     )
 
-    defs = _playground().split("<defs>")[1].split("</defs>")[0]
     body = f"""
-<svg width='0' height='0' aria-hidden='true' style='position:absolute'><defs>{defs}</defs></svg>
+{_sprite()}
 <div class='intro'>
   <h1>Nuevo debate</h1>
   <a href='/playground'>Explorar la demo →</a>
@@ -788,7 +819,7 @@ def _render_home(rt: TownHallRuntime) -> bytes:
   {schedules_html}
 </section>
 """
-    return _layout("Inicio", body, mode_badge="demo" if rt.demo else "live")
+    return _layout("Inicio", body, mode_badge="demo" if rt.demo else "en vivo")
 
 
 def _render_room(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
@@ -825,7 +856,8 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
             notes.append("Sin respuesta: " + ", ".join(missing))
         if result["failed_turns"]:
             notes.append("Turnos fallidos: " + ", ".join(
-                f"{t['participant_id']} ({t['phase']} #{t['round']})" for t in result["failed_turns"]
+                f"{t['participant_id']} ({_LABELS.get(t['phase'], t['phase'])} · ronda {t['round']})"
+                for t in result["failed_turns"]
             ))
         if rec.synthesis_failed:
             notes.append("Falló la síntesis del moderador.")
@@ -878,8 +910,10 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
         body_txt = t.content if t.ok else f"Error: {t.error or 'Respuesta vacía o inválida'}"
         turns_html.append(
             "<details open>"
-            f"<summary>[{_esc(t.phase)} · ronda {t.round_num}] {_esc(t.participant_name)} "
-            f"<span class='mono muted'>({_esc(t.model)})</span></summary>"
+            f"<summary class='speaker'>{_mark(t.participant_id)}<span>{_esc(t.participant_name)} "
+            f"<span class='muted'>{_esc(t.model)}</span></span>"
+            f"<span class='muted when'>{_label(t.phase)} · ronda {t.round_num}</span>"
+            "<svg class='icon' aria-hidden='true'><use href='#down'/></svg></summary>"
             f"<pre class='turn'>{_esc(body_txt)}</pre></details>"
         )
     transcript_section = (
@@ -895,20 +929,21 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
     <a href='/' class='muted'>← Volver</a>
     <h1>{_esc(rec.topic)}</h1>
     <div class='muted'>
-      <span class='pill {_status_class(rec.status)}'>{_esc(rec.status)}</span>{budget_pill}
-      · {_esc(rec.mode)} · {_esc(_fmt_time(rec.started_at))} · {parts}
+      <span class='pill {_status_class(rec.status)}'>{_label(rec.status)}</span>{budget_pill}
+      · {_label(rec.mode)} · {_esc(_fmt_time(rec.started_at))} · {parts}
       <div>{coverage}</div>
       {f"<div>Repositorio · {_esc(rec.workspace)}</div>" if rec.workspace else ""}
     </div>
   </div>
-  <div class='row' style='flex:0'>
+  <div class='row' style='flex:none;max-width:100%'>
     <a class='btn' href='/sessions/{_esc(rec.id)}.md'>Markdown</a>
     <a class='btn' href='/api/sessions/{_esc(rec.id)}'>JSON</a>
   </div>
 </div>
 {concl_html}{guest_html}{transcript_section}
+{_sprite()}
 """
-    return _layout(rec.topic[:48], body, mode_badge="demo" if rt.demo else "live")
+    return _layout(rec.topic[:48], body, mode_badge="demo" if rt.demo else "en vivo")
 
 
 def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHandler]:
@@ -924,7 +959,8 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
             self.send_header("Cache-Control", "no-store")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+                "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; "
+                "script-src 'self' 'unsafe-inline'; "
                 "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
             )
             self.end_headers()

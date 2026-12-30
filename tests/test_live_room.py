@@ -391,6 +391,20 @@ def test_spacing_uses_the_shared_scale():
                        for part in value.split()), value
 
 
+def test_provider_marks_resolve_and_guests_stay_neutral():
+    from townhall import server
+
+    page = server._playground()
+    symbols = set(re.findall(r'<symbol id="([^"]+)"', page))
+    assert {f"mark-{key}" for key in (*server.SPEAKERS, "other")} <= symbols
+    static = set(re.findall(r'<use href="#([^"]+)"', page))
+    assert all(f'id="{name}"' in page for name in static)
+    # A guest may come from any provider, so it must not carry one of their logos.
+    assert "#mark-claude" in server._mark("claude")
+    assert all("#mark-other" in server._mark(name) for name in ("guest", "<b>", ""))
+    assert not re.search(r"""(?:src|href)=["']https?://[^"']+\.(?:png|svg|ico|js|css)""", page)
+
+
 def test_github_disabled_in_demo_and_outside_loopback(tmp_path, monkeypatch):
     monkeypatch.setattr(github, "repositories", lambda: pytest.fail("unexpected account lookup"))
     with serve(tmp_path, CallableAdapter(lambda _: "ok"), demo=True) as (_, _, post):
