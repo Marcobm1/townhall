@@ -310,7 +310,7 @@ ul.clean { margin:var(--s1) 0 var(--s3) var(--s6); padding:0 }
 .person:not(:has(:checked)) > :not(label) { display:none }
 .options,.bookings { margin-top:var(--s4) }
 .start { margin-top:var(--s6) }
-.start label { margin:0; font-weight:400 }
+.start label { display:flex; align-items:center; gap:var(--s3); margin:0; font-weight:400 }
 .start button { margin-left:auto }
 @media(max-width:800px) {
  .wrap { padding-inline:var(--s3) }
@@ -497,11 +497,10 @@ function edit(id) {
   function update() {
     const issue=selectionIssue(seats,true);
     apply.disabled=!!issue;
-    document.getElementById("modelStatus").textContent=issue || "Comprueba los modelos y el nivel de razonamiento antes de enviar.";
+    document.getElementById("modelStatus").textContent=issue || "El acceso a cada modelo depende de tu cuenta.";
   }
   const show=modelPicker(document.getElementById("localPicker"),seats,update,
     roster.dataset.local==="1"?requestCatalog:null);
-  show(id);
   update();
   apply.onclick=()=>{
     for(const seat of seats) {
@@ -512,6 +511,7 @@ function edit(id) {
     syncRoster();modal.close();
   };
   modal.showModal();
+  show(id);
 }
 document.getElementById("discard").onclick=()=>modal.close();
 for(const row of people) {
@@ -524,10 +524,10 @@ function syncRoster() {
   const seats=selection(), participants=seats.filter(s=>s.enabled).map(s=>s.id);
   for(const [i,row] of people.entries()) {
     const seat=seats[i], button=row.querySelector("button");
-    const model=seat.model || (seat.id==="opencode"?"Elegir modelo":"Predeterminado");
-    const label=model + (seat.effort?" · "+seat.effort:"");
+    const model=modelSubtitle(seat,true);
+    const label=model + (seat.effort?" · "+effortTitle(seat.effort,true):"");
     button.querySelector("span").textContent=label;
-    button.title=label;
+    button.title=(seat.model||model)+(seat.effort?" · "+seat.effort:"");
     button.setAttribute("aria-label",seat.name+" · "+label);
   }
   const moderator=form.elements.moderator;
@@ -738,7 +738,7 @@ def _render_home(rt: TownHallRuntime) -> bytes:
       </div>
       </details>
       <div class='start'>
-        <label><input type='checkbox' name='follow_up' checked> Permitir una respuesta extra por
+        <label><input class='toggle' type='checkbox' name='follow_up' checked> Permitir una respuesta extra por
         participante si intervengo al final</label>
         <button type='submit' class='primary'>{"Entrar en la sala" if rt.demo else "Revisar antes de enviar"} →</button>
       </div>

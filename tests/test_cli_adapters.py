@@ -128,6 +128,8 @@ stdin_text = sys.stdin.read()
 assert "GITHUB_TOKEN" not in os.environ
 assert "BATON_SECRET" not in os.environ
 assert "--permission-mode" in sys.argv and "plan" in sys.argv
+assert sys.argv[sys.argv.index("--model") + 1] == "claude-opus-5-6"
+assert sys.argv[sys.argv.index("--effort") + 1] == "medium"
 assert "--allowedTools" in sys.argv and "Read,Glob,Grep" in sys.argv
 assert "--dangerously-skip-permissions" not in sys.argv
 assert "Inspect the repository." in stdin_text
@@ -138,7 +140,7 @@ print(json.dumps({
 """,
     )
     adapter = ClaudeCLIAdapter(binary=cmd)
-    res = adapter.run_turn(_req("claude", "claude-code", "claude-opus", effort="medium", workspace=str(tmp_path)))
+    res = adapter.run_turn(_req("claude", "claude-code", "claude-opus-5-6", effort="medium", workspace=str(tmp_path)))
     assert res.ok
     assert res.content == "Claude read-only diagnosis"
     assert res.tokens_in == 120 and res.tokens_out == 45

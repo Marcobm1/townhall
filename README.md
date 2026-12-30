@@ -24,7 +24,10 @@ Select two to four voices under **Models** and click **Apply & replay**. Try
 `sample/cart` checkout. **Examples** shows the original three-reviewer
 results and JSON. **Plan a run** lets you search example models, select a
 reasoning level, pick a moderator and copy a dry run command. Planning
-preserves the current conversation and draft.
+preserves the current conversation and draft. Click a provider name to go
+straight to its models. For example, [open Claude](https://marcobm1.github.io/townhall/#plan/claude),
+search for `Opus 5.6` and choose **High** to preview
+`--claude-model claude-opus-5-6 --claude-effort high`.
 The [offline HTML](townhall/playground.html) and GitHub Pages both use
 scripted replies. Your text stays in the page.
 
@@ -40,7 +43,8 @@ python -m townhall.cli serve
    installed reviewers under **Modelos**. The local interface is in Spanish.
    Click a model in the sidebar to adjust the selection. **Cargar modelos**
    queries the selected Codex, Gemini (`agy`) or OpenCode CLI. Claude Code
-   offers aliases. You can also enter an ID. OpenCode requires `provider/model`.
+   offers named versions and aliases. You can also enter an ID. OpenCode
+   requires `provider/model`.
    Check **Razonamiento** and click **Aplicar**. Tool detection and catalogs
    do not verify account access or quota.
 2. Optionally select a folder or click **Cargar mis repositorios de GitHub**.
