@@ -253,3 +253,20 @@ def test_failed_synthesis_preserves_each_latest_valid_position():
     assert record.conclusion.conclusion.split("\n\n") == [
         "Gemini: independent-gemini", "Codex: debate-codex", "Claude: debate-claude",
     ]
+
+
+def test_a_report_that_cannot_be_read_does_not_count_as_a_complete_review():
+    def run(report: str):
+        def handler(req: TurnRequest) -> str:
+            return report if req.phase == "synthesis" else "answer"
+        return TownHallEngine(CallableAdapter(handler)).run(SessionConfig("Q", _core(), debate_rounds=0))
+
+    broken = run('{"summary": "They said "no"", "conclusion": "Wait.", "disagreements": ["Cost"]}')
+    assert broken.synthesis_failed and broken.status == "completed"
+    assert broken.review_result()["review_complete"] is False
+    assert "Cost" in broken.conclusion.conclusion, "the text is still worth reading"
+
+    # Line breaks inside a string are common and harmless, and prose is a valid ending.
+    multiline = run('{"summary": "s", "conclusion": "First.\nSecond.", "disagreements": ["Cost"]}')
+    assert multiline.review_result()["review_complete"] and multiline.conclusion.disagreements == ["Cost"]
+    assert run("Plain prose.").review_result()["review_complete"]

@@ -57,6 +57,8 @@ def _esc(val: object) -> str:
     return html.escape(str(val or ""), quote=True)
 
 
+# Finished runs kept in memory so a browser that reconnects can still replay the ending.
+KEEP_FINISHED_RUNS = 20
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
@@ -71,6 +73,14 @@ def _host_header_name(value: str) -> str:
     if value.startswith("["):
         return value[1:].split("]", 1)[0]
     return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
+
+
+def _bounded(value: str | None, default: float, low: float, high: float) -> float:
+    """Read a form number and keep it within limits. NaN has no place between them."""
+    number = float(value or default)
+    if number != number:
+        raise ValueError("not a number")
+    return max(low, min(high, number))
 
 
 def _fmt_time(ts: float) -> str:
@@ -167,6 +177,9 @@ class TownHallRuntime:
         if interactive:
             run.discussion = LiveDiscussion(sid, run.push, self.store.save_comments)
         with self._lock:
+            finished = [key for key, old in self._active.items() if old.done]
+            for key in finished[:-KEEP_FINISHED_RUNS]:
+                del self._active[key]
             self._active[sid] = run
 
         def _worker() -> None:
@@ -1163,8 +1176,12 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     self._send_json(400, {"error": "topic is required"})
                     return
                 mode = form.get("mode") if form.get("mode") in ("council", "open_floor") else "council"
-                rounds = max(0, min(3, int(form.get("rounds") or 1)))
-                max_seconds = max(10.0, min(3600.0, float(form.get("max_seconds") or 600.0)))
+                try:
+                    rounds = max(0, min(3, int(form.get("rounds") or 1)))
+                    max_seconds = _bounded(form.get("max_seconds"), 600.0, 10.0, 3600.0)
+                except ValueError:
+                    self._send_json(400, {"error": "rounds and max_seconds must be numbers"})
+                    return
                 moderator = (form.get("moderator") or "claude").strip()
                 workspace = (form.get("workspace") or "").strip()
                 interactive_demo = runtime.demo and form.get("room") == "yes"
@@ -1196,8 +1213,12 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                 if not name or not topic:
                     self._send_json(400, {"error": "name and topic are required"})
                     return
-                interval_hours = max(1.0, float(form.get("interval_hours") or 168.0))
-                max_seconds = max(30.0, min(3600.0, float(form.get("max_seconds") or 600.0)))
+                try:
+                    interval_hours = _bounded(form.get("interval_hours"), 168.0, 1.0, 87600.0)
+                    max_seconds = _bounded(form.get("max_seconds"), 600.0, 30.0, 3600.0)
+                except ValueError:
+                    self._send_json(400, {"error": "interval_hours and max_seconds must be numbers"})
+                    return
                 spec = ScheduleSpec(
                     id=uuid.uuid4().hex[:10],
                     name=name,

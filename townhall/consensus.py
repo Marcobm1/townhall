@@ -25,7 +25,8 @@ def extract_json_object(text: str) -> dict | None:
         candidates.append(m_brace.group(0).strip())
     for chunk in candidates:
         try:
-            parsed = json.loads(chunk)
+            # Models often leave real line breaks inside a string. They are harmless here.
+            parsed = json.loads(chunk, strict=False)
         except json.JSONDecodeError:
             continue
         if isinstance(parsed, dict):

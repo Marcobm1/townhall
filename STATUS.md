@@ -92,11 +92,15 @@ links:
 - [ ] [DV-16] Score team outcomes with sample sizes (after: AD-01)
   Scope and tests in docs/team-roadmap.md (DV-16).
   Recommended: codex, gpt-6.2-sol, high
+- [ ] [DV-17] Show debates cut by a restart and ask before continuing them (after: DV-02)
+  Scope and tests in docs/team-roadmap.md (DV-17).
+  Recommended: claude-code, opus, high
 
 ## Blockers
 - HU-05 is not a clean pass: objective A must be re-run (HU-17) from an interactive session, not a Huo-launched task. Huo orchestration writes are off again. OpenCode is off in orchestration (no sandbox credentials, Baton GN-128). See the [pilot report](docs/hu-05-pilot-report.md).
 
 ## Decisions
+- 2026-12-30 (claude-code): An approval needs evidence the reviewer saw whole, so hosts split long evidence ([journal](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)). Debate prompts follow [written rules](docs/architecture.md#what-each-model-is-told).
 - 2026-12-30 (codex): [Live rooms](docs/integrate.md#live-rooms) report prompt inclusion, reserve at most one extra turn per reviewer and restrict optional GitHub snapshots to the loopback UI with explicit sharing consent.
 - 2026-12-29 (codex): Publish only static, scripted examples on Pages. Tool detection and live reviews stay local. Explicit selections skip the guest vote by default ([guide](docs/integrate.md#before-a-live-review)).
 - 2026-12-04 (claude-code): HU-05 pilot keeps the 25% floor and per-turn quotes (no attempt neared its reservation; readings are whole percents) and Codex replaces OpenCode as reviewer until GN-128 ([report](docs/hu-05-pilot-report.md)).
@@ -104,12 +108,11 @@ links:
 - 2026-12-01 (claude-code): RL-02 keeps the web UI login-free but loopback-only by default: a loopback server rejects non-loopback `Host` headers, and non-loopback binds or unisolated `run` workspaces print warnings ([release guide](docs/release.md#4-permissions-and-warnings)).
 - 2026-12-01 (codex): RL-01 stores registered work-folder snapshots and attempt results in SQLite and exposes a fixed copy worker ([journal](docs/orchestration-journal.md#rl-01-standalone-execution-backend)).
 - 2026-12-01 (claude-code): AI-03 pilot refuses non-`read_artifact` or out-of-grant plans before installation, never dispatches tasks, and ends with Stop; handoffs commit on colleague agreement only ([journal](docs/orchestration-journal.md#ai-03-read-only-pilot-with-two-model-families)).
-- 2026-12-01 (antigravity): HU-02 connects `WorkflowCoordinator` via versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient`, pausing on conflicts and separating enqueue from completion ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 
 ## Log
+- 2026-12-30 (claude-code): Showed leads and reviewers [what they judge](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage), refused approvals on cut evidence and stopped scheduled reviews from repeating after a restart. No model calls.
 - 2026-12-30 (claude-code): Rewrote [what models are told](docs/architecture.md#what-each-model-is-told) in a debate, kept answers after a failed turn and fixed a Codex answer lost by the CLI reader. Compared both wordings with 14 model calls.
 - 2026-12-30 (claude-code): Rewrote the README and [Examples](https://marcobm1.github.io/townhall/#examples) in plain language. Verified 1006 browser checks, README links, Ruff and 345 tests. No model calls.
 - 2026-12-30 (claude-code): Marco chose the [seats icon](docs/room-design.md#icon). Rewrote How it works in plain language. Verified 766 browser checks, Ruff and 345 tests. No model calls.
 - 2026-12-30 (claude-code): Added [How it works](https://marcobm1.github.io/townhall/#how-it-works) and linkable demo pages. Verified 766 browser checks, Ruff and 344 tests. No model calls.
 - 2026-12-30 (claude-code): Added [provider marks](docs/room-design.md#provider-marks) and fixed the hidden conclusion, 320 px toolbar and report labels. Verified 286 layout and behavior checks, Ruff and 343 tests. No model calls.
-- 2026-12-30 (codex): Added eight [Claude versions](https://marcobm1.github.io/townhall/#plan/claude) and keyboard selection. Verified 48 version and effort combinations in each picker, 342 tests, Ruff and installed Python and Node consumers. No model calls.

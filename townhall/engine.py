@@ -79,6 +79,11 @@ def parse_conclusion(moderator: Participant, raw_content: str) -> Conclusion:
     )
 
 
+def _is_broken_report(content: str) -> bool:
+    """A report that was meant as JSON but cannot be read. Plain prose is still a valid ending."""
+    return "{" in content and '"conclusion"' in content and extract_json_object(content) is None
+
+
 class TownHallEngine:
     """Orchestrates multi-model deliberations with hard budgets and streaming events."""
 
@@ -174,6 +179,9 @@ class TownHallEngine:
                 error=str(exc) or exc.__class__.__name__,
                 created_at=time.time(),
             )
+        if request.phase == "synthesis" and res.ok and _is_broken_report(res.content):
+            # Its list of disagreements is unreadable, so the review must not count as complete.
+            res = replace(res, error="The report is not valid JSON")
         if self._checkpoints is not None:
             self._checkpoints.checkpoint_turn(request.session_id, res)
         self._emit(
@@ -539,6 +547,13 @@ class TownHallEngine:
     ) -> SessionRecord:
         if synth_res.ok:
             record.conclusion = parse_conclusion(moderator, synth_res.content)
+        elif synth_res.content.strip():
+            record.conclusion = Conclusion(
+                moderator_id=moderator.id,
+                moderator_name=moderator.name,
+                summary=f"Moderator synthesis failed ({synth_res.error}); showing it as written.",
+                conclusion=synth_res.content.strip(),
+            )
         else:
             # Never lose the deliberation if only the moderator failed.
             # A failed final round must not erase a participant's earlier position.
