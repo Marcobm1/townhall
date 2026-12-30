@@ -207,7 +207,7 @@ def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
         assert "respuestas de ejemplo" in home_html
         assert "href='/playground'" in home_html
         st_page, page, _ = _http_get(f"{base}/playground")
-        assert st_page == 200 and 'id="sessions"' in page and "Council playground" in page
+        assert st_page == 200 and 'id="sessions"' in page and '<main id="lab"' in page
         assert not runtime.active_runs() and not store.list_sessions()
 
         # POST without valid CSRF must be rejected with 403.

@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Watch three AI reviewers debate a decision, explore missing replies and plan your own Town Hall run. Scripted examples, no sign-in or model calls.">
+<meta name="description" content="Three AI models argue about a question and you can interrupt them. It's a scripted demo, so there's nothing to sign in to.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#101113" media="(prefers-color-scheme:dark)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://marcobm1.github.io/townhall/">
 <meta property="og:title" content="Town Hall · Debates between AI models">
-<meta property="og:description" content="Watch three AI reviewers debate a decision, explore missing replies and plan your own Town Hall run. Scripted examples, no sign-in or model calls.">
+<meta property="og:description" content="Three AI models argue about a question and you can interrupt them. It's a scripted demo, so there's nothing to sign in to.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%235b7cf0' d='M4 38A28 28 0 0 1 15.9 15.1L23.5 28.2A13 13 0 0 0 19 38ZM20.2 12.6A28 28 0 0 1 43.8 12.6L36.2 25.7A13 13 0 0 0 27.8 25.7ZM48.1 15.1A28 28 0 0 1 60 38H45A13 13 0 0 0 40.5 28.2ZM21 45h22v11H21z'/%3E%3C/svg%3E">
-<title>Town Hall · Council playground</title>
+<title>Town Hall · Debates between AI models</title>
 <style>
 /* Town Hall tokens */
 :root {
@@ -790,7 +790,7 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
  <nav aria-label="Resources">
   <a id="debate" class="text" href="#forum">Debate</a>
   <a id="howLink" class="text" href="#how-it-works">How it works</a>
-  <a id="examples" class="text" href="#examples">Examples</a>
+  <a id="examplesLink" class="text" href="#examples">Examples</a>
   <button id="integrate" class="text"><svg class="icon"><use href="#book"/></svg>Integrate</button>
   <a href="https://github.com/Marcobm1/townhall" target="_blank" rel="noopener noreferrer" aria-label="Town Hall on GitHub"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M8 21c-6 2-4-4-7-4m14 5v-4q0-1.6-1-2c3-.3 6-1.6 6-6 0-1.5-.5-2.6-1.5-3.6.1-.6.7-2-.1-4-1.5-.2-3.8 1.4-4.1 1.6a15 15 0 0 0-6 0C8 3.8 5.7 2.2 4.2 2.4c-.8 2-.2 3.4-.1 4C3.2 7.4 2.7 8.5 2.7 10c0 4.4 3 5.7 6.1 6q-1 .6-1 2v4"/></svg><span>GitHub ↗</span></a>
  </nav>
@@ -964,47 +964,47 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 </main>
 <main id="lab" hidden>
  <div class="hero">
-  <h1>Council playground</h1>
-  <p>Explore a scripted debate between three AI models. See what changes when one goes silent.</p>
+  <h1>Examples</h1>
+  <p>Three scripted debates. Make something go wrong and see what you'd get back.</p>
  </div>
  <div class="workspace">
-  <aside class="box controls" aria-label="Simulation controls">
-   <div class="legend"><svg class="icon" viewBox="0 0 24 24"><path d="M2 5h6m4 0h10M2 12h12m4 0h4M2 19h4m4 0h12"/><circle cx="10" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/></svg>Simulation</div>
-   <label><span class="caption">Discussion topic</span>
+  <aside class="box controls" aria-label="Example settings">
+   <div class="legend"><svg class="icon" viewBox="0 0 24 24"><path d="M2 5h6m4 0h10M2 12h12m4 0h4M2 19h4m4 0h12"/><circle cx="10" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/></svg>Pick an example</div>
+   <label><span class="caption">Question</span>
     <span class="choose"><select id="topicSelect"></select><svg class="icon"><use href="#down"/></svg></span>
    </label>
-   <fieldset id="options"><legend>Scenario</legend></fieldset>
-   <label id="compact" hidden><span class="caption">Scenario</span>
+   <fieldset id="options"><legend>What happens</legend></fieldset>
+   <label id="compact" hidden><span class="caption">What happens</span>
     <span class="choose"><select id="scenarioSelect"></select><svg class="icon"><use href="#down"/></svg></span>
    </label>
-   <button id="play" class="primary"><svg class="icon"><use href="#playIcon"/></svg><span>Play debate</span></button>
+   <button id="play" class="primary"><svg class="icon"><use href="#playIcon"/></svg><span>Watch this debate</span></button>
   </aside>
   <section class="box outcome" aria-labelledby="question">
    <div class="top">
-    <span class="eyebrow">Council question</span>
+    <span class="eyebrow">The question</span>
     <span id="status" class="badge" role="status"></span>
    </div>
    <h2 id="question"></h2>
    <div class="tabs" role="group" aria-label="View a stage">
-    <button aria-pressed="true"><span class="step">1</span>Opinions</button>
+    <button aria-pressed="true"><span class="step">1</span>Answers</button>
     <button aria-pressed="false"><span class="step">2</span>Critique</button>
-    <button aria-pressed="false"><span class="step">3</span>Verdict</button>
+    <button aria-pressed="false"><span class="step">3</span>Conclusion</button>
     <button aria-pressed="false"><svg class="icon"><use href="#braces"/></svg>JSON</button>
    </div>
    <div class="panel">
     <div id="speeches" aria-live="polite"></div>
     <div id="jsonView" hidden>
-     <div class="row"><strong>Agent result · v1</strong><button class="outline" id="copyJson"><svg class="icon"><use href="#copy"/></svg><span>Copy JSON</span></button></div>
+     <div class="row"><strong>What your agent gets</strong><button class="outline" id="copyJson"><svg class="icon"><use href="#copy"/></svg><span>Copy JSON</span></button></div>
      <pre tabindex="0" aria-label="Review result JSON" id="payload"></pre>
     </div>
    </div>
    <div class="foot">
     <span id="coverage"></span>
-    <button class="text" id="next"><span>View critique</span><svg class="icon"><use href="#arrow"/></svg></button>
+    <button class="text" id="next"><span>See the critique</span><svg class="icon"><use href="#arrow"/></svg></button>
    </div>
   </section>
  </div>
- <noscript>Enable JavaScript to explore the scripted debates.</noscript>
+ <noscript>Turn on JavaScript to see the examples.</noscript>
 </main>
 <footer id="labFooter" hidden>
  <span><svg class="icon" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg>Scripted demo · No accounts or API calls</span>
@@ -1836,10 +1836,10 @@ const $ = id => document.getElementById(id);
 const sessions = JSON.parse($("sessions").textContent);
 const stages = Array.from(document.querySelectorAll(".tabs button"));
 const scenarios = {
-  complete: ["Full council", "All three models respond", 0],
-  missing: ["Missing reviewer", "Codex is unavailable", 0],
-  critique: ["Failed critique", "No peer reviews arrive", 1],
-  synthesis: ["No synthesis", "The moderator times out", 2]
+  complete: ["Everyone answers", "Nothing goes wrong", 0],
+  missing: ["Codex doesn't answer", "The other two carry on", 0],
+  critique: ["No critique", "They stop after the first answers", 1],
+  synthesis: ["No conclusion", "Claude runs out of time", 2]
 };
 let scenario = "complete";
 let stage = 0;
@@ -1869,21 +1869,21 @@ function showSummary(result) {
   }
   if (result.review_complete) {
     const c = result.conclusion;
-    entry("Recommendation", c.conclusion, "tick");
-    entry("Open disagreement", c.disagreements.join(" "), "alert");
+    entry("What they recommend", c.conclusion, "tick");
+    entry("What they didn't agree on", c.disagreements.join(" "), "alert");
     entry("Next steps", c.action_items.join(" "), "topic");
   } else {
     const reason = {
-      missing: "Codex missed both rounds. Two reviewers answered.",
-      critique: "All three answered independently, but nobody completed the critique.",
-      synthesis: "The moderator could not write a final report."
+      missing: "Codex didn't answer in either round, so there are only two opinions.",
+      critique: "All three answered, but none of the critiques arrived.",
+      synthesis: "Claude had to write the conclusion and ran out of time."
     }[scenario];
-    entry("No recommendation", reason + " The agent receives a null conclusion.", "alert");
-    entry("What remains", "You can still inspect the individual opinions" +
-      (result.critique_replies ? " and critiques." : ".") + " The review is incomplete even though the session ended.", "book");
-    entry("What an agent should do", scenario === "synthesis"
-      ? "Ask before retrying just the synthesis. The existing replies can be reused."
-      : "Report the gap. Ask before spending more calls on another review.", "arrow");
+    entry("No recommendation", reason + " Your agent gets an empty conclusion instead of a guess.", "alert");
+    entry("What you still have", "The answers that did arrive" +
+      (result.critique_replies ? ", and the critiques." : ".") + " You can read them, but the review counts as incomplete.", "book");
+    entry("What your agent should do", scenario === "synthesis"
+      ? "Ask you before it tries the conclusion again. It can reuse the replies it already has."
+      : "Tell you what's missing, and ask before it spends more calls.", "arrow");
   }
   $("speeches").append(block);
 }
@@ -1894,14 +1894,14 @@ function display(index) {
   const total = result.participant_ids.length;
   const replies = total - result.missing_participant_ids.length;
   $("question").textContent = session.question;
-  $("coverage").textContent = replies + "/" + total + " reviewers · " +
-    result.critique_replies + "/" + result.critique_attempts + " critiques";
+  $("coverage").textContent = replies + " of " + total + " answered · " +
+    result.critique_replies + " of " + result.critique_attempts + " critiques";
   const status = $("status");
   status.classList.toggle("warn", !result.review_complete);
   status.replaceChildren(icon(result.review_complete ? "tick" : "alert"),
     result.review_complete ? "Complete" : "Incomplete");
   stages.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === stage)));
-  $("next").querySelector("span").textContent = ["View critique","View verdict","Inspect JSON","Back to opinions"][stage];
+  $("next").querySelector("span").textContent = ["See the critique","See the conclusion","See the JSON","Back to the answers"][stage];
   $("jsonView").hidden = stage !== 3;
   $("speeches").hidden = stage === 3;
   $("speeches").replaceChildren();
@@ -1915,7 +1915,7 @@ function display(index) {
     const missed = result.failed_turns.some(t => t.participant_id === turn.id && t.phase === phase);
     const body = elements("div");
     body.append(elements("h3", turn.name), missed ?
-      elements("p", stage ? "No critique received." : "No reply received.", "unavailable") :
+      elements("p", stage ? "No critique." : "Didn't answer.", "unavailable") :
       elements("p", turn.text));
     row.append(icon("mark-"+turn.id, "mark"), body);
     $("speeches").append(row);
@@ -1925,7 +1925,7 @@ function stop() {
   clearInterval(timer);
   timer = null;
   document.body.classList.remove("playing");
-  $("play").replaceChildren(icon("playIcon"), "Play debate");
+  $("play").replaceChildren(icon("playIcon"), "Watch this debate");
 }
 function choose(key) {
   stop();
@@ -2589,7 +2589,7 @@ function showPage(name) {
   if(name==="room"&&resumeRoom)pauseReplay(false);
 }
 function markPage() {
-  for(const [key,id] of [["room","debate"],["how","howLink"],["lab","examples"]]) {
+  for(const [key,id] of [["room","debate"],["how","howLink"],["lab","examplesLink"]]) {
     if(key===page)$(id).setAttribute("aria-current","page");
     else $(id).removeAttribute("aria-current");
   }
