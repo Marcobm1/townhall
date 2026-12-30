@@ -294,11 +294,19 @@ ul.clean { margin:var(--s1) 0 var(--s3) var(--s6); padding:0 }
 .person:has(:enabled):hover { border-color:var(--edge) }
 .person label { display:flex; align-items:center; gap:var(--s2); margin:0 }
 .person label input { margin-left:auto }
-.person:has(:disabled) label { cursor:default; color:var(--quiet) }
+.person:has(.toggle:disabled) label { cursor:default; color:var(--quiet) }
 .person small { display:block; font:var(--meta); color:var(--quiet) }
-.person input[type=text],.person button,.person small:not(:empty)[role=status] { width:100%; margin-top:var(--s2) }
+.person input[type=text],.person button { width:100%; margin-top:var(--s2) }
 .person input[type=text] { font:var(--copy) }
-.person button { padding:var(--s2); color:var(--accent) }
+.person button { padding:var(--s2) var(--s3); font:var(--copy); justify-content:space-between; color:var(--ink) }
+.person button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.person .icon { width:16px; height:16px; color:var(--quiet) }
+#configure { width:min(744px,calc(100% - var(--s6))); max-height:calc(100dvh - var(--s8));
+  background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:var(--r-dialog);
+  padding:var(--s6); box-shadow:var(--shadow); margin:auto }
+#configure::backdrop { background:#070c1e85; backdrop-filter:blur(4px) }
+.pickerActions { display:flex; justify-content:flex-end; gap:var(--s3); margin-top:var(--s4) }
+@media(max-width:680px) { #configure { padding:var(--s3) } }
 .person:not(:has(:checked)) > :not(label) { display:none }
 .options,.bookings { margin-top:var(--s4) }
 .start { margin-top:var(--s6) }
@@ -378,19 +386,38 @@ document.addEventListener("DOMContentLoaded", () => {
 """
 
 
-def _opencode_models() -> list[str]:
+_CATALOG_ARGS = {"codex": ["debug", "models"], "gemini": ["models"], "opencode": ["models"]}
+
+
+def _catalog_models(key: str) -> list[str]:
     """Read model IDs on demand without passing credentials or returning CLI diagnostics."""
-    binary = discover_adapters().get("opencode")
+    binary = discover_adapters().get(SPEAKERS[key][1])
     if not binary or not detected(binary):
-        raise ValueError("OpenCode no detectado.")
+        raise ValueError(f"{SPEAKERS[key][0]} no detectado.")
     try:
-        result = _probe([binary, "models"], timeout=20)
+        result = _probe([binary, *_CATALOG_ARGS[key]], timeout=20)
     except (OSError, subprocess.SubprocessError):
         return []
     if result.returncode:
         return []
+    if key == "codex":
+        try:
+            catalog = json.loads(result.stdout)
+        except ValueError:
+            return []
+        rows = catalog.get("models") if isinstance(catalog, dict) else None
+        if not isinstance(rows, list):
+            return []
+        return list(dict.fromkeys(row["slug"] for row in rows
+                                  if isinstance(row, dict) and row.get("visibility") == "list"
+                                  and isinstance(row.get("slug"), str) and MODEL_ID.fullmatch(row["slug"])))
     models = set()
     for line in strip_ansi(result.stdout).splitlines():
+        if key == "gemini":
+            name = line.partition("\t")[0].strip()
+            if name.startswith("gemini-") and MODEL_ID.fullmatch(name):
+                models.add(name)
+            continue
         name = line.strip()
         provider, _, model = name.partition("/")
         if MODEL_ID.fullmatch(name) and ":" not in provider and model and not model.startswith("/"):
@@ -398,36 +425,8 @@ def _opencode_models() -> list[str]:
     return sorted(models)
 
 
-_MODEL_PICKER = """
-<button type="button" id="loadModels">Cargar modelos de OpenCode</button>
-<datalist id="catalog"></datalist>
-<small role="status" id="modelStatus"></small>
-<script>
-document.getElementById("loadModels").onclick = async function () {
-  const hint = document.getElementById("modelStatus"), input = this.form.elements.model_opencode;
-  this.disabled = true;
-  hint.textContent = "Consultando OpenCode…";
-  try {
-    const csrf = this.form.elements.csrf.value;
-    const response = await fetch("/api/models/opencode", {method:"POST", body:new URLSearchParams({csrf})});
-    if (!response.ok) throw Error();
-    const {models} = await response.json();
-    if (!models.length) throw Error();
-    document.getElementById("catalog").replaceChildren(...models.map(id=>new Option(id,id)));
-    this.textContent = "Actualizar catálogo";
-    hint.textContent = models.length + " modelos. Escribe para filtrar. El acceso depende de tu cuenta.";
-    input.focus();
-    if (input.showPicker) { try { input.showPicker(); } catch {} }
-  } catch {
-    hint.textContent = "Catálogo no disponible. Escribe proveedor/modelo o vuelve a intentarlo.";
-  } finally { this.disabled = false; }
-};
-</script>
-"""
-
-
 def _speaker_controls(adapters: dict[str, str | None], demo: bool, local: bool) -> str:
-    rows = ["<div class='roster'>"]
+    rows = [f"<div class='roster' data-local='{int(local)}'>"]
     tools = {"codex": "OpenAI · ChatGPT", "claude": "Claude Code", "gemini": "Google · agy",
              "opencode": "Proveedor / modelo"}
     selected = 0
@@ -439,44 +438,106 @@ def _speaker_controls(adapters: dict[str, str | None], demo: bool, local: bool) 
         selected += int(checked)
         hint = "Simulado" if demo else (tools[key] if available else "No detectado")
         rows.append(
-            f"<div class='person'><label><svg class='mark {key}' aria-hidden='true'>"
+            f"<div class='person' data-id='{key}' data-name='{name}'><label><svg class='mark {key}' aria-hidden='true'>"
             f"<use href='#mark-{key}'/></svg><span>{name}<small>{hint}</small></span>"
-            f"<input type='checkbox' name='seat_{key}' value='on' "
+            f"<input class='toggle' type='checkbox' name='seat_{key}' value='on' "
             f"{'checked' if checked or demo else ''} {'' if available else 'disabled'}></label>"
         )
         if available:
-            catalog = local and key == "opencode"
             placeholder = "proveedor/modelo" if key == "opencode" else "Modelo predeterminado"
-            extra = "list='catalog' aria-describedby='modelStatus'" if catalog else ""
             rows.append(
                 f"<input type='text' name='model_{key}' aria-label='Modelo de {name}' "
-                f"maxlength='200' spellcheck='false' autocomplete='off' placeholder='{placeholder}' {extra}>"
+                f"maxlength='200' spellcheck='false' autocomplete='off' placeholder='{placeholder}'>"
+                f"<input type='hidden' name='effort_{key}'>"
+                f"<button type='button' hidden aria-haspopup='dialog' aria-label='Configurar {name}'>"
+                "<span></span><svg class='icon' aria-hidden='true'><use href='#down'/></svg></button>"
             )
-            if catalog:
-                rows.append(_MODEL_PICKER)
         rows.append("</div>")
     rows.append("</div>")
     return "".join(rows)
 
 
+def _picker_script() -> str:
+    start = '<script id="modelPicker">'
+    return start + _playground().split(start)[1].split("</script>")[0] + "</script>"
+
+
 _ROSTER_SCRIPT = """
+<dialog id="configure" aria-labelledby="configureTitle">
+  <h2 id="configureTitle">Elegir modelos</h2>
+  <div id="localPicker"></div>
+  <p class="muted" id="modelStatus" role="status"></p>
+  <div class="pickerActions">
+    <button id="discard" type="button">Cancelar</button>
+    <button id="apply" type="button" class="primary">Aplicar</button>
+  </div>
+</dialog>
 <script>
-const roster = document.querySelector(".roster");
-const form = roster.closest("form");
-function syncRoster() {
-  const participants = [...roster.querySelectorAll(":checked")].map(box=>box.name.slice(5));
-  const moderator = form.elements.moderator;
-  for (const option of moderator.options) {
-    option.disabled = !!option.value && !participants.includes(option.value);
+const modal = document.getElementById("configure"), apply = document.getElementById("apply");
+const roster = document.querySelector(".roster"), form = roster.closest("form");
+const people = [...roster.querySelectorAll(".person")].filter(row=>row.querySelector("button"));
+const catalogs = new Map();
+async function requestCatalog(id) {
+  const csrf = form.elements.csrf.value;
+  const response = await fetch("/api/models/"+id,{method:"POST",body:new URLSearchParams({csrf})});
+  if (!response.ok) throw Error();
+  const {models} = await response.json();
+  if(models.length) catalogs.set(id,models);
+  return models;
+}
+function selection() {
+  return people.map(row=>{
+    const {id,name} = row.dataset;
+    return {id,name,enabled:form.elements["seat_"+id].checked,model:form.elements["model_"+id].value.trim(),
+            effort:form.elements["effort_"+id].value,catalog:catalogs.get(id)};
+  });
+}
+function edit(id) {
+  const seats = selection();
+  function update() {
+    const issue=selectionIssue(seats,true);
+    apply.disabled=!!issue;
+    document.getElementById("modelStatus").textContent=issue || "Comprueba los modelos y el nivel de razonamiento antes de enviar.";
   }
-  if (!participants.includes(moderator.value)) moderator.value = "";
-  const open = form.elements.model_opencode;
-  if (open) open.required = participants.includes("opencode");
-  const ready = participants.length >= 2;
-  form.querySelector("button[type=submit]").disabled = !ready;
-  document.getElementById("rosterStatus").textContent = ready ?
-    "Puedes escribir un ID de modelo. OpenCode lo requiere." :
-    "Elige al menos dos herramientas disponibles.";
+  const show=modelPicker(document.getElementById("localPicker"),seats,update,
+    roster.dataset.local==="1"?requestCatalog:null);
+  show(id);
+  update();
+  apply.onclick=()=>{
+    for(const seat of seats) {
+      form.elements["seat_"+seat.id].checked=seat.enabled;
+      form.elements["model_"+seat.id].value=seat.model;
+      form.elements["effort_"+seat.id].value=seat.effort;
+    }
+    syncRoster();modal.close();
+  };
+  modal.showModal();
+}
+document.getElementById("discard").onclick=()=>modal.close();
+for(const row of people) {
+  const button=row.querySelector("button");
+  row.querySelector("input[type=text]").hidden=true;
+  button.hidden=false;
+  button.onclick=()=>edit(row.dataset.id);
+}
+function syncRoster() {
+  const seats=selection(), participants=seats.filter(s=>s.enabled).map(s=>s.id);
+  for(const [i,row] of people.entries()) {
+    const seat=seats[i], button=row.querySelector("button");
+    const model=seat.model || (seat.id==="opencode"?"Elegir modelo":"Predeterminado");
+    const label=model + (seat.effort?" · "+seat.effort:"");
+    button.querySelector("span").textContent=label;
+    button.title=label;
+    button.setAttribute("aria-label",seat.name+" · "+label);
+  }
+  const moderator=form.elements.moderator;
+  for (const option of moderator.options) {
+    option.disabled=!!option.value && !participants.includes(option.value);
+  }
+  if (!participants.includes(moderator.value)) moderator.value="";
+  const issue=selectionIssue(seats,true);
+  form.querySelector("button[type=submit]").disabled=!!issue;
+  document.getElementById("rosterStatus").textContent=issue || "Pulsa un modelo para cambiarlo o ajustar el razonamiento.";
 }
 roster.addEventListener("change",syncRoster);
 window.addEventListener("pageshow",syncRoster);
@@ -488,7 +549,8 @@ syncRoster();
 def _plan_session(form: dict[str, str]) -> tuple[SessionConfig, dict]:
     ids = [key for key in SPEAKERS if form.get(f"seat_{key}")]
     models = {key: form.get(f"model_{key}", "").strip() for key in ids}
-    people = select_participants(ids, models)
+    efforts = {key: form.get(f"effort_{key}", "") for key in ids}
+    people = select_participants(ids, models, efforts)
     seconds = float(form.get("max_seconds") or 600)
     if not 10 <= seconds <= 3600:
         raise ValueError("El límite debe estar entre 10 y 3600 segundos.")
@@ -519,8 +581,10 @@ def _render_preview(rt: TownHallRuntime, cfg: SessionConfig, plan: dict, view: s
     for p in cfg.participants:
         fields[f"seat_{p.id}"] = "on"
         fields[f"model_{p.id}"] = p.model
+        fields[f"effort_{p.id}"] = p.effort
+        effort = f" · razonamiento {_esc(p.effort)}" if p.effort else ""
         role = " · moderador preferido" if p.id == cfg.moderator_id else ""
-        recipients.append(f"<li>{_esc(p.name)} · {_esc(p.model or 'modelo predeterminado')}{role}</li>")
+        recipients.append(f"<li>{_esc(p.name)} · {_esc(p.model or 'modelo predeterminado')}{effort}{role}</li>")
     hidden = "".join(f"<input type='hidden' name='{k}' value='{_esc(v)}'>" for k, v in fields.items())
     source = "Solo la pregunta."
     consent = ""
@@ -680,9 +744,9 @@ def _render_home(rt: TownHallRuntime) -> bytes:
       </div>
       </div>
       </div>
-      {"" if rt.demo else _ROSTER_SCRIPT}
     </form>
   </section>
+  {"" if rt.demo else _picker_script() + _ROSTER_SCRIPT}
 
   <details class='card bookings'>
     <summary>Programar revisión periódica</summary>
@@ -1010,12 +1074,16 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     self._send_json(201, {"id": number})
                 return
 
-            if path == "/api/models/opencode":
+            if path.startswith("/api/models/"):
+                key = path.removeprefix("/api/models/")
+                if key not in _CATALOG_ARGS:
+                    self._send_json(404, {"error": "Catálogo no disponible."})
+                    return
                 if runtime.demo or not runtime.loopback_only:
                     self._send_json(403, {"error": "El catálogo requiere el servidor local en modo real."})
                     return
                 try:
-                    self._send_json(200, {"models": _opencode_models()})
+                    self._send_json(200, {"models": _catalog_models(key)})
                 except ValueError as exc:
                     self._send_json(400, {"error": str(exc)})
                 return

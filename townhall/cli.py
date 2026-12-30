@@ -14,7 +14,7 @@ from .cli_adapters import build_default_adapters, discover_adapters
 from .doctor import print_diagnostics
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent
-from .planning import MODEL_ID, SPEAKERS, preview, print_preview, select_participants
+from .planning import EFFORTS, MODEL_ID, SPEAKERS, preview, print_preview, select_participants
 from .scheduler import TownHallScheduler
 from .server import create_server, is_loopback_host
 from .store import TownHallStore, render_markdown
@@ -92,6 +92,9 @@ def _add_session_flags(subparser: argparse.ArgumentParser, *, demo: bool = False
         subparser.add_argument("--participants", help="Comma-separated seats from codex,claude,gemini,opencode. Disables the implicit guest.")
         for key in SPEAKERS:
             subparser.add_argument(f"--{key}-model", default="", help=f"Model for {key} (required for OpenCode).")
+        for key, levels in EFFORTS.items():
+            subparser.add_argument(f"--{key}-effort", default="", choices=levels,
+                                   help=f"Override the reasoning level for {key} if supported by the model.")
         subparser.add_argument("--guest-pool", help="Opt in to a vote among these comma-separated OpenCode models.")
         subparser.add_argument("--no-worktree", action="store_true", help="Use the working directory. Incompatible with a workspace and Gemini.")
 
@@ -225,7 +228,10 @@ def _handle_schedule(args: argparse.Namespace, store: TownHallStore) -> int:
 def _live_config(args: argparse.Namespace) -> tuple[SessionConfig, str]:
     explicit = args.participants is not None
     ids = [s.strip() for s in args.participants.split(",")] if explicit else ["gemini", "codex", "claude"]
-    people = select_participants(ids, {k: getattr(args, f"{k}_model") for k in SPEAKERS})
+    people = select_participants(
+        ids, {k: getattr(args, f"{k}_model") for k in SPEAKERS},
+        {k: getattr(args, f"{k}_effort") for k in EFFORTS},
+    )
     if args.no_guest and args.guest_pool is not None:
         raise ValueError("Choose either --no-guest or --guest-pool")
     pool = [] if explicit or args.no_guest else list(DEFAULT_GUEST_POOL)

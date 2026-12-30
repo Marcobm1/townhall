@@ -148,5 +148,6 @@ Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 ## Archived from STATUS.md on 2026-12-30 (baton status compact)
 
 ### Log
+- 2026-12-28 (codex): Documented [on-demand integration](../README.md#integrate-town-hall) and aligned the package and GitHub descriptions. Verified the example with two simulated models and a missing reply. Ruff and all 257 tests passed.
 - 2026-12-28 (codex): Updated the public description and [quick start](../README.md#try-it-offline). Verified the scripted demo, export and web UI with Ruff and 257 passing tests. Live providers were not called.
 - 2026-12-15 (chatgpt): DV-04/05 added detached cached reads and consistent polling. Added session offsets and targeted statuses for Huo ([measurements](team-roadmap.md#journal-measurements)).

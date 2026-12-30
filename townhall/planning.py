@@ -18,14 +18,25 @@ SPEAKERS = {
     "gemini": ("Gemini", "gemini"),
     "opencode": ("OpenCode", "opencode"),
 }
+EFFORTS = {
+    "codex": ("low", "medium", "high", "xhigh", "max", "ultra", "persistent"),
+    "claude": ("low", "medium", "high", "xhigh", "max"),
+    "gemini": ("none", "low", "medium", "high", "xhigh", "max"),
+}
 MODEL_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:/+-]{0,199}")
 
 
-def select_participants(ids: list[str], models: dict[str, str]) -> list[Participant]:
+def select_participants(
+    ids: list[str], models: dict[str, str], efforts: dict[str, str] | None = None,
+) -> list[Participant]:
     if len(ids) < 2 or len(set(ids)) != len(ids) or set(ids) - SPEAKERS.keys():
         raise ValueError("Choose at least two distinct participants from " + ", ".join(SPEAKERS))
     if any(model and key not in ids for key, model in models.items()):
         raise ValueError("Set model IDs only for selected participants")
+    efforts = efforts or {}
+    for key, effort in efforts.items():
+        if effort and (key not in ids or effort not in EFFORTS.get(key, ())):
+            raise ValueError(f"Invalid reasoning effort or unselected participant: {key}")
     people = []
     for key in ids:
         name, provider = SPEAKERS[key]
@@ -34,7 +45,8 @@ def select_participants(ids: list[str], models: dict[str, str]) -> list[Particip
             raise ValueError("Select an explicit OpenCode model (provider/model)")
         if model and not MODEL_ID.fullmatch(model):
             raise ValueError(f"Invalid model ID for {key}")
-        people.append(Participant(id=key, name=name, provider=provider, model=model, role="core"))
+        people.append(Participant(id=key, name=name, provider=provider, model=model, role="core",
+                                  effort=efforts.get(key, "")))
     return people
 
 
@@ -93,6 +105,8 @@ def preview(config: SessionConfig, binaries: dict[str, str | None], *, source: s
         available = detected(binaries.get(participant.provider))
         recipients.append({"id": participant.id, "provider": participant.provider,
                            "model": participant.model or None, "detected": available})
+        if participant.effort:
+            recipients[-1]["effort"] = participant.effort
         if not available:
             issues.append(f"CLI not found: {participant.provider}")
     if guests and not detected(binaries.get(config.guest_provider)):
@@ -116,7 +130,8 @@ def preview(config: SessionConfig, binaries: dict[str, str | None], *, source: s
 def print_preview(plan: dict) -> None:
     print("Preview only. No models called or session saved.")
     for p in plan["participants"]:
-        print(f"  {p['id']}: {p['model'] or 'CLI default'} ({'detected' if p['detected'] else 'not found'})")
+        effort = f" (effort {p['effort']})" if p.get("effort") else ""
+        print(f"  {p['id']}: {p['model'] or 'CLI default'}{effort} ({'detected' if p['detected'] else 'not found'})")
     print(f"Preferred moderator: {plan['moderator_id']}")
     print("OpenCode guest candidates: " + (", ".join(plan["guest_pool"]) or "none"))
     counts = plan["calls"]
