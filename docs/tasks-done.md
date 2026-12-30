@@ -84,3 +84,4 @@ to these IDs; agents do not need to read it.
 - [x] [IN-10] 2026-12-30 Add three [reading views](room-design.md), model selection and optional OpenCode catalog discovery (after: IN-08, IN-09)
 - [x] [IN-11] 2026-12-30 Refresh room controls and add the [model and reasoning picker](room-design.md#model-selection) with opt-in local catalogs (after: IN-10)
 - [x] [IN-12] 2026-12-30 Add explicit Claude versions and direct access to [model settings](room-design.md#model-selection) from the demo sidebar (after: IN-11)
+- [x] [IN-13] 2026-12-30 Use [provider marks](room-design.md#provider-marks) and fix the end-of-debate, narrow and report layouts (after: IN-12)

@@ -248,6 +248,8 @@ def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
         assert "Resumen ejecutivo" in detail_html
         assert "Elección del 4º modelo invitado" in detail_html
         assert "Conversación completa" in detail_html
+        assert "Completada" in detail_html and "Posiciones iniciales · ronda 1" in detail_html
+        assert "independent" not in detail_html and "href='#mark-claude'" in detail_html
 
         st_md, md_text, _ = _http_get(f"{base}/sessions/{sid}.md")
         assert st_md == 200 and "## Conclusion" in md_text

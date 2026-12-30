@@ -3,6 +3,10 @@
 Detail moved out of `STATUS.md` on 2026-11-30 so the dashboard stays short
 (one line per item; see `AGENTS.md`). Newest first.
 
+## Archived log (2026-12-30)
+
+- 2026-12-29 (codex): Added the [playground](../townhall/playground.html), [agent integrations](integrate.md), stricter result display and workspace isolation checks. Verified 32 views, Python and Node from the wheel, Ruff and 280 tests on Windows. No live calls.
+
 ## Archived during HU-11 (2026-12-02)
 
 - Done, 2026-12-02: HU-06 fenced Huo orchestration attempts at start and publication, bound queue delivery durably and recovered Stop ([baton #186](https://github.com/Marcobm1/baton/pull/186)).

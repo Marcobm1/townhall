@@ -56,6 +56,52 @@ End to navigate. A stable list height keeps the actions in place as results
 change. On desktop, nine 32 px rows fit the default and eight releases.
 On phones the selected version appears below the effort choices.
 
+The sidebar repeats a planned choice, such as **Plan: Opus 5.6**. The word
+"Plan" matters because the demo replies stay scripted whichever model is chosen.
+
+## Provider marks
+
+Codex, Claude, Gemini and OpenCode use the marks shown in
+[T3 Code](https://github.com/pingdotgg/t3code) (MIT), stored as SVG symbols in
+the offline document. Town Hall reaches Gemini through `agy`, so that seat has
+the Antigravity mark. It was redrawn as a vector to keep one sharp file and
+avoid an image request. Names and logos belong to their owners and only
+identify the tool that replies.
+
+- Show a mark at 20 px in a list or conversation and at 24 px in a card.
+  Codex and OpenCode follow the text color. Claude and Gemini keep their own.
+- Do not add a tinted tile behind a mark. Four tiles competed with the switches.
+- A guest or unknown participant gets the neutral `mark-other`. Previously it
+  borrowed the OpenCode icon, which would misstate who replied.
+
+## Closing review, 2026-12-30
+
+| Problem | Change |
+| --- | --- |
+| **Inspect result JSON** appeared at the end, shrank the feed and hid the conclusion. | The feed follows its own size and stays at the last message. The conclusion has a selected surface. |
+| The first phase appeared twice, in the heading and beside the first reply. | The conversation marks only later phases. |
+| "Waiting for a reply" looked like a reply. | Placeholder and failed text use the secondary color. |
+| A sidebar note explained how to use the sidebar. | The note is gone. Included rows are plain and excluded rows are dimmed. |
+| **Try a question** did not say what it would ask. | **Risks**, **Cost** and **Privacy** fill the composer. The visitor still decides when to send. |
+| On a phone, **Models** was plain text beside two similar labels. | The button shows the marks of the current participants. Keyboard hints give way to the topics. |
+| A finished local debate still said that it was preparing the report. | The message clears when the report link appears. |
+| The local report printed `independent` and `completed` in a Spanish page. | Phases, modes and states have Spanish labels and each turn shows its mark. |
+
+### Proposed next
+
+These are suggestions, not scheduled work.
+
+1. Show progress through a debate, such as opening, critique and synthesis,
+   with calls used out of the reserved total.
+2. Address one reviewer with `@Claude` instead of everyone.
+3. Offer English and Spanish in both places. The public demo is in English and
+   local setup is in Spanish.
+4. Publish one recorded debate between real models, labeled with its date and
+   versions, beside the scripted examples.
+5. Mark who changed position between the opening and the critique. Builds on DV-09.
+6. Pin favorite models and select the first eight with Ctrl+1 to Ctrl+8.
+7. Copy or download the verdict from the room as Markdown.
+
 ## Implementation contract
 
 The [offline document](../townhall/playground.html) owns the CSS between
@@ -94,7 +140,7 @@ and the stage silhouette have their own dimensions.
 
 Use Segoe UI with a system sans fallback for interface text. Icons use a
 24-unit grid, a 1.75-unit rounded stroke and a 20 px box. Compact marks use
-16 px. Participant badges pair a geometric mark with a readable name.
+16 px. A [provider mark](#provider-marks) always sits beside a readable name.
 Characters are reserved for Plaza. Keep an accessible name on icon-only
 buttons and visible text on view selectors.
 
@@ -137,6 +183,11 @@ combinations per picker. Checks covered the exact command or form fields,
 search, keyboard selection, manual IDs, cancellation and narrow layouts.
 The four sidebar buttons preserved the draft and roster across all three
 views. Tests also cover confirmation, synthesis and a fake CLI invocation.
+
+The closing review was checked at 320, 360, 390, 540, 680, 768, 1024 and
+1280 px in both themes with four participants. The 286 checks cover overflow,
+toolbar alignment, draft retention, text contrast of at least 4.5:1, symbol
+references, the planned model and a follow-up.
 
 Run `python -m pytest -q` for the spacing, form and catalog guards. For a
 manual pass, type a draft, switch views, send it and check the names in the

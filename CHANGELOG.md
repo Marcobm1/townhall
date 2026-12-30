@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Identify Codex, Claude, Gemini and OpenCode by their [product marks](docs/room-design.md#provider-marks) in the demo, room, local setup and report. A guest model gets a neutral mark. Keep the conclusion in view when a debate ends, show the planned model in the sidebar and label report phases in Spanish.
 - Open the planner from a provider name and choose a specific Claude version and reasoning level. Search by label or ID, navigate with the keyboard and keep the selection through confirmation and synthesis.
 - Search models, select reasoning effort and preview a command in **Plan a run**. Use the same picker in local setup with optional Codex, Gemini and OpenCode catalogs. Refresh both themes, switches and buttons across all three views.
 - Switch between [Forum, Studio and Plaza](docs/room-design.md) during a debate. Choose demo participants or select detected tools in the local sidebar, with optional OpenCode model discovery.
