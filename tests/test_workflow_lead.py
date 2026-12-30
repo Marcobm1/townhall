@@ -30,6 +30,7 @@ from townhall.workflow_lead import (
     LeadProviderUnavailableError,
     LeadTurnRefusedError,
     ReadOnlyLeadAdapter,
+    _extract_strict_json_object,
     _granted_inputs,
 )
 from townhall.workflow_policy import GateDecision, request_digest
@@ -248,8 +249,12 @@ def test_real_lead_adapter_recommends_plans_hands_off_and_records_rationales(tmp
         assert "Summarize counts.csv into summary.md." in seen[phase].user_prompt
         assert "Write verified total into summary.md." in seen[phase].user_prompt
     amend = seen["lead_amend"]
-    assert 'Keep verbatim: ["sum_counts"]' in amend.user_prompt
-    assert 'Task IDs already used: ["sum_counts", "write_brief"]' in amend.user_prompt
+    start = amend.user_prompt.index('source="workflow_state">>>\n') + len('source="workflow_state">>>\n')
+    state = json.loads(amend.user_prompt[start:amend.user_prompt.index("\n<<<END_UNTRUSTED_DATA>>>", start)])
+    assert state["keep_verbatim"] == ["sum_counts"]
+    assert state["used_task_ids"] == ["sum_counts", "write_brief"]
+    assert state["mandate"] == {"limits": asdict(handed_off.mandate.limits), "allowed_replanning": True,
+                                "expires_at": handed_off.mandate.expires_at}
     assert "criteria: [{criterion_id, verify, output_id}]" in amend.system_prompt
     # A kept task can be copied from the prompt into the reply without changing it.
     start = amend.user_prompt.index('source="current_plan">>>\n') + len('source="current_plan">>>\n')
@@ -644,3 +649,30 @@ def test_a_long_context_is_cut_inside_its_fence_and_the_rest_goes_whole():
     prompt = captured[0].user_prompt
     assert prompt.count("<<<UNTRUSTED_DATA ") == prompt.count("<<<END_UNTRUSTED_DATA>>>") == 2
     assert "[truncated]" in prompt and prompt.endswith("<<<END_UNTRUSTED_DATA>>>")
+
+
+def test_only_one_decision_is_read_from_a_reply():
+    decision = '{"accept": false, "reason": "No {budget} left."}'
+    for reply in (decision, f"```json\n{decision}\n```", f"I looked at {{tasks}} and {{}}.\n{decision}\nDone.",
+                  f"{decision}\nAgain, as JSON:\n```json\n{decision}\n```"):
+        assert _extract_strict_json_object(reply) == {"accept": False, "reason": "No {budget} left."}
+    # A draft, or an example quoted from the plan, must not be taken for the decision.
+    for reply, problem in ((f'For example {{"accept": true, "reason": "x"}}.\n{decision}', "more than one"),
+                           ('{"cost": NaN, "inner": {"accept": true}}', "invalid JSON constant"),
+                           ("No.", "did not contain"), ("{}", "did not contain")):
+        with pytest.raises(LeadOutputError, match=problem):
+            _extract_strict_json_object(reply)
+
+
+def test_a_long_objective_reaches_the_lead_whole_or_not_at_all():
+    """Only the first 8,000 characters used to arrive, with nothing telling the lead or the owner."""
+    seen: list[TurnRequest] = []
+    reply = json.dumps({"recommended_lead_id": "claude", "rationale": "ok"})
+    adapter = CallableAdapter(lambda r: seen.append(r) or reply, prompt_only=True)
+    objective = Objective(OBJECTIVE, OWNER, "Goal. " * 2000 + "END-GOAL", (Criterion("done", "Check."),), (BRIEFS,))
+    ReadOnlyLeadAdapter(adapter).recommend_initial_lead(CODEX_LEAD, objective, ["claude"])
+    assert "END-GOAL" in seen[0].user_prompt and "[truncated]" not in seen[0].user_prompt
+    huge = Objective(OBJECTIVE, OWNER, "Goal. " * 5000, (Criterion("done", "Check."),), (BRIEFS,))
+    with pytest.raises(LeadTurnRefusedError, match="do not fit"):
+        ReadOnlyLeadAdapter(adapter).recommend_initial_lead(CODEX_LEAD, huge, ["claude"])
+    assert len(seen) == 1

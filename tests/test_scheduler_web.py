@@ -45,6 +45,10 @@ def test_allowed_hours_windows_and_midnight_wrap():
     assert in_allowed_hours("22:00-06:00", dt.datetime(2026, 11, 27, 23, 30)) is True
     assert in_allowed_hours("22:00-06:00", dt.datetime(2026, 11, 27, 2, 15)) is True
     assert in_allowed_hours("22:00-06:00", dt.datetime(2026, 11, 27, 14, 0)) is False
+    # 24:00 is how people write the end of the day.
+    assert in_allowed_hours("18:00-24:00", dt.datetime(2026, 11, 27, 23, 59)) is True
+    assert in_allowed_hours("18:00-24:00", dt.datetime(2026, 11, 27, 0, 0)) is False
+    assert in_allowed_hours("24:00-06:00", dt.datetime(2026, 11, 27, 1, 0)) is False
     # Malformed strings fail closed.
     assert in_allowed_hours("99:00-10:00", dt.datetime(2026, 11, 27, 10, 0)) is False
     assert in_allowed_hours("not-a-window", dt.datetime(2026, 11, 27, 10, 0)) is False
@@ -96,6 +100,40 @@ def test_scheduler_tick_respects_interval_window_and_fires_callback(tmp_path):
     store.set_schedule_enabled("weekly-huo", True)
     ran2 = scheduler.tick(now_ts=next_week.timestamp(), now_dt=next_week)
     assert len(ran2) == 1 and ran2[0].id != ran[0].id
+
+
+def _weekly(sid: str, **fields) -> ScheduleSpec:
+    return ScheduleSpec(id=sid, name=sid, topic=f"Review {sid}", participants=_core(), debate_rounds=0, **fields)
+
+
+def test_a_tick_looks_again_before_each_run(tmp_path):
+    """The first review can take an hour. Whatever happened meanwhile to the others must count."""
+    store = TownHallStore(tmp_path / "townhall.sqlite3")
+    for sid in ("first", "paused", "deleted", "taken", "last"):
+        store.save_schedule(_weekly(sid))
+    first = store.list_schedules()[0].id
+    others = {"paused", "deleted", "taken", "last", "first"} - {first}
+    pause, delete, take, *_ = sorted(others)
+
+    def meanwhile(request) -> str:
+        if first in request.user_prompt:
+            store.set_schedule_enabled(pause, False)
+            store.delete_schedule(delete)
+            store.mark_schedule_run(take, time.time(), "another-process")
+        return "ok"
+
+    ran = TownHallScheduler(store, CallableAdapter(meanwhile)).tick()
+    assert [r.topic for r in ran] == [f"Review {sid}" for sid in (first, *(others - {pause, delete, take}))]
+    assert store.get_schedule(take).last_session_id == "another-process"
+
+
+def test_two_processes_cannot_claim_the_same_run(tmp_path):
+    store = TownHallStore(tmp_path / "townhall.sqlite3")
+    store.save_schedule(_weekly("weekly"))
+    seen_by_both = store.get_schedule("weekly")
+    assert store.claim_schedule(seen_by_both, 1000.0, "one") is True
+    assert store.claim_schedule(seen_by_both, 1000.0, "two") is False
+    assert store.get_schedule("weekly").last_session_id == "one"
 
 
 def _http_get(url: str) -> tuple[int, str, dict[str, str]]:
@@ -283,6 +321,21 @@ def test_standalone_web_server_csrf_sessions_xss_escape_and_schedules(tmp_path):
         st_run, _, run_loc = _http_post_form(f"{base}/schedules/{sc_id}/run", {"csrf": runtime.csrf_token})
         assert st_run == 303 and run_loc.startswith("/sessions/")
 
+        _, home_html, _ = _http_get(f"{base}/")
+        assert "10 min por respuesta" in home_html and "min en total" not in home_html
+
+        # A window that never opens is refused, instead of a schedule that silently never runs.
+        form = {"csrf": runtime.csrf_token, "name": "Noche", "topic": "x"}
+        status, message, _ = _http_post_form(f"{base}/schedules", {**form, "allowed_hours": "9 to 21"})
+        assert status == 400 and "09:00-21:00" in message and len(store.list_schedules()) == 1
+
+        # An old row that cannot run says so, and it is not counted as a run.
+        store.save_schedule(_weekly("old", mode="retired-mode", max_duration_seconds=600, turn_timeout_seconds=180))
+        assert "3 min por respuesta, 10 min en total" in _http_get(f"{base}/")[1]
+        status, message, _ = _http_post_form(f"{base}/schedules/old/run", {"csrf": runtime.csrf_token})
+        assert status == 400 and "retired-mode" in message and store.get_schedule("old").last_run_at == 0
+        store.delete_schedule("old")
+
         assert _http_post_form(f"{base}/schedules/{sc_id}/delete", {"csrf": runtime.csrf_token})[0] == 303
         assert store.list_schedules() == []
     finally:
@@ -299,7 +352,11 @@ def test_cli_schedule_subcommands(tmp_path, capsys):
     sc_id = out.split()[2].rstrip(":")
 
     assert main(["--db", db, "schedule", "list"]) == 0
-    assert "Weekly" in capsys.readouterr().out
+    assert "every 168h, 10 min per answer  Weekly" in capsys.readouterr().out
+
+    for bad in (["--allowed-hours", "9-21"], ["--hours", "nan"], ["--hours", "0"], ["--max-seconds", "inf"]):
+        assert main(["--db", db, "schedule", "add", "Bad", "Check repo", *bad]) == 2
+        assert "Could not create the schedule" in capsys.readouterr().err
 
     assert main(["--db", db, "schedule", "tick", "--demo"]) == 0
     assert "Ran 1 due schedule(s)." in capsys.readouterr().out

@@ -34,7 +34,7 @@ from .discussion import LiveDiscussion
 from .engine import TownHallEngine
 from .models import Participant, ScheduleSpec, SessionConfig, SessionEvent, SessionRecord
 from .planning import MODEL_ID, SPEAKERS, detected, preview, select_participants
-from .scheduler import TownHallScheduler
+from .scheduler import TownHallScheduler, check_schedule
 from .store import TownHallStore, render_markdown
 
 DEFAULT_GUEST_POOL = [
@@ -178,8 +178,9 @@ class TownHallRuntime:
         with self._lock:
             return self._active.get(session_id)
 
-    def start_session(self, config: SessionConfig, *, interactive: bool = True, source: dict | None = None) -> str:
-        sid = uuid.uuid4().hex[:12]
+    def start_session(self, config: SessionConfig, *, interactive: bool = True, source: dict | None = None,
+                      session_id: str = "") -> str:
+        sid = session_id or uuid.uuid4().hex[:12]
         label = f"https://github.com/{source['name']}/tree/{source['commit']}" if source else config.workspace
         run = _ActiveRun(session_id=sid, topic=config.topic.strip(), mode=config.mode)
         # Seed a running stub in SQLite immediately so /sessions/{id} works right away.
@@ -250,9 +251,11 @@ class TownHallRuntime:
         spec = self.store.get_schedule(schedule_id)
         if spec is None:
             return None
-        sid = self.start_session(spec.to_session_config(), interactive=False)
+        config = spec.to_session_config()
+        sid = uuid.uuid4().hex[:12]
+        # Mark it first, so the scheduler does not start the same review at the same moment.
         self.store.mark_schedule_run(spec.id, time.time(), sid)
-        return sid
+        return self.start_session(config, interactive=False, session_id=sid)
 
 
 # ----------------------------------------------------------- HTML views
@@ -722,12 +725,14 @@ def _render_home(rt: TownHallRuntime) -> bytes:
             else ""
         )
         hours = f" · horario {_esc(sc.allowed_hours)}" if sc.allowed_hours else ""
+        limits = f"{sc.turn_timeout_seconds / 60:g} min por respuesta" + (
+            f", {sc.max_duration_seconds / 60:g} min en total" if sc.max_duration_seconds else "")
         toggle_label = "Pausar" if sc.enabled else "Activar"
         sched_items.append(
             "<li class='item'><div>"
             f"<strong>{_esc(sc.name)}</strong> "
             f"<span class='pill {'ok' if sc.enabled else ''}'>{'activa' if sc.enabled else 'pausada'}</span>"
-            f"<div class='muted'>{_esc(sc.topic[:100])} · cada {sc.interval_hours:g}h{hours}{last_link}</div>"
+            f"<div class='muted'>{_esc(sc.topic[:100])} · cada {sc.interval_hours:g}h{hours} · {limits}{last_link}</div>"
             "</div><div class='row' style='flex:none;max-width:100%;gap:var(--s1)'>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/run'><input type='hidden' name='csrf' value='{csrf}'><button type='submit'>Ejecutar</button></form>"
             f"<form method='post' action='/schedules/{_esc(sc.id)}/toggle'><input type='hidden' name='csrf' value='{csrf}'><button type='submit'>{toggle_label}</button></form>"
@@ -1260,6 +1265,11 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
                     interval_hours=interval_hours,
                     allowed_hours=(form.get("allowed_hours") or "").strip(),
                 )
+                try:
+                    check_schedule(spec)
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
                 runtime.store.save_schedule(spec)
                 self._redirect("/")
                 return
@@ -1280,7 +1290,11 @@ def make_handler(runtime: TownHallRuntime) -> type[http.server.BaseHTTPRequestHa
 
             if path.startswith("/schedules/") and path.endswith("/run"):
                 sid = path[len("/schedules/"):-len("/run")].strip("/")
-                session_id = runtime.trigger_schedule_now(sid)
+                try:
+                    session_id = runtime.trigger_schedule_now(sid)
+                except ValueError as exc:
+                    self._send_json(400, {"error": f"this schedule cannot run: {exc}"})
+                    return
                 self._redirect(f"/sessions/{session_id}" if session_id else "/")
                 return
 

@@ -19,7 +19,7 @@ from .doctor import print_diagnostics
 from .engine import TownHallEngine
 from .models import DEFAULT_TURN_TIMEOUT_SECONDS, Participant, ScheduleSpec, SessionConfig, SessionEvent
 from .planning import EFFORTS, MODEL_ID, SPEAKERS, preview, print_preview, select_participants
-from .scheduler import TownHallScheduler
+from .scheduler import TownHallScheduler, check_schedule
 from .server import create_server, is_loopback_host
 from .store import TownHallStore, render_markdown
 from .workflow_demo import run_offline_demo
@@ -201,23 +201,30 @@ def _handle_schedule(args: argparse.Namespace, store: TownHallStore) -> int:
         for s in rows:
             st = "on " if s.enabled else "off"
             win = f" ({s.allowed_hours})" if s.allowed_hours else ""
-            print(f"{s.id}  [{st}]  every {s.interval_hours:g}h{win}  {s.name} — {s.topic[:60]}")
+            limits = f"{s.turn_timeout_seconds / 60:g} min per answer" + (
+                f", {s.max_duration_seconds / 60:g} min in all" if s.max_duration_seconds else "")
+            print(f"{s.id}  [{st}]  every {s.interval_hours:g}h{win}, {limits}  {s.name} — {s.topic[:60]}")
         return 0
 
     if args.sched_cmd == "add":
-        spec = ScheduleSpec(
-            id=uuid.uuid4().hex[:10],
-            name=args.name,
-            topic=args.topic,
-            participants=default_core_participants(),
-            mode=args.mode,
-            workspace=args.workspace,
-            guest_pool=list(DEFAULT_GUEST_POOL),
-            max_duration_seconds=args.max_seconds,
-            moderator_id=args.moderator,
-            interval_hours=args.hours,
-            allowed_hours=args.allowed_hours,
-        )
+        try:
+            spec = ScheduleSpec(
+                id=uuid.uuid4().hex[:10],
+                name=args.name,
+                topic=args.topic,
+                participants=default_core_participants(),
+                mode=args.mode,
+                workspace=args.workspace,
+                guest_pool=list(DEFAULT_GUEST_POOL),
+                max_duration_seconds=args.max_seconds,
+                moderator_id=args.moderator,
+                interval_hours=args.hours,
+                allowed_hours=args.allowed_hours,
+            )
+            check_schedule(spec)
+        except ValueError as exc:
+            print(f"Could not create the schedule: {exc}", file=sys.stderr)
+            return 2
         store.save_schedule(spec)
         print(f"Created schedule {spec.id}: {spec.name} (every {spec.interval_hours:g}h)")
         return 0

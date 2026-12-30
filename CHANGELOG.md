@@ -10,6 +10,12 @@
 - Keep only the last message of an OpenCode turn, as with the other CLIs, and send prompts to every CLI without changing line breaks on Windows.
 - Keep a disagreement that the moderator writes as text instead of a list. It was dropped.
 - Make `OpenAIHTTPAdapter` obey Stop and its time limit while the server is silent, and stop telling models without file access to read files.
+- Refuse a [council's approval](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage) when an answer is missing, the moderator's report cannot be read or the council did not see the cited evidence whole. Tell councils which evidence is unusable.
+- Mark a file that `FileEvidenceReader` cut at `max_bytes` as truncated, so it cannot support an approval. List evidence that did not fit by ID.
+- Refuse replies from leads and reviewers with two different JSON objects or two findings for one criterion, and evidence items that share an ID. The last or the first one won silently.
+- Send leads the whole objective, workflow state and handoff offer, with the mandate's limits. Anything past 8,000 characters was cut without telling them.
+- Look at each schedule again right before it runs. A tick no longer starts a review that was paused, deleted or already run while an earlier one was working, even from another process.
+- Refuse a schedule whose hours or limits could never run, accept `24:00` as an end time and show the time limits in both schedule lists.
 - Refuse an approval that cites [evidence the reviewer did not see whole](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage). Evidence items share the prompt fairly, and a result with no whole item is rejected without a model call. **Hosts must split evidence longer than about 19,000 characters.**
 - Show a lead the current plan when it amends it, and the goal and plan when leadership changes hands.
 - Count a scheduled review when it starts, so a restart does not repeat it and spend quota again. A schedule that cannot run is saved as a failed session and no longer blocks the others.

@@ -4,7 +4,7 @@ status: active
 priority: medium
 summary: Add on-demand debates between AI models to your own orchestrator or agent harness. Embed Town Hall in Python or run it from the command line.
 next: Prepare an offline adoption test from a repository link
-updated: 2026-12-30
+updated: 2026-12-31
 updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents, multi-agent]
@@ -100,6 +100,7 @@ links:
 - HU-05 is not a clean pass: objective A must be re-run (HU-17) from an interactive session, not a Huo-launched task. Huo orchestration writes are off again. OpenCode is off in orchestration (no sandbox credentials, Baton GN-128). See the [pilot report](docs/hu-05-pilot-report.md).
 
 ## Decisions
+- 2026-12-31 (claude-code): Debates have [no overall time limit](docs/architecture.md#long-debates) unless you set one, and ten minutes per answer. A silent provider can hold a round that long.
 - 2026-12-30 (claude-code): An approval needs evidence the reviewer saw whole, so hosts split long evidence ([journal](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)). Debate prompts follow [written rules](docs/architecture.md#what-each-model-is-told).
 - 2026-12-30 (codex): [Live rooms](docs/integrate.md#live-rooms) report prompt inclusion, reserve at most one extra turn per reviewer and restrict optional GitHub snapshots to the loopback UI with explicit sharing consent.
 - 2026-12-29 (codex): Publish only static, scripted examples on Pages. Tool detection and live reviews stay local. Explicit selections skip the guest vote by default ([guide](docs/integrate.md#before-a-live-review)).
@@ -107,12 +108,11 @@ links:
 - 2026-12-02 (claude-code): HU-07 admits colleague and reviewer turns only on prompt-only transports with host-supplied granted snapshots and provider signals; standalone `workflow-pilot` stops before calling a model ([journal](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage)).
 - 2026-12-01 (claude-code): RL-02 keeps the web UI login-free but loopback-only by default: a loopback server rejects non-loopback `Host` headers, and non-loopback binds or unisolated `run` workspaces print warnings ([release guide](docs/release.md#4-permissions-and-warnings)).
 - 2026-12-01 (codex): RL-01 stores registered work-folder snapshots and attempt results in SQLite and exposes a fixed copy worker ([journal](docs/orchestration-journal.md#rl-01-standalone-execution-backend)).
-- 2026-12-01 (claude-code): AI-03 pilot refuses non-`read_artifact` or out-of-grant plans before installation, never dispatches tasks, and ends with Stop; handoffs commit on colleague agreement only ([journal](docs/orchestration-journal.md#ai-03-read-only-pilot-with-two-model-families)).
 
 ## Log
+- 2026-12-31 (claude-code): Stopped [long debates](docs/architecture.md#long-debates) from being cut and fixed 20 problems found by a second review of debates, team reviews and schedules. Ruff and 436 tests pass. No model calls.
 - 2026-12-30 (claude-code): Showed leads and reviewers [what they judge](docs/orchestration-journal.md#hu-07-scoped-colleague-turns-and-usage), refused approvals on cut evidence and stopped scheduled reviews from repeating after a restart. No model calls.
 - 2026-12-30 (claude-code): Rewrote [what models are told](docs/architecture.md#what-each-model-is-told) in a debate, kept answers after a failed turn and fixed a Codex answer lost by the CLI reader. Compared both wordings with 14 model calls.
 - 2026-12-30 (claude-code): Rewrote the README and [Examples](https://marcobm1.github.io/townhall/#examples) in plain language. Verified 1006 browser checks, README links, Ruff and 345 tests. No model calls.
 - 2026-12-30 (claude-code): Marco chose the [seats icon](docs/room-design.md#icon). Rewrote How it works in plain language. Verified 766 browser checks, Ruff and 345 tests. No model calls.
 - 2026-12-30 (claude-code): Added [How it works](https://marcobm1.github.io/townhall/#how-it-works) and linkable demo pages. Verified 766 browser checks, Ruff and 344 tests. No model calls.
-- 2026-12-30 (claude-code): Added [provider marks](docs/room-design.md#provider-marks) and fixed the hidden conclusion, 320 px toolbar and report labels. Verified 286 layout and behavior checks, Ruff and 343 tests. No model calls.

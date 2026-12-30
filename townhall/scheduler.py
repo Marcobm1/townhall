@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 import threading
 import time
@@ -19,6 +20,30 @@ _HOURS_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$")
 OnScheduleFinished = Callable[[ScheduleSpec, SessionRecord], None]
 
 
+def _window(allowed_hours: str) -> tuple[int, int] | None:
+    """Start and end in minutes, or None when the text is not a valid window."""
+    m = _HOURS_RE.match(allowed_hours)
+    if not m:
+        return None
+    sh, sm, eh, em = (int(x) for x in m.groups())
+    start, end = sh * 60 + sm, eh * 60 + em
+    if sm > 59 or em > 59 or start >= 24 * 60 or end > 24 * 60:
+        return None
+    return start, end
+
+
+def check_schedule(schedule: ScheduleSpec) -> None:
+    """Refuse a new schedule that could never run.
+
+    Rows already stored are not checked when they load, so one bad row cannot hide the others.
+    """
+    if schedule.allowed_hours.strip() and _window(schedule.allowed_hours) is None:
+        raise ValueError(f"allowed hours must look like 09:00-21:00, not {schedule.allowed_hours!r}")
+    if not math.isfinite(schedule.interval_hours):
+        raise ValueError("the interval must be a number of hours")
+    schedule.to_session_config()
+
+
 def in_allowed_hours(allowed_hours: str, now_dt: dt.datetime | None = None) -> bool:
     """Check whether `now_dt` falls inside an optional `HH:MM-HH:MM` window.
 
@@ -28,16 +53,12 @@ def in_allowed_hours(allowed_hours: str, now_dt: dt.datetime | None = None) -> b
     spec = (allowed_hours or "").strip()
     if not spec:
         return True
-    m = _HOURS_RE.match(spec)
-    if not m:
+    window = _window(spec)
+    if window is None:
         return False
-    sh, sm, eh, em = (int(x) for x in m.groups())
-    if not (0 <= sh <= 23 and 0 <= sm <= 59 and 0 <= eh <= 23 and 0 <= em <= 59):
-        return False
+    start, end = window
     cur_dt = now_dt or dt.datetime.now()
     cur = cur_dt.hour * 60 + cur_dt.minute
-    start = sh * 60 + sm
-    end = eh * 60 + em
     if start == end:
         return True
     if start < end:
@@ -95,6 +116,11 @@ class TownHallScheduler:
         # Count the run before it starts. After a crash or an error, the next tick must not
         # repeat a review that may already have used quota.
         self.store.mark_schedule_run(schedule.id, run_ts, sid)
+        return self._run(schedule, sid, run_ts, cancel_event)
+
+    def _run(
+        self, schedule: ScheduleSpec, sid: str, run_ts: float, cancel_event: threading.Event | None,
+    ) -> SessionRecord:
         try:
             engine = TownHallEngine(self.adapter, on_event=self._on_event, checkpoints=self.store)
             record = engine.run(schedule.to_session_config(), session_id=sid, cancel_event=cancel_event)
@@ -125,14 +151,19 @@ class TownHallScheduler:
         if not self._run_lock.acquire(blocking=False):
             return []
         try:
-            ts = time.time() if now_ts is None else float(now_ts)
-            cur_dt = now_dt or dt.datetime.fromtimestamp(ts)
             ran: list[SessionRecord] = []
-            for sched in self.store.list_schedules():
+            for listed in self.store.list_schedules():
                 if cancel_event is not None and cancel_event.is_set():
                     break
-                if is_schedule_due(sched, now_ts=ts, now_dt=cur_dt):
-                    ran.append(self.run_schedule(sched, now_ts=ts, cancel_event=cancel_event))
+                # The schedule before this one may have run for an hour. Meanwhile somebody may have
+                # paused, changed or run this one, so read it again and use the current time.
+                sched = self.store.get_schedule(listed.id)
+                ts = time.time() if now_ts is None else float(now_ts)
+                if sched is None or not is_schedule_due(sched, now_ts=ts, now_dt=now_dt):
+                    continue
+                sid = uuid.uuid4().hex[:12]
+                if self.store.claim_schedule(sched, ts, sid):
+                    ran.append(self._run(sched, sid, ts, cancel_event))
             return ran
         finally:
             self._run_lock.release()
