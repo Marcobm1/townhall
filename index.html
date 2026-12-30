@@ -185,6 +185,9 @@ header { padding:var(--s6) 0 var(--s4); border-bottom:1px solid var(--line) }
 .brand { font:var(--title); letter-spacing:-.04em; gap:var(--s2) }
 .brand svg { width:32px; height:32px; color:var(--accent) }
 nav { gap:var(--s6) }
+nav a { white-space:nowrap }
+nav [aria-current=page] { color:var(--accent) }
+a.brand:hover { text-decoration:none }
 .hero { padding:var(--s8) 0 }
 h1 { font:var(--display); letter-spacing:-.052em }
 .hero p { color:var(--quiet); margin-top:var(--s2) }
@@ -382,9 +385,68 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
   .playing .panel > :not([hidden]) { animation:enter .22s ease-out }
   @keyframes enter { from {opacity:.85; transform:translateY(3px)} }
 }
+/* How it works explains each step next to what the reviewers said in the scripted example. */
+#how section { padding-bottom:var(--s12) }
+#how section > p { color:var(--quiet); margin-top:var(--s1); max-width:640px }
+#how h3 { font:var(--body); font-weight:600; letter-spacing:-.01em }
+#how ol,#how dl { margin:var(--s4) 0 0; padding:0; list-style:none }
+#how dd { margin:0 }
+#how .hero p { max-width:640px; font:var(--body) }
+.steps { counter-reset:step }
+.steps li { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:var(--s4) var(--s8);
+  padding:var(--s6); counter-increment:step }
+.steps li + li,.places > div + div { border-top:1px solid var(--line) }
+.steps h3:before { content:counter(step); color:var(--accent); margin-right:var(--s3); font-variant-numeric:tabular-nums }
+.steps h3 + p,.kinds p,.facts dd,.places dd { font:var(--copy); color:var(--quiet); margin-top:var(--s1) }
+.said { display:grid; gap:var(--s3); align-content:start; min-width:0 }
+.said > p { font:var(--title); letter-spacing:-.02em; text-wrap:balance }
+.said > div { display:flex; gap:var(--s3); align-items:flex-start }
+.said .mark { width:20px; height:20px }
+.said div p { font:var(--copy); color:var(--ink) }
+.said strong { display:block; font:var(--label) }
+.said .closing { background:var(--wash); border-radius:var(--r-card); padding:var(--s4) }
+.said .closing p + p { color:var(--quiet); margin-top:var(--s2) }
+.kinds { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s4); margin-top:var(--s4) }
+.kinds article { display:flex; flex-direction:column; padding:var(--s6) }
+.kinds h3 .badge { padding-block:0 }
+.kinds h3 { display:flex; align-items:center; gap:var(--s2); margin-top:var(--s4) }
+.kinds .fit { color:var(--ink); margin-top:var(--s3) }
+.kinds .fit strong { display:block; font:var(--meta); font-weight:600; color:var(--accent) }
+.kinds a { align-self:start; justify-self:start; color:var(--accent); margin-top:auto; padding-top:var(--s4) }
+.kinds a .icon,.places .icon { width:16px; height:16px }
+.sketch { width:100%; max-width:264px; height:auto; display:block; fill:none; stroke:var(--edge); stroke-width:1.5; stroke-linecap:round }
+.sketch text { font:var(--meta); fill:var(--quiet); stroke:none; text-anchor:middle }
+.sketch .dot { fill:var(--paper); stroke:var(--accent) }
+.sketch .end { fill:var(--accent); stroke:none }
+.sketch .on { fill:var(--wash); stroke:var(--accent) }
+.facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s6) var(--s8) }
+.facts dt,.places dt { font:var(--body); font-weight:600 }
+.facts button { color:var(--accent) }
+.places > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 var(--s6); align-items:center; padding:var(--s4) var(--s6) }
+.places dd:last-child { grid-area:1/2/3; margin:0 }
+.places dd:last-child > * { color:var(--accent) }
+@media(max-width:880px) {
+  .kinds { grid-template-columns:minmax(0,1fr) }
+  .kinds article { display:grid; grid-template-columns:200px minmax(0,1fr); gap:0 var(--s6); align-content:start }
+  .kinds .sketch { grid-row:1/5 }
+  .kinds h3 { margin-top:0 }
+  .kinds a { padding-top:var(--s3) }
+  .facts { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:600px) {
+  #how section { padding-bottom:var(--s8) }
+  .steps li,.kinds article,.facts { grid-template-columns:minmax(0,1fr) }
+  .steps li,.kinds article { padding:var(--s4) }
+  .kinds .sketch { grid-row:auto; max-width:232px; margin-bottom:var(--s3) }
+  .facts { gap:var(--s4) }
+  .places > div { grid-template-columns:minmax(0,1fr); padding:var(--s4) }
+  .places dd:last-child { grid-area:auto; margin-top:var(--s2) }
+}
+@media(max-width:460px) {
+  nav [aria-current=page] { display:none }
+}
 /* The room keeps one transcript and one composer across all three views. */
 .in-room header { border:0; padding:var(--s4) 0 }
-.in-room #plan { display:none }
 #room { border:1px solid var(--line); box-shadow:var(--lift); background:var(--paper); border-radius:var(--r-dialog); overflow:hidden }
 #roomTop,.rowControls,.roomTitle,.historyHeading,.speakerLine,.speakerHead,.hintLine,.entry,.tools,
 #views,.panelHead,.modelRow,.stripHead { display:flex; align-items:center; gap:var(--s2) }
@@ -628,6 +690,7 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
  .hintLine { flex-wrap:wrap }
 }
 @media(max-width:340px) {
+ .in-room .brand { font:var(--body); font-weight:600 }
  #lineup { gap:0 }
  #roomTop #panelToggle { padding-inline:var(--s1) }
  #roomTop .rowControls button { min-width:32px }
@@ -722,10 +785,11 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 </defs>
 </svg>
 <header>
- <div class="brand"><svg viewBox="0 0 38 38" fill="currentColor" aria-hidden="true"><path d="m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z"/><circle cx="19" cy="10" r="2" fill="white"/></svg>Town Hall</div>
+ <a class="brand" href="#forum"><svg viewBox="0 0 38 38" fill="currentColor" aria-hidden="true"><path d="m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z"/><circle cx="19" cy="10" r="2" fill="white"/></svg>Town Hall</a>
  <nav aria-label="Resources">
-  <button id="examples" class="text">Examples</button>
-  <button id="plan" class="text">Plan a run</button>
+  <a id="debate" class="text" href="#forum">Debate</a>
+  <a id="howLink" class="text" href="#how-it-works">How it works</a>
+  <a id="examples" class="text" href="#examples">Examples</a>
   <button id="integrate" class="text"><svg class="icon"><use href="#book"/></svg>Integrate</button>
   <a href="https://github.com/Marcobm1/townhall" target="_blank" rel="noopener noreferrer" aria-label="Town Hall on GitHub"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M8 21c-6 2-4-4-7-4m14 5v-4q0-1.6-1-2c3-.3 6-1.6 6-6 0-1.5-.5-2.6-1.5-3.6.1-.6.7-2-.1-4-1.5-.2-3.8 1.4-4.1 1.6a15 15 0 0 0-6 0C8 3.8 5.7 2.2 4.2 2.4c-.8 2-.2 3.4-.1 4C3.2 7.4 2.7 8.5 2.7 10c0 4.4 3 5.7 6.1 6q-1 .6-1 2v4"/></svg><span>GitHub ↗</span></a>
  </nav>
@@ -810,6 +874,93 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
  <label class="caption">Scenario<select id="chooseScenario"></select></label>
  <button class="primary" id="startReplay">Start debate</button>
 </dialog>
+<main id="how" hidden>
+ <div class="hero">
+  <h1>How Town Hall works</h1>
+  <p>You ask a question. Several AI models answer it separately, then question each other’s answers. One of them writes the conclusion, including anything they still disagree on.</p>
+ </div>
+ <section aria-labelledby="stepsTitle">
+  <h2 id="stepsTitle">A debate, step by step</h2>
+  <p>The example comes from the scripted demo.</p>
+  <ol class="steps box" id="steps">
+   <li><div><h3>You ask</h3><p>Write a question or paste a plan. Add a project folder or a GitHub repository if the models need to read the code.</p></div></li>
+   <li><div><h3>Each model answers alone</h3><p>Nobody can see the other answers yet, so the first reply doesn’t steer the rest.</p></div></li>
+   <li><div><h3>They question each other</h3><p>Every model reads the other answers, looks for problems and can change its mind. You choose up to three rounds, or none.</p></div></li>
+   <li><div><h3>A moderator writes the conclusion</h3><p>One of the models lists what they agree on, what is still open and what to do next. You make the decision.</p></div></li>
+  </ol>
+ </section>
+ <section aria-labelledby="modesTitle">
+  <h2 id="modesTitle">Choose how they talk</h2>
+  <p>The format changes who sees what, and when. The demo uses a council.</p>
+  <div class="kinds">
+   <article class="box" data-mode="council">
+    <svg class="sketch" viewBox="8 0 256 96" aria-hidden="true"><path d="M38 12L122 12"/><path d="M38 12L122 36"/><path d="M38 12L122 60"/><path d="M38 36L122 12"/><path d="M38 36L122 36"/><path d="M38 36L122 60"/><path d="M38 60L122 12"/><path d="M38 60L122 36"/><path d="M38 60L122 60"/><path d="M134 12L216 36"/><path d="M134 36L216 36"/><path d="M134 60L216 36"/><circle class="dot" cx="32" cy="12" r="6"/><circle class="dot" cx="32" cy="36" r="6"/><circle class="dot" cx="32" cy="60" r="6"/><circle class="dot" cx="128" cy="12" r="6"/><circle class="dot" cx="128" cy="36" r="6"/><circle class="dot" cx="128" cy="60" r="6"/><circle class="end" cx="224" cy="36" r="8"/><text x="32" y="88">Answers</text><text x="128" y="88">Critique</text><text x="218" y="88">Conclusion</text></svg>
+    <h3>Council <span class="badge">Default</span></h3>
+    <p>Everyone answers at once and critiques afterwards. Two models and one round take five calls.</p>
+    <p class="fit"><strong>Use it for</strong>Decisions, plans and code reviews where you want independent opinions.</p>
+   </article>
+   <article class="box" data-mode="open_floor">
+    <svg class="sketch" viewBox="24 0 256 96" aria-hidden="true"><path d="M32 36H224"/><path d="M32 30Q72 10 112 30"/><path d="M32 30Q92 0 152 30"/><path d="M72 30Q112 10 152 30"/><circle class="dot" cx="32" cy="36" r="6"/><circle class="dot" cx="72" cy="36" r="6"/><circle class="dot" cx="112" cy="36" r="6"/><circle class="dot" cx="152" cy="36" r="6"/><circle class="end" cx="224" cy="36" r="8"/><text x="92" y="88">Turn by turn</text><text x="218" y="88">Conclusion</text></svg>
+    <h3>Open floor</h3>
+    <p>They speak in turn, and each one reads everything said so far. Whoever starts can influence the rest.</p>
+    <p class="fit"><strong>Use it for</strong>Exploring an idea or building on it together.</p>
+   </article>
+   <article class="box" data-mode="schedule">
+    <svg class="sketch" viewBox="8 0 256 96" aria-hidden="true"><path stroke-dasharray="3 5" d="M32 36H224"/><circle class="on" cx="32" cy="36" r="22"/><circle class="end" cx="24" cy="41" r="3.5"/><circle class="end" cx="40" cy="41" r="3.5"/><circle class="end" cx="32" cy="28" r="3.5"/><circle class="on" cx="128" cy="36" r="22"/><circle class="end" cx="120" cy="41" r="3.5"/><circle class="end" cx="136" cy="41" r="3.5"/><circle class="end" cx="128" cy="28" r="3.5"/><circle class="on" cx="224" cy="36" r="22"/><circle class="end" cx="216" cy="41" r="3.5"/><circle class="end" cx="232" cy="41" r="3.5"/><circle class="end" cx="224" cy="28" r="3.5"/><text x="32" y="88">Week 1</text><text x="128" y="88">Week 2</text><text x="224" y="88">Week 3</text></svg>
+    <h3>Recurring review</h3>
+    <p>Repeats a council or an open floor on a schedule while Town Hall is running on your computer. You can’t step in.</p>
+    <p class="fit"><strong>Use it for</strong>Checking a project regularly for new risks or forgotten work.</p>
+   </article>
+  </div>
+ </section>
+ <section aria-labelledby="viewsTitle">
+  <h2 id="viewsTitle">Choose how you follow it</h2>
+  <p>Switch views at any time. The debate carries on and your draft stays where it was.</p>
+  <div class="kinds">
+   <article class="box">
+    <svg class="sketch" viewBox="12 0 256 92" aria-hidden="true"><circle class="dot" cx="20" cy="16" r="7"/><path d="M40 12h150M40 22h196"/><circle class="dot" cx="20" cy="46" r="7"/><path d="M40 42h196M40 52h110"/><circle class="on" cx="20" cy="76" r="7"/><path d="M40 72h170M40 82h204"/></svg>
+    <h3>Forum</h3>
+    <p>Every reply in order, like a group chat.</p>
+    <p class="fit"><strong>Use it for</strong>Following the argument from start to finish.</p>
+    <a href="#forum">Open Forum <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+   </article>
+   <article class="box">
+    <svg class="sketch" viewBox="4 0 256 92" aria-hidden="true"><rect class="dot" x="6" y="6" width="74" height="80" rx="8"/><path d="M18 40h50M18 52h42M18 64h30"/><circle class="end" cx="23" cy="22" r="5"/><rect class="on" x="91" y="6" width="74" height="80" rx="8"/><path d="M103 40h50M103 52h50M103 64h38"/><circle class="end" cx="108" cy="22" r="5"/><rect class="dot" x="176" y="6" width="74" height="80" rx="8"/><path d="M188 40h50M188 52h36M188 64h46"/><circle class="end" cx="193" cy="22" r="5"/></svg>
+    <h3>Studio</h3>
+    <p>The latest reply from each model, side by side.</p>
+    <p class="fit"><strong>Use it for</strong>Comparing positions and spotting where they differ.</p>
+    <a href="#studio">Open Studio <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+   </article>
+   <article class="box">
+    <svg class="sketch" viewBox="42 0 256 92" aria-hidden="true"><path class="dot" d="M44 58V30a22 22 0 0 1 44 0v28z"/><circle class="end" cx="66" cy="34" r="8"/><path class="on" d="M106 58V30a22 22 0 0 1 44 0v28z"/><circle class="end" cx="128" cy="34" r="8"/><path class="dot" d="M168 58V30a22 22 0 0 1 44 0v28z"/><circle class="end" cx="190" cy="34" r="8"/><path d="M56 74h144M82 86h92"/></svg>
+    <h3>Plaza</h3>
+    <p>A stage with one large caption. It follows whoever is speaking, or the model you pick.</p>
+    <p class="fit"><strong>Use it for</strong>Watching a live debate without reading the whole thread.</p>
+    <a href="#plaza">Open Plaza <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+   </article>
+  </div>
+ </section>
+ <section aria-labelledby="factsTitle">
+  <h2 id="factsTitle">What you control</h2>
+  <dl class="facts">
+   <div><dt>Step in</dt><dd>In the room, you can write to everyone during a debate. Each model gets your message on its next turn, and a receipt names the ones that received it.</dd></div>
+   <div><dt>Pick the models</dt><dd>Combine Codex, Claude, Gemini and OpenCode. Choose a version and a reasoning level for each one.</dd></div>
+   <div><dt>Check before you spend</dt><dd>A dry run counts the calls and checks which tools you have installed. It doesn’t call any model.</dd></div>
+   <div><dt>Share a repository</dt><dd>The models work from a temporary copy instead of your folder. The code they read can go to the providers you choose.</dd></div>
+   <div><dt>Invite a guest</dt><dd>Give the models a list of extra reviewers and they vote for one to join. It’s optional.</dd></div>
+   <div><dt>Know when something is missing</dt><dd>If a model doesn’t reply or a critique fails, the review is marked incomplete and gives no recommendation. <button class="text" id="seeGap">See an example</button></dd></div>
+  </dl>
+ </section>
+ <section aria-labelledby="placesTitle">
+  <h2 id="placesTitle">Where you can use it</h2>
+  <dl class="places box">
+   <div><dt>This demo</dt><dd>Scripted replies. Try the views and step in without an account.</dd><dd><a href="#forum">Open the debate <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a></dd></div>
+   <div><dt>On your computer</dt><dd>A live room with the model tools you already have. Sessions are saved locally and export to Markdown or JSON. The interface is in Spanish.</dd><dd><a href="https://github.com/Marcobm1/townhall#join-a-live-debate" target="_blank" rel="noopener noreferrer">Setup guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></dd></div>
+   <div><dt>In the terminal</dt><dd>Choose the models here and copy the command.</dd><dd><button class="text" id="plan">Plan a run <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></dd></div>
+   <div><dt>In your own app or agent</dt><dd>Call it from Python, or read a JSON result from any other language.</dd><dd><button class="text" id="integrateToo">Integrate <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></dd></div>
+  </dl>
+ </section>
+</main>
 <main id="lab" hidden>
  <div class="hero">
   <h1>Council playground</h1>
@@ -1834,7 +1985,7 @@ function openGuide(custom) {
 }
 $("own").oninput = draftQuestion;
 $("agent").onclick = () => openGuide(true);
-$("integrate").onclick = () => openGuide(false);
+$("integrate").onclick = $("integrateToo").onclick = () => openGuide(false);
 $("close").onclick = () => $("guide").close();
 function enableCopy(button, target) {
   const label = button.querySelector("span"), initial = label.textContent;
@@ -1914,7 +2065,7 @@ $("plan").onclick=()=>openPlan();
 $("closePlan").onclick=()=>$("planner").close();
 $("planner").onclose=()=>{
   if(location.hash.startsWith("#plan/")) {
-    try { window.history.replaceState(null,"","#"+document.body.dataset.view); } catch { /* Embedded preview. */ }
+    try { window.history.replaceState(null,"",pageHash()); } catch { /* Embedded preview. */ }
   }
   if(resumeAfterPlan)pauseReplay(false);
 };
@@ -1922,6 +2073,7 @@ choose("complete");
 // The static page never connects to a server. A running local session supplies its own data.
 const room = JSON.parse($("roomData").textContent);
 const mobile = matchMedia("(max-width:680px)");
+const siteTitle = document.title;
 const lang = (en, es) => room ? es : en;
 const people = new Map(), messages = new Map(), updates = new Map();
 const providers = {
@@ -1965,6 +2117,7 @@ document.addEventListener("keydown", e => {
 function showView(key) {
   const view=Object.hasOwn(views,key) ? key : "forum";
   document.body.dataset.view=view;
+  $("debate").href="#"+view;
   for(const button of $("views").children) button.setAttribute("aria-pressed",String(button.dataset.view===view));
   togglePanel(false);transcript(false);
   if(view==="forum") $("floor").insertBefore($("history"),$("composer"));
@@ -1982,12 +2135,7 @@ for(const [key,name] of Object.entries(views)) {
   };
   $("views").append(button);
 }
-window.addEventListener("hashchange",()=>{
-  if(!openLinkedPlan()) {
-    if($("planner").open)$("planner").close();
-    showView(location.hash.slice(1));
-  }
-});
+window.addEventListener("hashchange",route);
 function openLinkedPlan() {
   if(room || !location.hash.startsWith("#plan/"))return false;
   const id=location.hash.slice(6);
@@ -2252,6 +2400,7 @@ function eventFromServer({type,payload:p}) {
 function connect() {
   document.documentElement.lang="es";document.title="Town Hall · Debate";
   document.querySelector("nav").hidden=true;
+  document.querySelector(".brand").href="/";
   for (const id of ["pick","replay","hold","inspect","suggest","handOff"]) $(id).hidden=true;
   $("end").hidden=false;$("backHome").hidden=false;
   $("end").textContent="Cancelar";
@@ -2417,18 +2566,67 @@ function beginReplay(index,key,preview=false) {
   pauseReplay(false);
   if(preview && current) speak(current.id,current.words.splice(0,6).join(""));
 }
-function showLab(visible) {
-  $("room").hidden=$("roomFooter").hidden=visible;
-  $("lab").hidden=$("labFooter").hidden=!visible;
-  $("examples").textContent=visible?"Debate room":"Examples";
-  document.body.classList.toggle("in-room",!visible);
-  if (visible && !$("hold").hidden) pauseReplay(true);
-  if (!visible) stop();
+// Every page has its own link, so Back works. A live local session only has the room.
+const pages={room:["","Debate"],how:["#how-it-works","How it works"],lab:["#examples","Examples"]};
+let page="room", resumeRoom=false;
+function pageHash() { return pages[page][0] || "#"+document.body.dataset.view; }
+function showPage(name) {
+  if(name===page)return;
+  if(page==="room") {
+    resumeRoom=!$("hold").hidden&&!paused;
+    if(resumeRoom)pauseReplay(true);
+  }
+  stop();
+  page=name;
+  for(const key of Object.keys(pages))$(key).hidden=key!==name;
+  $("roomFooter").hidden=name!=="room";
+  $("labFooter").hidden=name==="room";
+  document.body.classList.toggle("in-room",name==="room");
+  document.title=name==="room"?siteTitle:pages[name][1]+" · Town Hall";
+  markPage();
+  window.scrollTo(0,0);
+  if(name==="room"&&resumeRoom)pauseReplay(false);
 }
-$("examples").onclick=()=>showLab($("lab").hidden);
+function markPage() {
+  for(const [key,id] of [["room","debate"],["how","howLink"],["lab","examples"]]) {
+    if(key===page)$(id).setAttribute("aria-current","page");
+    else $(id).removeAttribute("aria-current");
+  }
+}
+function visit(name) {
+  showPage(name);
+  try { window.history.pushState(null,"",pageHash()); } catch { /* Embedded preview. */ }
+}
+function route() {
+  if(openLinkedPlan())return;
+  if($("planner").open)$("planner").close();
+  const name=!room&&Object.keys(pages).find(key=>pages[key][0]&&pages[key][0]===location.hash)||"room";
+  if(name==="room")showView(location.hash.slice(1));
+  showPage(name);
+}
+function showSteps() {
+  // The example comes from the same engine output as the replay.
+  const {question,turns,results}=sessions[0], end=results.complete.conclusion;
+  const said=t=>{
+    const row=elements("div"), copy=elements("div");
+    copy.append(elements("strong",t.name),elements("p",t.text));
+    row.append(mark(t.id),copy);
+    return row;
+  };
+  const closing=said({id:end.moderator_id,name:end.moderator_name,text:end.conclusion});
+  closing.className="closing";
+  closing.lastChild.append(elements("p","Still open: "+end.disagreements[0]));
+  const parts=[[elements("p",question)],turns.filter(t=>t.phase==="independent").map(said),
+    turns.filter(t=>t.phase==="debate").map(said),[closing]];
+  [...$("steps").children].forEach((step,i)=>{
+    const box=elements("div","","said");
+    box.append(...parts[i]);step.append(box);
+  });
+}
+$("seeGap").onclick=()=>{ $("topicSelect").selectedIndex=0;choose("missing");visit("lab"); };
 $("inspect").onclick=()=>{
   $("topicSelect").selectedIndex=replayTopic;
-  choose(replayCase);showLab(true);display(3);
+  choose(replayCase);visit("lab");display(3);
 };
 $("askAgent").onclick=()=>openGuide(true);
 $("reviewRepo").onclick=()=>{if(!$("hold").hidden)pauseReplay(true);$("repoGuide").showModal();};
@@ -2490,9 +2688,10 @@ else {
   $("play").onclick=()=>{
     roster=original;
     for(const box of $("choices").querySelectorAll("input")) box.checked=roster.includes(box.value);
-    reviewRoster();showLab(false);beginReplay($("topicSelect").selectedIndex,scenario); };
+    reviewRoster();visit("room");beginReplay($("topicSelect").selectedIndex,scenario); };
+  showSteps();markPage();
   beginReplay(0,"complete",true);
-  openLinkedPlan();
+  route();
 }
 </script>
 </body>
