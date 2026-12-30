@@ -10,6 +10,7 @@ A moderator recommends a course of action and records any remaining
 disagreements. The full transcript shows who changed their mind and why.
 
 **[Try the council playground](https://marcobm1.github.io/townhall/)** ·
+[See how it works](https://marcobm1.github.io/townhall/#how-it-works) ·
 [Give your agent a task](#give-your-agent-a-task) ·
 [Integrate in Python or Node](docs/integrate.md)
 

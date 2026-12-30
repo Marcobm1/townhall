@@ -405,6 +405,24 @@ def test_provider_marks_resolve_and_guests_stay_neutral():
     assert not re.search(r"""(?:src|href)=["']https?://[^"']+\.(?:png|svg|ico|js|css)""", page)
 
 
+def test_how_it_works_covers_every_mode_and_view():
+    from typing import get_args
+
+    from townhall import server
+    from townhall.models import SessionMode
+
+    page = server._playground()
+    how = page.split('<main id="how"')[1].split("</main>")[0]
+    # A new mode or view needs an explanation, and a removed one must leave the page.
+    assert set(re.findall(r'data-mode="([^"]+)"', how)) == {*get_args(SessionMode), "schedule"}
+    views = set(re.findall(r"^const views = \{(.*)\};", page, re.M)[0].replace(" ", "").split(","))
+    names = {view.split(":")[0] for view in views if re.match(r"(forum|studio|plaza)\b", view)}
+    linked = set(re.findall(r'<a href="#([^"]+)">Open ', how))
+    assert linked == names == {"forum", "studio", "plaza"}
+    routes = names | {"how-it-works", "examples"}
+    assert set(re.findall(r'<a [^>]*href="#([^"]+)"', page)) <= routes
+
+
 def test_github_disabled_in_demo_and_outside_loopback(tmp_path, monkeypatch):
     monkeypatch.setattr(github, "repositories", lambda: pytest.fail("unexpected account lookup"))
     with serve(tmp_path, CallableAdapter(lambda _: "ok"), demo=True) as (_, _, post):
