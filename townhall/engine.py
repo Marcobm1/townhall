@@ -455,7 +455,7 @@ class TownHallEngine:
             )
         else:
             self._run_open_floor(
-                config, record, participants, effective_workspace, cancel, deadline, remaining, turn_timeout
+                config, record, participants, effective_workspace, cancel, deadline, turn_timeout
             )
 
         if cancel.is_set():
@@ -525,6 +525,7 @@ class TownHallEngine:
             peers = [t for pid, t in latest.items() if pid != participant.id]
             system, user = prompts.debate_prompts(
                 record.topic, participant, round_num, own.content if own else "", peers, config.language,
+                workspace,
             )
             requests.append(TurnRequest(
                 session_id=record.id, phase="debate", round_num=round_num, participant=participant,
@@ -694,7 +695,9 @@ class TownHallEngine:
             guest_candidates,
         )
 
-        # Phase 2: N parallel cross-critique rounds
+        # Phase 2: N parallel cross-critique rounds. A failed turn keeps that participant's
+        # last valid answer in the discussion instead of erasing it.
+        latest = {t.participant_id: t for t in latest_round if t.ok}
         for rnum in range(1, config.debate_rounds + 1):
             if cancel.is_set():
                 return
@@ -703,18 +706,18 @@ class TownHallEngine:
                 self._emit(record.id, "budget_reached", phase="debate", round_num=rnum)
                 return
             self._emit(record.id, "phase_started", phase="debate", round_num=rnum)
-            by_pid = {t.participant_id: t for t in latest_round}
             debate_reqs = []
             for p in active_participants:
-                own = by_pid.get(p.id)
-                peers = [t for t in latest_round if t.participant_id != p.id and t.ok]
+                own = latest.get(p.id)
+                peers = [t for pid, t in latest.items() if pid != p.id]
                 sys_p, usr_p = prompts.debate_prompts(
                     record.topic,
                     p,
                     rnum,
-                    own.content if own and own.ok else "",
+                    own.content if own else "",
                     peers,
                     config.language,
+                    effective_workspace,
                 )
                 debate_reqs.append(
                     TurnRequest(
@@ -730,8 +733,9 @@ class TownHallEngine:
                         cancel_event=cancel,
                     )
                 )
-            latest_round = self._run_parallel(debate_reqs)
-            record.turns.extend(latest_round)
+            replies = self._run_parallel(debate_reqs)
+            record.turns.extend(replies)
+            latest.update({t.participant_id: t for t in replies if t.ok})
 
     def _run_open_floor(
         self,
@@ -741,7 +745,6 @@ class TownHallEngine:
         effective_workspace: str,
         cancel: threading.Event,
         deadline: float,
-        remaining: Callable[[], float],
         turn_timeout: Callable[[], float],
     ) -> None:
         self._emit(record.id, "phase_started", phase="open_floor", round_num=1)
@@ -759,8 +762,10 @@ class TownHallEngine:
                 speaker,
                 idx + 1,
                 floor_history,
-                remaining(),
                 config.language,
+                total_turns=config.max_turns,
+                last_turn=idx + len(participants) >= config.max_turns,
+                workspace=effective_workspace,
             )
             res = self._run_one(
                 TurnRequest(

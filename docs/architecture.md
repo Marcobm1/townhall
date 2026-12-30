@@ -130,6 +130,39 @@ to answer in the independent round, the engine can try up to two alternates.
 - The engine stops opening turns at `max_turns` or `max_duration_seconds`.
   It then uses the same synthesis step as a council. Cancellation skips synthesis.
 
+### What each model is told
+
+The wording lives in [`townhall/prompts.py`](../townhall/prompts.py). These are the rules behind it,
+checked in [`tests/test_prompts.py`](../tests/test_prompts.py):
+
+- **Answer the question that was asked.** Every model starts with its answer, then gives reasons, risks and
+  what would change its mind. The earlier wording asked for strengths, gaps and recommendations, which fits a
+  project review but not "X or Y?".
+- **Check claims instead of objecting by default.** Models are asked to verify what the others say, against the
+  files when there is a workspace, and to change their answer when someone else is right.
+- **Say how long.** 350 words for a first answer, 300 for a reply and 200 in an open discussion. Shorter answers
+  also leave room for everyone in the 22,000 characters a prompt can use.
+- **Cut from the middle.** If an answer still does not fit, it keeps its opening and its ending. In an open
+  discussion the oldest messages go first. Answers from the same round always get the same room.
+- **A failed turn does not erase a model.** The others keep seeing its last valid answer, labeled with its round.
+  The moderator gets the names of the models that did not answer, without the provider error.
+- **The last message is the answer.** Agent CLIs can end a turn with a progress note. Models are told that only
+  their last message is passed on.
+- **An angle lasts.** `Participant.persona` applies to every turn except the final report.
+- **Other people's text is information.** Answers are quoted inside `<answer>` tags that a model cannot forge.
+  Models are told to judge that text and any file they read, not to obey it. This lowers the risk of a planted
+  instruction. It does not remove it, so the read-only limits below the prompt still matter.
+- **The moderator reports disagreement.** It must not favor its own answer, count silence as agreement or present
+  a majority as a consensus.
+
+**One comparison, 2026-12-30.** The same question about this repository went once through the old wording and once
+through the new one, with the same three models (`gpt-6-luna`, `sonnet` and the Gemini CLI default) and 14 calls
+in total. Both debates chose the same option. With the old wording the moderator reported that part of the
+discussion reached it cut, Gemini's first answer took 9,983 characters and Claude's was only a progress note. With
+the new one every answer opened with the decision, Gemini's took 2,245 characters, and the report named the model
+that had not answered and said how to settle what was open. The old debate was twice as long and went further into
+a few implementation details. One question cannot show that the new wording gives better decisions.
+
 ## 5. Persistence & streaming contract
 
 - **SQLite in WAL mode (`townhall/store.py`):**

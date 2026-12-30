@@ -333,9 +333,9 @@ out_dir = Path({str(markers_dir)!r})
 if mode == "gemini":
     Path("rogue_gemini_edit.txt").write_text("oops", encoding="utf-8")
 
-if "vote for ONE complementary guest model" in prompt or "Allowed guest models" in prompt:
+if "Models you can vote for" in prompt:
     out = json.dumps({{"primary": "opencode-go/qwen4-max", "reason": "great second opinion"}})
-elif "Return the closing JSON report." in prompt:
+elif "Now write the JSON report." in prompt:
     out = json.dumps({{
         "summary": "All four CLI adapters ran in an isolated worktree.",
         "conclusion": "Everything works cleanly and safely.",
@@ -457,3 +457,35 @@ def test_cli_adapter_kills_subprocess_promptly_on_cancel(tmp_path):
     assert not res.ok
     assert res.error == "Cancelled"
     assert elapsed < 4.0
+
+
+@pytest.mark.parametrize("live", [False, True])
+def test_an_answer_survives_a_helper_process_that_outlives_the_cli(tmp_path, live):
+    fake = _write_fake_cli(tmp_path, "lingering", """
+import subprocess, sys
+sys.stdin.read()
+print("First line\\nSecond line", flush=True)
+subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3)"], stderr=subprocess.DEVNULL)
+""")
+    heard = []
+    request = TurnRequest("s", "independent", 1, Participant("codex", "Codex", "codex", ""), "sys", "user",
+                          timeout_seconds=30, on_text=heard.append if live else None)
+    result = CodexCLIAdapter(binary=fake).run_turn(request)
+    assert result.content == "First line\nSecond line" and not result.error
+    assert bool(heard) is live
+
+
+def test_an_empty_codex_answer_is_reported_as_an_error(tmp_path):
+    fake = _write_fake_cli(tmp_path, "silent", "import sys; sys.stdin.read()")
+    request = TurnRequest("s", "independent", 1, Participant("codex", "Codex", "codex", ""), "sys", "user")
+    assert "no answer" in CodexCLIAdapter(binary=fake).run_turn(request).error
+
+
+def test_claude_debates_without_the_private_notes_of_the_user(tmp_path):
+    fake = _write_fake_cli(tmp_path, "notes", """
+import json, os, sys
+sys.stdin.read()
+print(json.dumps({"result": "disabled=" + os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "")}))
+""")
+    request = TurnRequest("s", "independent", 1, Participant("claude", "Claude", "claude-code", ""), "sys", "user")
+    assert ClaudeCLIAdapter(binary=fake).run_turn(request).content == "disabled=1"

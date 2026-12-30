@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Rewrite [what each model is told](docs/architecture.md#what-each-model-is-told) in a debate. Models answer the question first, check each other's claims and keep to a length. The moderator reports disagreement instead of looking for a consensus.
+- Keep a model's last valid answer in the discussion when one of its replies fails, and tell the moderator who did not answer.
+- Keep a CLI answer that was already complete when a helper process outlives the CLI. It was recorded as empty. An empty Codex answer is now an error.
+- Leave Claude Code's private project notes out of debates, because every answer is shown to models from other providers.
+- Shorten long answers from the middle, so the moderator still gets how they end. Long open discussions stay within the prompt limit.
+- Apply `Participant.persona` to every turn except the final report, and accept languages other than English and Spanish in `SessionConfig.language`.
 - Rewrite the README and the **Examples** page in plain language. The README now opens with a debate and separates what to try in the demo from what a live run needs.
 - Replace the columned building with a new icon, three seats facing a table, in the demo, local pages and favicon.
 - Explain each step, discussion mode and view in [How it works](https://marcobm1.github.io/townhall/#how-it-works). Demo pages have their own links, so Back works, and a paused replay resumes when you return to it.
