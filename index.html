@@ -12,24 +12,26 @@
 :root {
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px;
   --r-control:8px; --r-card:12px; --r-dialog:16px;
-  --shadow:0 8px 32px #1129211f,0 2px 8px #1129210d;
-  --type:'Segoe UI',system-ui,sans-serif; --serif:Georgia,'Times New Roman',serif;
+  --shadow:0 16px 48px #0e162a29,0 4px 12px #0e162a14;
+  --lift:0 1px 2px #0e162a0a;
+  --type:'Segoe UI',system-ui,sans-serif;
   --mono:ui-monospace,Consolas,monospace;
   --meta:400 12px/16px var(--type); --label:600 14px/20px var(--type);
   --copy:400 14px/20px var(--type);
   --body:400 16px/24px var(--type); --title:600 20px/28px var(--type);
-  --heading:600 24px/32px var(--type); --display:400 32px/40px var(--serif);
-  --canvas:#f4f4ef; --paper:#fffefa; --soft:#f4f5ef; --line:#dce1d8; --edge:#919f97;
-  --ink:#192d28; --quiet:#536760; --accent:#11644e; --deep:#0a4b39; --wash:#e3f2e9;
-  --action:#11644e; --on-action:white; --hover:#0a4b39; --focus:#2876bd;
-  --good:var(--accent); --mint:var(--wash); --amber:#894210; --wheat:#fff0d6; --bad:#ac3629;
+  --heading:600 24px/32px var(--type); --display:600 28px/36px var(--type);
+  --canvas:#f4f6fb; --paper:#fff; --soft:#f7f8fc; --line:#e1e5ef; --edge:#b5bed0;
+  --ink:#151d32; --quiet:#58647b; --accent:#3653cc; --deep:#233eaa; --wash:#edf1ff;
+  --action:#395ae2; --on-action:#fff; --hover:#2849cd; --focus:#456deb; --track:#8792a8;
+  --amber:#874615; --wheat:#fff4db; --bad:#bc3047; --highlight:#f1f4fd;
   color-scheme:light;
 }
 @media(prefers-color-scheme:dark) {
-  :root { --canvas:#101816; --paper:#192320; --soft:#202f2b; --line:#35453f; --edge:#738780;
-    --ink:#f3f5ef; --quiet:#b0c1ba; --accent:#8bdfb8; --deep:#c6ffe1; --wash:#244238;
-    --action:#8bdfb8; --on-action:#10271f; --hover:#b0f3d4; --focus:#83bdff;
-    --wheat:#473322; --amber:#ffce96; --bad:#ffa69e; color-scheme:dark }
+  :root { --canvas:#101113; --paper:#1b1c20; --soft:#16171b; --line:#303238; --edge:#474b54;
+    --ink:#f1f2f5; --quiet:#a9adb9; --accent:#9ebcff; --deep:#d7e3ff; --wash:#242f49;
+    --action:#3665e6; --hover:#4169dd; --focus:#99baff; --track:#565c6a; --highlight:#222939;
+    --wheat:#392c22; --amber:#ffc788; --bad:#ff9eae;
+    --shadow:0 16px 48px #0006,0 4px 12px #0003; --lift:0 1px 2px #0002; color-scheme:dark }
 }
 * { box-sizing:border-box }
 body { margin:0; color:var(--ink); background:var(--canvas); font:var(--body); -webkit-font-smoothing:antialiased }
@@ -38,15 +40,123 @@ button,a,select,label,summary { cursor:pointer; touch-action:manipulation }
 input[type=checkbox],input[type=radio] { flex:none; margin:0; width:16px; height:16px; accent-color:var(--action) }
 :focus-visible { outline:2px solid var(--focus); outline-offset:2px }
 [hidden] { display:none !important }
-button:disabled { opacity:.55; cursor:default }
+button:disabled,select:disabled,input:disabled { cursor:not-allowed }
+button:disabled { opacity:.55 }
+button.primary:disabled { background:var(--line); color:var(--quiet); box-shadow:none; opacity:1 }
+input[type=checkbox].toggle {
+  appearance:none; width:36px; height:20px; border:none; border-radius:12px; background:var(--track);
+  position:relative; cursor:pointer; vertical-align:middle; box-shadow:inset 0 0 0 1px #0000000a
+}
+.toggle:before { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px;
+  border-radius:50%; background:#fff; box-shadow:0 1px 3px #0003 }
+input[type=checkbox].toggle:checked { background:var(--action) }
+.toggle:checked:before { transform:translateX(16px) }
+input[type=checkbox].toggle:disabled { cursor:not-allowed; opacity:.5 }
+@media(prefers-reduced-motion:no-preference) {
+  .toggle:before { transition:transform 150ms ease }
+  button,.toggle,.outline,.modelRow,.person,select { transition:background-color 150ms,border-color 150ms,color 150ms }
+}
+@media(forced-colors:active) {
+  input[type=checkbox].toggle { appearance:auto; width:20px; box-shadow:none }
+  .toggle:before { display:none }
+}
+.selectField { position:relative; display:block; min-width:0 }
+.selectField:after { content:""; position:absolute; right:var(--s4); top:50%; width:6px; height:6px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; color:var(--quiet);
+  pointer-events:none; transform:translateY(-70%) rotate(45deg) }
+.selectField select {
+  width:100%; min-width:0; height:40px; padding:0 var(--s3); font:var(--copy); border:1px solid var(--edge);
+  border-radius:var(--r-control); color:var(--ink); background:var(--paper); text-overflow:ellipsis }
+.selectField select { appearance:none; padding-right:var(--s8) }
+.selectField select:hover:enabled { border-color:var(--accent) }
+.selectField select:disabled { color:var(--quiet); background:var(--soft); border-color:var(--line); opacity:.7 }
+.selectField:has(:disabled):after { opacity:.5 }
 button:active:not(:disabled) { transform:translateY(1px) }
 .icon,.mark { width:20px; height:20px; stroke:currentColor; stroke-width:1.75; stroke-linecap:round;
   stroke-linejoin:round; fill:none; flex:none }
 .mark { box-sizing:content-box; padding:var(--s2); border-radius:var(--r-card) }
-.codex { color:#11644e; background:#d8f3e7 }
-.claude { color:#ae431e; background:#ffdfcd }
-.gemini { color:#4455bb; background:#e5e9ff }
-.opencode { color:#785212; background:#ffedb9 }
+.mark.codex,.mini.codex { color:#2456b8; background:#e4eeff }
+.mark.claude,.mini.claude { color:#b44824; background:#ffeadf }
+.mark.gemini,.mini.gemini { color:#6b46bf; background:#f0e9ff }
+.mark.opencode,.mini.opencode { color:#885111; background:#fff1cd }
+@media(prefers-color-scheme:dark) {
+  .mark.codex,.mini.codex { color:#93bbff; background:#1e3558 }
+  .mark.claude,.mini.claude { color:#ffa37c; background:#482b26 }
+  .mark.gemini,.mini.gemini { color:#bf9fff; background:#352b51 }
+  .mark.opencode,.mini.opencode { color:#f8c56d; background:#403222 }
+}
+.modelPicker { min-width:0; display:grid; grid-template-columns:196px minmax(0,1fr) 156px; align-items:stretch;
+  border:1px solid var(--line); border-radius:var(--r-card); background:var(--paper); overflow:hidden }
+.modelPicker > div { min-width:0; padding:var(--s2); display:flex; flex-direction:column; gap:var(--s1) }
+.modelPicker > div + div { border-left:1px solid var(--line) }
+.modelPicker .columnTitle,.modelPicker .searchBar { display:flex; align-items:center; gap:var(--s2);
+  margin:0 var(--s2) var(--s1); height:36px; border-bottom:1px solid var(--line);
+  font:var(--copy); color:var(--quiet) }
+.modelPicker .searchBar:focus-within { border-color:var(--focus); color:var(--ink) }
+.modelPicker .searchBar input { min-width:0; width:100%; border:0; font:var(--copy); color:var(--ink);
+  padding:0; height:32px; border-radius:0; background:none; outline:none }
+.modelPicker .searchBar input::placeholder { color:var(--quiet) }
+.modelPicker .icon { width:16px; height:16px }
+.modelPicker .mini { width:18px; height:18px; background:none }
+.modelPicker .provider { display:flex; align-items:center; gap:var(--s1); padding-right:var(--s2);
+  border-radius:var(--r-control) }
+.modelPicker button { display:flex; align-items:center; justify-content:flex-start; gap:var(--s2);
+  text-align:left; color:var(--ink); background:transparent; min-width:0; min-height:36px;
+  padding:var(--s2); border:0; border-radius:var(--r-control); font:var(--copy); cursor:pointer }
+.modelPicker button:focus-visible { outline-offset:-2px }
+.modelPicker .providerTab { padding-right:0; flex:1; min-height:52px }
+.providerTab > span,.providerTab small { display:block; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.providerTab strong { font:var(--label) }
+.providerTab small,.modelPicker .manual input[aria-invalid=true] { border-color:var(--bad) }
+.modelPicker p,.catalogHint { color:var(--quiet); font:var(--meta) }
+.modelPicker input.toggle { width:32px; height:18px }
+.modelPicker .toggle:before { width:14px; height:14px }
+.modelPicker .toggle:checked:before { transform:translateX(14px) }
+.modelPicker .provider:has(.toggle:not(:checked)) .providerTab { color:var(--quiet) }
+.modelPicker .provider:hover,.modelPicker button:hover:enabled { background:var(--soft) }
+.modelPicker .providerTab:hover:enabled { background:transparent }
+.modelPicker .provider:has([aria-pressed=true]) { background:var(--wash); box-shadow:inset 2px 0 var(--action) }
+.modelPicker .modelOptions,.modelPicker .levelOptions { overflow:auto; max-height:272px; scrollbar-width:thin }
+.modelPicker .pickOption { width:100%; overflow-wrap:anywhere; line-height:20px }
+.modelPicker .levelOptions .pickOption { min-height:32px; padding-block:var(--s1) }
+.pickOption .icon:last-child { margin-left:auto; color:var(--accent); stroke-width:2.2 }
+.pickOption[aria-pressed=false] .icon:last-child { visibility:hidden }
+.modelPicker .pickOption[aria-pressed=true] { color:var(--accent); background:var(--highlight); font-weight:600 }
+.modelPicker .customButton,.modelPicker .catalogButton { font:var(--label); color:var(--accent) }
+.modelPicker .customButton { margin-top:auto }
+.modelPicker .manual input[type=text] { padding:var(--s2); font:var(--copy); width:100%; min-width:0;
+  background:var(--soft); color:var(--ink); border:1px solid var(--edge); border-radius:var(--r-control) }
+.modelPicker p,.catalogHint { padding:var(--s2); margin:0 }
+@media(max-width:680px) {
+  .modelPicker { grid-template-columns:minmax(0,1fr) 128px }
+  .modelPicker .providerList { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+    border-bottom:1px solid var(--line); gap:var(--s1); padding:var(--s1) }
+  .providerList .columnTitle { display:none }
+  .modelPicker .provider { flex-direction:column; padding:var(--s1) 0 var(--s2); gap:var(--s2) }
+  .modelPicker .providerTab { font:var(--meta); flex-direction:column; justify-content:center;
+    padding:var(--s1) 0 0; gap:var(--s1); min-height:40px; width:100% }
+  .providerTab strong { font:var(--meta); font-weight:600 }
+  .providerTab small { display:none }
+  .modelPicker .provider:has([aria-pressed=true]) { box-shadow:inset 0 2px var(--action) }
+  .modelPicker .modelList { border:0 }
+  .modelPicker > div { padding:var(--s1) }
+  .modelPicker .pickOption { font-size:12px; line-height:16px; padding:var(--s2); gap:var(--s1) }
+  .modelPicker .modelOptions,.modelPicker .levelOptions { max-height:216px }
+  .modelPicker .manual input[type=text] { font:var(--body) }
+}
+@media(max-width:460px) {
+  .modelPicker { grid-template-columns:minmax(0,1fr) 108px }
+  .modelPicker .pickOption .mini { display:none }
+  .modelPicker .columnTitle,.modelPicker .searchBar input,.modelPicker .customButton,.modelPicker .catalogButton { font:var(--meta) }
+  .modelPicker .searchBar { margin-inline:var(--s1); gap:var(--s1) }
+  .modelPicker .pickOption { padding-inline:var(--s1) }
+  .modelPicker .pickOption .icon { width:12px; height:12px }
+}
+@media(max-width:360px) {
+  .modelPicker { grid-template-columns:minmax(0,1fr) 96px }
+  .modelPicker .searchBar svg { display:none }
+  .providerTab strong { letter-spacing:-.04em }
+}
 /* End tokens */
 body.standalone { padding-inline:var(--s8) }
 main,header,footer { max-width:1160px; margin:auto }
@@ -58,7 +168,7 @@ a:hover,.text:hover { text-decoration:underline; text-underline-offset:4px }
 header,nav,.brand,footer,.row,.foot,.top,.legend { display:flex; align-items:center }
 header,footer,.row,.foot,.top { justify-content:space-between; gap:var(--s3) }
 header { padding:var(--s6) 0 var(--s4); border-bottom:1px solid var(--line) }
-.brand { font:var(--heading); letter-spacing:-1.1px; gap:var(--s2) }
+.brand { font:var(--title); letter-spacing:-.04em; gap:var(--s2) }
 .brand svg { width:32px; height:32px; color:var(--accent) }
 nav { gap:var(--s6) }
 .hero { padding:var(--s8) 0 }
@@ -83,16 +193,18 @@ fieldset { display:grid; gap:var(--s2) }
 .option small { display:block; color:var(--quiet); margin-top:var(--s1); font:var(--meta) }
 .option:has(:checked) { border-color:var(--action); background:var(--wash); color:var(--deep) }
 .option:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:2px }
-.primary,.outline { font-size:14px; min-height:40px; padding:var(--s2) var(--s4); border-radius:var(--r-control) }
+.primary,.outline { font:var(--label); min-height:40px; box-shadow:var(--lift); padding:var(--s2) var(--s4); border-radius:var(--r-control) }
 .primary { background:var(--action); color:var(--on-action) }
 .primary:hover:not(:disabled) { background:var(--hover) }
 .outline { background:var(--paper); border:1px solid var(--line) }
+.outline:hover:not(:disabled) { background:var(--highlight); border-color:var(--edge); text-decoration:none }
+a.primary:hover { text-decoration:none }
 #play { min-height:40px; width:100% }
 #play .icon { width:16px; fill:currentColor }
 .outcome { display:flex; flex-direction:column; align-self:stretch }
 .top { padding:var(--s6) var(--s6) 0; gap:var(--s2) }
 .badge { display:inline-flex; flex:none; gap:var(--s1); align-items:center; border-radius:var(--r-control); padding:var(--s1) var(--s2);
-  color:var(--good); background:var(--mint); font-weight:600; font-size:12px }
+  color:var(--accent); background:var(--wash); font-weight:600; font-size:12px }
 .badge.warn { background:var(--wheat); color:var(--amber) }
 .badge .icon { height:16px; width:16px }
 .eyebrow { color:var(--quiet); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.12em }
@@ -127,23 +239,64 @@ pre { font:14px/20px var(--mono); background:var(--soft); border-radius:var(--r-
   text-wrap:wrap; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; max-height:320px; margin:var(--s2) 0 var(--s3) }
 #jsonView .row { padding:var(--s2) 0 var(--s1); flex-wrap:wrap }
 dialog { width:min(520px,93%); color:var(--ink); padding:var(--s6); max-height:90%; margin:auto }
-dialog::backdrop { background:#11292166 }
+dialog::backdrop { background:#070c1e85; backdrop-filter:blur(4px) }
 dialog h2 { font-size:24px }
 dialog p { color:var(--quiet); font:var(--copy); margin:var(--s3) 0 }
 dialog textarea { font:var(--body); cursor:text; width:100%; border:1px solid var(--edge);
   padding:var(--s3); border-radius:var(--r-control); resize:vertical; background:var(--soft); margin-bottom:var(--s3) }
 dialog .row { flex-wrap:wrap }
 dialog button[aria-label="Close"] { width:40px; height:40px; border-radius:var(--r-control) }
-#seats { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:var(--s2) var(--s4) }
-#seats label { display:flex; align-items:center; font-size:14px; gap:var(--s2) }
-#seats input[type=text] { min-width:0; color:inherit; font:var(--copy); border:1px solid var(--edge);
-  border-radius:var(--r-control); padding:var(--s2) var(--s2); background:var(--paper) }
-#seats input:disabled { background:var(--soft); opacity:.65 }
-#planner .options { display:grid; grid-template-columns:1fr 1fr; gap:var(--s3); margin:var(--s4) 0 }
-#planner select { margin-top:var(--s1); appearance:auto; padding-right:var(--s1); height:36px }
-#planTotal { display:block; font:var(--copy); padding:var(--s3); background:var(--wash); color:var(--deep); border-radius:var(--r-control) }
+dialog button[aria-label="Close"]:hover { background:var(--soft) }
+#planner { width:min(712px,calc(100% - var(--s6))); max-height:calc(100dvh - var(--s8)); padding:0 }
+#planner[open] { display:flex; flex-direction:column; overflow:hidden }
+.planHeader,.planFooter,.planName,.reviewer label,#planTotal,.planLinks { display:flex; align-items:center; gap:var(--s3) }
+.planHeader,.planFooter { padding:var(--s4) var(--s6); justify-content:space-between; flex:none }
+.planHeader { border-bottom:1px solid var(--line) }
+.planHeader h2 { font:var(--title); letter-spacing:-.03em }
+.planName > .icon { width:20px; height:20px; color:var(--accent) }
+#closePlan { background:var(--soft); border:1px solid var(--line); color:var(--quiet); width:36px; height:36px }
+#closePlan:hover { color:var(--ink); border-color:var(--edge) }
+.planBody { min-height:0; overflow:auto; overscroll-behavior:contain; padding:var(--s4) var(--s6) var(--s6) }
+.planBody > p { margin:0 0 var(--s4) }
+.planBody .dryHint { margin:var(--s3) 0 0; font:var(--meta) }
+#planner .options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s4); margin:var(--s4) 0 }
+#planner .caption { margin:0 0 var(--s2); color:var(--quiet); font:var(--meta); font-weight:600 }
+#rounds { display:flex; gap:var(--s1); padding:var(--s1); background:var(--soft); border-radius:var(--r-control) }
+#rounds label { flex:1; position:relative; font:var(--label); color:var(--quiet); text-align:center;
+  padding:0; line-height:32px; border-radius:var(--s1); font-variant-numeric:tabular-nums }
+#rounds input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer }
+#rounds label:hover { background:var(--highlight) }
+#rounds label:has(:checked) { color:var(--accent); background:var(--paper); box-shadow:inset 0 0 0 1px var(--line),var(--lift) }
+#rounds label:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:2px }
+#planTotal { font:var(--copy); padding:var(--s3) var(--s4); background:var(--wash); color:var(--deep);
+  border-radius:var(--r-control); gap:var(--s2); flex-wrap:wrap }
+#planTotal strong { font:var(--label) }
+#planTotal span { margin-left:auto; font:var(--meta) }
 #planTotal.invalid { color:var(--amber); background:var(--wheat) }
-#command { max-height:160px }
+.planLinks { margin-top:var(--s3); flex-wrap:wrap; gap:var(--s2) var(--s4) }
+.planLinks summary { cursor:pointer; font:var(--meta); font-weight:600; color:var(--quiet); padding-block:var(--s1) }
+.planLinks summary:hover { color:var(--accent) }
+.planLinks details[open] { width:100% }
+.planLinks details > :last-child { margin-bottom:0 }
+#command { font-size:12px; line-height:20px; overflow-wrap:anywhere; max-height:160px }
+.planFooter { border-top:1px solid var(--line); background:var(--soft) }
+.planFooter .outline { color:var(--ink); gap:var(--s2) }
+.planFooter .icon { width:16px; height:16px }
+#copyCommand { min-width:168px }
+#planner .planFooter button,#planner .planFooter a { min-height:44px }
+@media(max-width:540px) {
+  .planHeader,.planFooter { padding:var(--s3) var(--s4); gap:var(--s2) }
+  .planBody { padding:var(--s3) }
+  #planner .options { gap:var(--s2) }
+  #planTotal { align-items:start; flex-direction:column; gap:var(--s1) }
+  #planTotal span { margin:0 }
+  #copyCommand { min-width:0; flex:1 }
+  .planFooter .outline,#copyCommand { padding-inline:var(--s2); font-size:12px }
+}
+@media(max-width:360px) {
+ .planFooter .outline .icon { display:none }
+ #planner .options { grid-template-columns:100% }
+}
 @media(max-width:980px){
   .workspace { grid-template-columns:245px minmax(0,1fr); gap:var(--s3) }
   .controls { padding:var(--s4) }
@@ -211,7 +364,7 @@ dialog button[aria-label="Close"] { width:40px; height:40px; border-radius:var(-
 /* The room keeps one transcript and one composer across all three views. */
 .in-room header { border:0; padding:var(--s4) 0 }
 .in-room #plan { display:none }
-#room { border:1px solid var(--line); background:var(--paper); border-radius:var(--r-dialog); overflow:hidden }
+#room { border:1px solid var(--line); box-shadow:var(--lift); background:var(--paper); border-radius:var(--r-dialog); overflow:hidden }
 #roomTop,.rowControls,.roomTitle,.historyHeading,.speakerLine,.speakerHead,.hintLine,.entry,.tools,
 #views,.panelHead,.modelRow,.stripHead { display:flex; align-items:center; gap:var(--s2) }
 #roomTop,.hintLine,.historyHeading { justify-content:space-between }
@@ -225,7 +378,9 @@ dialog button[aria-label="Close"] { width:40px; height:40px; border-radius:var(-
 #views { padding:var(--s1); gap:var(--s1); background:var(--soft); border-radius:var(--r-card) }
 #roomTop #views button { min-height:36px; padding:var(--s2) var(--s3); color:var(--quiet) }
 #roomTop #views button:is(:hover,[aria-pressed=true]) { color:var(--ink); background:var(--paper) }
-#roomTop #views button[aria-pressed=true] { color:var(--accent); box-shadow:inset 0 0 0 1px var(--line) }
+#roomTop #views button[aria-pressed=true] { color:var(--accent); box-shadow:inset 0 0 0 1px var(--line),var(--lift) }
+#roomTop .rowControls button { color:var(--quiet) }
+#roomTop .rowControls button:hover { color:var(--ink) }
 #roomTop #historyToggle[aria-expanded=true] { color:var(--accent); background:var(--wash) }
 #sessionFlag { display:inline-flex; align-items:center; gap:var(--s2); padding:var(--s1) var(--s2);
   color:var(--accent); font:var(--meta); font-weight:600; background:var(--wash); border-radius:var(--r-control) }
@@ -235,20 +390,33 @@ dialog button[aria-label="Close"] { width:40px; height:40px; border-radius:var(-
   height:clamp(600px,calc(100dvh - 208px),896px); position:relative }
 #modelPanel { display:flex; flex-direction:column; gap:var(--s4); background:var(--soft); overflow:auto;
   padding:var(--s6) var(--s4); border-right:1px solid var(--line) }
-#modelHeading { font:var(--title); letter-spacing:-.02em }
-#modelCount { font:var(--meta); color:var(--quiet); margin-left:auto; font-variant-numeric:tabular-nums }
+#modelHeading { font:var(--body); font-weight:600; letter-spacing:-.02em }
+#modelCount { font:var(--meta); color:var(--quiet); margin-left:auto; font-variant-numeric:tabular-nums;
+  background:var(--paper); border:1px solid var(--line); padding:var(--s1) var(--s2); border-radius:var(--r-control) }
 #choices { display:grid; gap:var(--s2) }
 .modelRow { padding:var(--s3); border:1px solid transparent; border-radius:var(--r-card); min-width:0 }
-label.modelRow:hover { border-color:var(--edge) }
+label.modelRow:hover { background:var(--highlight) }
 .modelRow:has(:checked),div.modelRow { background:var(--paper); border-color:var(--line) }
-.modelRow:has(:focus-visible) { outline:2px solid var(--focus) }
+.modelRow[data-state=speaking]:has(:checked),div.modelRow[data-state=speaking] {
+  border-color:color-mix(in srgb,var(--accent) 45%,var(--line)); background:var(--highlight) }
+#choices label.modelRow:hover { border-color:var(--edge) }
+.modelRow:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:2px }
+.modelRow .toggle:focus-visible { outline:none }
+.modelRow > span { min-width:0 }
+.modelRow .mark { width:16px; height:16px; border-radius:var(--r-control) }
 .modelRow strong,.modelRow small { display:block; font:var(--label); overflow-wrap:anywhere }
 .modelRow small,#panelStats,#panelNote { font:var(--meta); color:var(--quiet) }
 .modelRow input { margin-left:auto }
 #panelNote { margin-top:auto; overflow-wrap:anywhere }
 #panelStats:empty,#panelClose,#panelToggle,#channels,#cast,#captionBox,[data-view=forum] #myUpdate,
 [data-view=forum] .historyHeading,[data-view=forum] #historyToggle { display:none }
-#panelStats { color:var(--amber) }
+#panelStats { color:var(--quiet) }
+#panelStats.invalid { color:var(--amber) }
+#modelPanel button:not(#panelClose),#modelPanel a { flex:none }
+#modelPanel #editModels { justify-content:space-between; padding-inline:var(--s3) }
+#modelPanel #editModels .icon { width:16px; height:16px }
+#modelPanel #applySeats { gap:var(--s2) }
+#modelPanel #applySeats .icon { width:16px; height:16px }
 #floor { display:flex; flex-direction:column; min-width:0; min-height:0; padding:var(--s6) var(--s12); gap:var(--s2) }
 #phaseLabel { color:var(--accent); font:var(--meta); font-weight:600; letter-spacing:.1em; text-transform:uppercase }
 #roomTopic { font:var(--display); letter-spacing:-.025em; max-height:120px; overflow:auto;
@@ -362,7 +530,7 @@ label.modelRow:hover { border-color:var(--edge) }
  #views { order:3; width:100%; justify-content:center }
  #views button { flex:1 }
  body.standalone.in-room { padding-inline:var(--s4) }
- #roomGrid { height:clamp(600px,calc(100dvh - 256px),832px); grid-template-columns:200px minmax(0,1fr) }
+ #roomGrid { height:clamp(600px,calc(100dvh - 256px),832px); grid-template-columns:216px minmax(0,1fr) }
  #floor { padding:var(--s4) }
  #roomTopic { font:var(--heading); max-height:96px }
  #modelPanel { padding:var(--s4) var(--s2) }
@@ -426,6 +594,11 @@ label.modelRow:hover { border-color:var(--edge) }
 <script>if (self === top) document.body.classList.add('standalone')</script>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+ <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+ <symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol>
+ <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></symbol>
  <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></symbol>
  <symbol id="view-forum" viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h14"/></symbol>
  <symbol id="view-studio" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></symbol>
@@ -450,8 +623,8 @@ label.modelRow:hover { border-color:var(--edge) }
  <radialGradient id="berry" cx=".28" cy=".18" r=".85">
   <stop stop-color="#eddfff"/><stop offset=".44" stop-color="#bba0ff"/><stop offset=".77" stop-color="#9872ee"/><stop offset="1" stop-color="#6465cf"/>
  </radialGradient>
- <radialGradient id="jade" cx=".28" cy=".19" r=".88">
-  <stop stop-color="#dcffe4"/><stop offset=".4" stop-color="#8fefcb"/><stop offset=".8" stop-color="#41c5aa"/><stop offset="1" stop-color="#1b928a"/>
+ <radialGradient id="sapphire" cx=".28" cy=".19" r=".88">
+  <stop stop-color="#e1edff"/><stop offset=".4" stop-color="#95c6ff"/><stop offset=".8" stop-color="#528ef1"/><stop offset="1" stop-color="#3758b8"/>
  </radialGradient>
  <radialGradient id="honey" cx=".3" cy=".24" r=".83">
   <stop stop-color="#fff5aa"/><stop offset=".65" stop-color="#ffcf54"/><stop offset="1" stop-color="#ee8732"/>
@@ -474,7 +647,7 @@ label.modelRow:hover { border-color:var(--edge) }
   <use href="#eyes"/>
  </symbol>
  <symbol id="pal-codex" viewBox="0 0 120 120">
-  <g fill="url(#jade)">
+  <g fill="url(#sapphire)">
    <ellipse cx="41" cy="96" rx="13" ry="9"/><ellipse cx="79" cy="96" rx="13" ry="9"/>
    <path d="M59 37Q37 39 30 16Q57 7 59 37Z"/><path d="M58 34Q54 5 88 8Q88 32 58 34Z"/>
    <path d="M60 26C32 26 19 46 19 68Q19 99 60 99T101 68C101 46 88 26 60 26Z"/>
@@ -531,8 +704,8 @@ label.modelRow:hover { border-color:var(--edge) }
    </div>
    <div id="choices"></div>
    <div id="panelStats" role="status"></div>
-   <button class="primary" id="applySeats" hidden>Apply &amp; replay</button>
-   <button id="editModels" class="outline">Plan a local run <svg class="icon"><use href="#arrow"/></svg></button>
+   <button class="primary" id="applySeats" hidden><svg class="icon" aria-hidden="true"><use href="#again"/></svg>Apply &amp; replay</button>
+   <button id="editModels" class="outline" aria-haspopup="dialog">Plan a run <svg class="icon"><use href="#arrow"/></svg></button>
    <a id="newRoom" class="outline" href="/" hidden>Nuevo debate <svg class="icon"><use href="#arrow"/></svg></a>
    <p id="panelNote">Simulated voices. Run locally to use installed tools.</p>
   </aside>
@@ -635,32 +808,230 @@ label.modelRow:hover { border-color:var(--edge) }
  <span><svg class="icon" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg>Scripted demo · No accounts or API calls</span>
  <button class="text" id="agent">Try your own question<svg class="icon"><use href="#arrow"/></svg></button>
 </footer>
-<dialog id="planner" class="box" aria-labelledby="planTitle">
- <div class="row"><h2 id="planTitle">Plan a run</h2><button class="surface" id="closePlan" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
- <p>Pick at least two reviewers. Use their local defaults or enter model IDs. OpenCode needs a model ID.</p>
- <div id="seats">
-  <label><input type="checkbox" value="codex" checked>Codex</label>
-  <input type="text" aria-label="Codex model ID" placeholder="CLI default" spellcheck="false">
-  <label><input type="checkbox" value="claude" checked>Claude</label>
-  <input type="text" aria-label="Claude model ID" placeholder="CLI default" spellcheck="false">
-  <label><input type="checkbox" value="gemini">Gemini</label>
-  <input type="text" aria-label="Gemini model ID" placeholder="CLI default" spellcheck="false">
-  <label><input type="checkbox" value="opencode">OpenCode</label>
-  <input type="text" aria-label="OpenCode model ID" placeholder="provider/model" spellcheck="false">
+<script id="modelPicker">
+function validModel(id,model) {
+  return (id!=="opencode" || /^[^/]+\/[^/]/.test(model)) &&
+    (!model || /^[a-zA-Z0-9][a-zA-Z0-9._:/+-]{0,199}$/.test(model));
+}
+function selectionIssue(seats,local=false) {
+  const chosen=seats.filter(s=>s.enabled);
+  if(chosen.length<2)return local?"Elige al menos dos herramientas disponibles.":"Select at least two reviewers.";
+  for(const {id,name,model} of chosen) {
+    if(validModel(id,model)) continue;
+    if(id==="opencode")return local?
+      "Elige un modelo de OpenCode o escribe proveedor/modelo.":"Choose an OpenCode model or enter provider/model.";
+    return local?
+      "Revisa el ID de modelo de "+name+".":"Check the model ID for "+name+".";
+  }
+  return "";
+}
+// Both the static command builder and local setup use this control. Only the local host supplies a catalog loader.
+function modelPicker(root, seats, onChange, loadCatalog=null) {
+  const local=document.documentElement.lang==="es";
+  const t=(en,es)=>local?es:en;
+  const defaults=t("CLI default","Predeterminado");
+  const examples={
+    codex:["gpt-6.3-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-6-luna"],
+    claude:["sonnet","opus","fable"],
+    gemini:["gemini-4-neon-high","gemini-4-neon-medium","gemini-4-carbon-high","gemini-4-hydrogen-medium"],
+    opencode:["opencode-go/deepseek-v4-pro","opencode-go/kimi-k3.1-pro","opencode-go/glm-5.3","opencode-go/gpt-6-luna"]
+  };
+  const labels={low:t("Low","Bajo"),medium:t("Medium","Medio"),high:t("High","Alto"),
+    xhigh:t("Extra high","Muy alto"),max:t("Max","Máximo"),ultra:"Ultra",persistent:t("Persistent","Persistente"),
+    none:t("None","Ninguno")};
+  const node=(tag,cls="",text="")=>{
+    const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;
+  };
+  function glyph(id,cls="icon") {
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    const use=document.createElementNS(svg.namespaceURI,"use");
+    svg.setAttribute("class",cls); svg.setAttribute("aria-hidden","true"); use.setAttribute("href","#"+id);
+    svg.append(use); return svg;
+  }
+  function button(cls,text,action) {
+    const el=node("button",cls,text);el.type="button";el.onclick=action;return el;
+  }
+  const rail=node("div","providerList"), middle=node("div","modelList"), right=node("div","effortList");
+  const searchBar=node("div","searchBar"), search=node("input"), list=node("div","modelOptions");
+  search.type="search";search.autofocus=!matchMedia("(max-width:680px)").matches;search.placeholder=t("Search models…","Buscar modelos…");
+  search.setAttribute("aria-label",t("Search models","Buscar modelos"));search.autocomplete="off";
+  searchBar.append(glyph("magnify"),search);
+  const manual=node("div","manual"), custom=node("input");
+  custom.type="text";custom.spellcheck=false;custom.maxLength=200;custom.autocomplete="off";
+  const edit=button("customButton","",()=>{
+    if(!manual.hidden) {manual.hidden=true;return;}
+    manual.hidden=false;custom.value=active.model;custom.removeAttribute("aria-invalid");
+    custom.focus();custom.select();
+  });
+  edit.append(glyph("plus"),t("Enter model ID","Escribir ID"));
+  manual.append(custom);
+  const hint=node("small","catalogHint");hint.setAttribute("role","status");
+  const load=button("catalogButton","",async()=>{
+    const seat=active;
+    seat.busy=true; seat.note=""; refreshCatalog();
+    try {
+      const models=await loadCatalog(seat.id);
+      if(!models.length)throw Error();
+      seat.catalog=models;
+      seat.note=models.length+" modelos. El acceso depende de tu cuenta.";
+    } catch { seat.note="Lista no disponible. Escribe el ID o vuelve a intentarlo."; }
+    finally {
+      seat.busy=false;
+      if(active===seat) {refreshCatalog();drawList();}
+    }
+  });
+  middle.append(searchBar,list,load,hint,edit,manual);
+  const levels=node("div","levelOptions");
+  right.append(node("strong","columnTitle",t("Reasoning","Razonamiento")),levels);
+  rail.append(node("strong","columnTitle",t("Reviewers","Participantes")));
+  root.classList.add("modelPicker");root.replaceChildren(rail,middle,right);
+  let active;
+  function refreshCatalog() {
+    load.hidden=!loadCatalog || active.id==="claude";
+    load.disabled=!!active.busy;
+    load.textContent=active.busy?"Consultando…":active.catalog?"Actualizar modelos":"Cargar modelos de "+active.name;
+    hint.textContent=active.note || ""; hint.hidden=!hint.textContent;
+  }
+  function refreshSeats() {
+    for(const seat of seats) {
+      seat.tab.setAttribute("aria-pressed",String(seat===active));
+      seat.box.checked=seat.enabled;
+      seat.info.textContent=seat.model || (seat.id==="opencode"?t("Choose model","Elige modelo"):defaults);
+      seat.info.title=seat.info.textContent;
+      seat.tab.title=seat.name+" · "+seat.info.textContent;
+    }
+  }
+  function selected(group,value) {
+    for(const option of group.querySelectorAll("button")) option.setAttribute("aria-pressed",String(option.value===value));
+  }
+  function drawEffort() {
+    levels.replaceChildren();
+    if(active.id==="opencode") {
+      levels.append(node("p","",t("Managed by the selected model.","Lo gestiona el modelo elegido.")));
+      return;
+    }
+    const choices=["","low","medium","high","xhigh","max"];
+    if(active.id==="gemini") choices.splice(1,0,"none");
+    if(active.id==="codex") {
+      if(active.model!=="gpt-6-luna") choices.push("ultra");
+      if(active.model==="gpt-6.3-astra") choices.push("persistent");
+    }
+    if(!choices.includes(active.effort)) active.effort="";
+    for(const key of choices) {
+      const item=button("pickOption",labels[key]||t("Default","Por defecto"),()=>{
+        active.enabled=true;active.effort=key;selected(levels,key);refreshSeats();onChange();
+      });
+      item.value=key;item.append(glyph("check"));levels.append(item);
+    }
+    selected(levels,active.effort);
+  }
+  function setModel(value) {
+    active.enabled=true;
+    active.model=value;
+    selected(list,value);drawEffort();refreshSeats();onChange();
+  }
+  function modelTitle(id) {
+    if(!id)return defaults;
+    if(/^gpt-\d[.\d]*-[a-z]+$/.test(id))return id.replace(/^gpt/,"GPT").replace(/-([a-z])/,(_,c)=>" "+c.toUpperCase());
+    if(/^gemini-\d[.\d]*-[a-z]+-[a-z]+$/.test(id))return id.split("-").map(s=>s[0].toUpperCase()+s.slice(1)).join(" ");
+    if(active.id==="claude"&&examples.claude.includes(id))return id[0].toUpperCase()+id.slice(1);
+    return id;
+  }
+  function drawList() {
+    const seat=active, query=search.value.trim().toLowerCase();
+    const available=seat.catalog || (local && seat.id!=="claude" ? [] : examples[seat.id]);
+    const options=new Set(seat.id==="opencode"?[]:[""]);
+    if(seat.model && !available.includes(seat.model))options.add(seat.model);
+    for(const id of available)options.add(id);
+    list.replaceChildren();
+    for(const id of options) {
+      const title=modelTitle(id);
+      if(!title.toLowerCase().includes(query)&&!id.toLowerCase().includes(query))continue;
+      const item=button("pickOption","",()=>{
+        manual.hidden=true;setModel(id);
+      });
+      item.value=id;item.title=id||title;
+      item.append(glyph("mark-"+seat.id,"icon mini "+seat.id),node("span","",title),glyph("check"));
+      list.append(item);
+    }
+    if(!list.childElementCount)list.append(node("p","",query?t("No matches","Sin resultados"):t("Choose a model","Carga la lista o escribe un ID.")));
+    selected(list,seat.model);
+  }
+  function activate(seat) {
+    active=seat;
+    search.value="";
+    custom.value=seat.model;custom.removeAttribute("aria-invalid");manual.hidden=true;
+    custom.placeholder=seat.id==="opencode"?t("provider/model","proveedor/modelo"):t("Model ID","ID de modelo");
+    custom.setAttribute("aria-label",seat.name+" · "+custom.placeholder);
+    refreshSeats();refreshCatalog();drawList();drawEffort();
+    list.scrollTop=levels.scrollTop=0;
+  }
+  search.oninput=()=>{drawList();list.scrollTop=0;};
+  search.onkeydown=e=>{
+    if(e.key==="ArrowDown"||e.key==="Enter") {
+      e.preventDefault();
+      const first=list.querySelector("button");
+      if(e.key==="Enter") first?.click();else first?.focus();
+    }
+  };
+  custom.oninput=()=>{
+    setModel(custom.value.trim());drawList();
+    custom.setAttribute("aria-invalid",String(!validModel(active.id,active.model)));
+  };
+  custom.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();manual.hidden=true;edit.focus();}};
+  for(const seat of seats) {
+    const row=node("div","provider"),copy=node("span");
+    seat.info=node("small");
+    copy.append(node("strong","",seat.name),seat.info);
+    seat.tab=button("providerTab","",()=>activate(seat));
+    seat.tab.append(glyph("mark-"+seat.id,"icon mini "+seat.id),copy);
+    seat.box=node("input","toggle");seat.box.type="checkbox";seat.box.value=seat.id;
+    seat.box.setAttribute("aria-label",t("Include ","Incluir ")+seat.name);
+    seat.box.onchange=()=>{
+      seat.enabled=seat.box.checked;
+      if(seat.enabled)activate(seat);
+      else if(active===seat)activate(seats.find(other=>other.enabled)||seat);
+      onChange();
+    };
+    row.append(seat.tab,seat.box);rail.append(row);
+  }
+  activate(seats.find(s=>s.enabled)||seats[0]);
+  return id=>activate(seats.find(s=>s.id===id)||seats.find(s=>s.enabled)||seats[0]);
+}
+</script>
+<dialog id="planner" class="box" aria-labelledby="planTitle" aria-describedby="planHelp">
+ <div class="planHeader">
+  <div class="planName"><svg class="icon" aria-hidden="true"><use href="#tune"/></svg><h2 id="planTitle">Plan a run</h2></div>
+  <button id="closePlan" aria-label="Close"><svg class="icon"><use href="#dismiss"/></svg></button>
  </div>
- <div class="options">
-  <label class="caption">Moderator<select id="moderator"></select></label>
-  <label class="caption">Critique rounds<select id="rounds"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+ <div class="planBody">
+  <p id="planHelp">Choose two or more reviewers. Model names are examples. Check access locally.</p>
+  <div id="seats"></div>
+  <div class="options">
+   <div><label class="caption" for="moderator">Moderator</label>
+    <div class="selectField"><select id="moderator"></select></div>
+   </div>
+   <div><span class="caption" id="roundLabel">Critique rounds</span>
+    <div id="rounds" role="radiogroup" aria-labelledby="roundLabel">
+    <label><input type="radio" name="rounds" value="0">0</label>
+    <label><input type="radio" name="rounds" value="1" checked>1</label>
+    <label><input type="radio" name="rounds" value="2">2</label>
+    <label><input type="radio" name="rounds" value="3">3</label>
+    </div>
+   </div>
+  </div>
+  <output id="planTotal" aria-live="polite"></output>
+  <div class="planLinks">
+   <details id="previewCommand"><summary>Preview command</summary><pre id="command" tabindex="0"></pre></details>
+   <details><summary>Review a GitHub repository</summary>
+    <p>Run <code>python -m townhall.cli serve</code> locally with GitHub CLI signed in. Open <code>127.0.0.1:8765</code>, choose <strong>Cargar mis repositorios</strong> and review the commit and recipients before sending. This demo cannot access your account.</p>
+   </details>
+  </div>
+  <p class="dryHint">The dry run checks local tools without calling models or saving a session.</p>
  </div>
- <output id="planTotal" aria-live="polite"></output>
- <p>Run this check in the Town Hall checkout to detect local tools. It calls no models and saves no session. Token usage and price are unknown.</p>
- <details><summary>Review your own GitHub repository</summary>
-  <p>Run <code>python -m townhall.cli serve</code> locally with GitHub CLI signed in. Open <code>127.0.0.1:8765</code>, choose <strong>Cargar mis repositorios</strong> and review the commit and recipients before sending. This demo cannot access your account.</p>
- </details>
- <pre id="command" tabindex="0"></pre>
- <div class="row">
-  <a href="https://github.com/Marcobm1/townhall#try-it-offline" target="_blank" rel="noopener noreferrer">Get Town Hall ↗</a>
-  <button class="primary" id="copyCommand"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button>
+ <div class="planFooter">
+  <a class="outline" href="https://github.com/Marcobm1/townhall#try-it-offline" target="_blank" rel="noopener noreferrer">Get Town Hall <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+  <button class="primary" id="copyCommand"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span aria-live="polite">Copy dry run</span></button>
  </div>
 </dialog>
 <dialog id="guide" class="box" aria-labelledby="guideTitle">
@@ -1356,10 +1727,12 @@ function enableCopy(button, target) {
       await navigator.clipboard.writeText(target.value || target.textContent);
       label.textContent = "Copied";
     } catch {
+      const preview=target.closest("details");
+      if(preview) preview.open=true;
       target.focus();
       if (target.select) target.select();
       else getSelection().selectAllChildren(target);
-      label.textContent = "Select Copy";
+      label.textContent = "Copy selection";
     }
     reset = setTimeout(() => { label.textContent = initial; }, 2200);
   };
@@ -1368,41 +1741,54 @@ enableCopy($("copyJson"), $("payload"));
 enableCopy($("copyPrompt"), $("prompt"));
 enableCopy($("copyCommand"), $("command"));
 enableCopy($("copyLaunch"), $("launchCommand"));
+let planSeats, showModels, lastSelection, resumeAfterPlan=false;
 function updatePlan() {
-  const moderator = $("moderator"), preferred = moderator.value;
-  const ids = [], flags = [];
-  let issue = "";
+  const moderator=$("moderator"), preferred=moderator.value;
+  const ids=[],flags=[];
+  const issue=selectionIssue(planSeats);
   moderator.replaceChildren();
-  for (const seat of $("seats").querySelectorAll("label")) {
-    const box = seat.querySelector("input"), input = seat.nextElementSibling;
-    input.disabled = !box.checked;
-    if (!box.checked) continue;
-    const id = box.value, model = input.value.trim();
+  for(const seat of planSeats) {
+    if(!seat.enabled) continue;
+    const {id,model,effort}=seat;
     ids.push(id);
-    moderator.add(new Option(seat.textContent, id));
-    if (id === "opencode" && !/^[^/]+\/.+/.test(model)) issue = "Enter an OpenCode model ID, including the provider.";
-    if (model) {
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/+-]{0,199}$/.test(model)) issue = "Check the model ID for " + seat.textContent + ".";
-      flags.push("--" + id + "-model", model);
-    }
+    moderator.add(new Option(seat.name,id));
+    if(model)flags.push("--"+id+"-model",model);
+    if(effort)flags.push("--"+id+"-effort",effort);
   }
-  if (ids.includes(preferred)) moderator.value = preferred;
-  if (ids.length < 2) issue = "Select at least two reviewers.";
-  const rounds = Number($("rounds").value), n = ids.length, critiques = n * rounds;
-  $("planTotal").classList.toggle("invalid", !!issue);
-  $("planTotal").textContent = issue || (n + critiques + 1) + " calls in a full run · " + n +
-    " openings + " + critiques + " critiques + 1 synthesis. No guest.";
-  $("copyCommand").disabled = !!issue;
-  $("command").hidden = !!issue;
-  $("command").textContent = issue ? "" : [
-    'python -m townhall.cli run "Your question" --dry-run --participants', ids.join(","),
-    "--moderator", moderator.value, "--rounds", rounds, "--lang en", ...flags
+  moderator.disabled=!ids.length;
+  if(ids.includes(preferred)) moderator.value=preferred;
+  const rounds=Number($("rounds").querySelector(":checked").value),n=ids.length,critiques=n*rounds;
+  $("planTotal").classList.toggle("invalid",!!issue);
+  if(issue) $("planTotal").textContent=issue;
+  else $("planTotal").replaceChildren(elements("strong",(n+critiques+1)+" calls in a full run"),
+    elements("span",n+" openings · "+critiques+" critiques · 1 synthesis"));
+  $("copyCommand").disabled=!!issue;
+  $("previewCommand").hidden=!!issue;
+  $("command").textContent=issue?"":[
+    'python -m townhall.cli run "Your question" --dry-run --participants',ids.join(","),
+    "--moderator",moderator.value,"--rounds",rounds,"--lang en",...flags
   ].join(" ");
 }
-$("seats").oninput = $("rounds").onchange = updatePlan;
-$("moderator").onchange = updatePlan;
-$("plan").onclick = () => { stop(); updatePlan(); $("planner").showModal(); };
-$("closePlan").onclick = () => $("planner").close();
+$("rounds").onchange=$("moderator").onchange=updatePlan;
+function openPlan() {
+  stop();
+  resumeAfterPlan=!$("room").hidden&&!$("hold").hidden&&!paused;
+  if(resumeAfterPlan)pauseReplay(true);
+  const chosen=selectedModels();
+  if(!planSeats) {
+    planSeats=Object.entries(providers).map(([id,[name]])=>({id,name,enabled:chosen.includes(id),model:"",effort:""}));
+    showModels=modelPicker($("seats"),planSeats,updatePlan);
+  }
+  if(lastSelection!==chosen.join()) {
+    for(const seat of planSeats)seat.enabled=chosen.includes(seat.id);
+    lastSelection=chosen.join();
+    showModels(planSeats.find(s=>s.id==="opencode"&&s.enabled&&!s.model)?.id);
+  }
+  updatePlan();$("planner").showModal();
+}
+$("plan").onclick=openPlan;
+$("closePlan").onclick=()=>$("planner").close();
+$("planner").onclose=()=>{if(resumeAfterPlan)pauseReplay(false);};
 choose("complete");
 // The static page never connects to a server. A running local session supplies its own data.
 const room = JSON.parse($("roomData").textContent);
@@ -1480,7 +1866,7 @@ function choice(id,name,hint) {
   row.append(mark(id),copy);
   if(!room) {
     const box=elements("input");
-    box.type="checkbox"; box.value=id; box.checked=roster.includes(id);
+    box.type="checkbox"; box.className="toggle"; box.setAttribute("aria-label",name); box.value=id; box.checked=roster.includes(id);
     box.onchange=reviewRoster; row.append(box);
   }
   $("choices").append(row);
@@ -1494,8 +1880,9 @@ function reviewRoster() {
   $("modelCount").textContent=ids.length+" / "+Object.keys(providers).length;
   $("applySeats").hidden=!changed;
   $("chooseScenario").parentElement.hidden=roster.join()!==original.join();
-  $("applySeats").disabled=$("editModels").disabled=ids.length<2;
-  $("panelStats").textContent=ids.length<2?"Select at least two models.":changed?"Replaying clears the conversation.":"";
+  $("applySeats").disabled=ids.length<2;
+  $("panelStats").classList.toggle("invalid",ids.length<2);
+  $("panelStats").textContent=ids.length<2?"Select at least two models.":changed?"Replay starts a new conversation.":"";
 }
 function setupModels() {
   if(room) {
@@ -1513,12 +1900,7 @@ function setupModels() {
     else $("choices").querySelector(":checked").focus({preventScroll:true});
     beginReplay(replayTopic,"complete");
   };
-  $("editModels").onclick=()=>{
-    const chosen=selectedModels();
-    for(const box of $("seats").querySelectorAll("[type=checkbox]")) box.checked=chosen.includes(box.value);
-    if(!$("hold").hidden) pauseReplay(true);
-    $("plan").click();
-  };
+  $("editModels").onclick=openPlan;
 }
 setupModels();
 function toBottom() { feed.scrollTop = feed.scrollHeight; $("latest").hidden = true; }
@@ -1563,7 +1945,8 @@ function seat(id,name,model) {
   head.append(mark(id),title,wave());
   latest.tabIndex=0;
   channel.append(head,latest); $("channels").append(channel);
-  const row=room ? choice(id,name,model || (room.demo?"Simulado":"Predeterminado")) :
+  const effort=room?.participants.find(person=>person.id===id)?.effort;
+  const row=room ? choice(id,name,(model || (room.demo?"Simulado":"Predeterminado"))+(effort?" · "+effort:"")) :
     [...$("choices").children].find(item=>item.querySelector("input").value===id);
   if(room) $("modelCount").textContent=people.size+1;
   const node=elements("button","","seat"), figure=elements("span","","figure");
