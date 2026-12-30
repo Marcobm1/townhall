@@ -366,10 +366,9 @@ def _layout(title: str, body: str, *, mode_badge: str = "") -> bytes:
     doc = (
         "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        f"<title>{_esc(title)} · Town Hall</title>{icon}<style>{tokens}{_CSS}</style></head><body>"
+        f"<title>{_esc(title)} · Town Hall</title>{icon}<style>{tokens}{_CSS}</style></head><body>{_sprite()}"
         "<div class='wrap'><header>"
-        "<a class='brand' href='/'><svg aria-hidden='true' viewBox='0 0 38 38' fill='currentColor'>"
-        "<path d='m19 2 17 10v3H2v-3zM4 29h30v3H4zm-2 5h34v2H2zM6 17h5v10H6zm10.5 0h5v10h-5zM27 17h5v10h-5z'/>"
+        "<a class='brand' href='/'><svg aria-hidden='true'><use href='#logo'/>"
         f"</svg>Town Hall</a>{badge}"
         f"</header>{body}</div></body></html>"
     )
@@ -706,7 +705,6 @@ def _render_home(rt: TownHallRuntime) -> bytes:
     )
 
     body = f"""
-{_sprite()}
 <div class='intro'>
   <h1>Nuevo debate</h1>
   <a href='/playground'>Explorar la demo →</a>
@@ -941,7 +939,6 @@ def _render_session(rt: TownHallRuntime, rec: SessionRecord) -> bytes:
   </div>
 </div>
 {concl_html}{guest_html}{transcript_section}
-{_sprite()}
 """
     return _layout(rec.topic[:48], body, mode_badge="demo" if rt.demo else "en vivo")
 

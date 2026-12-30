@@ -86,3 +86,4 @@ to these IDs; agents do not need to read it.
 - [x] [IN-12] 2026-12-30 Add explicit Claude versions and direct access to [model settings](room-design.md#model-selection) from the demo sidebar (after: IN-11)
 - [x] [IN-13] 2026-12-30 Use [provider marks](room-design.md#provider-marks) and fix the end-of-debate, narrow and report layouts (after: IN-12)
 - [x] [IN-14] 2026-12-30 Explain the steps, modes and views in the demo ([page](room-design.md#how-it-works-page)) (after: IN-13)
+- [x] [IN-15] 2026-12-30 Use the [seats icon](room-design.md#icon) and rewrite How it works in plain language (after: IN-14)

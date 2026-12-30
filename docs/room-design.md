@@ -74,6 +74,18 @@ identify the tool that replies.
 - A guest or unknown participant gets the neutral `mark-other`. Previously it
   borrowed the OpenCode icon, which would misstate who replied.
 
+## Icon
+
+Three seats face a table. They stand for the reviewers and the moderator.
+The previous building looked like a bank or a museum and said nothing about
+a debate. Codex and Gemini each drew five options, and both picked a
+half circle of seats as their best one. Marco chose it on 2026-12-30.
+
+- `#logo` in the offline document is the only copy for the demo and the local
+  pages. The favicon repeats its path because a data URI cannot reference it.
+  A test keeps them equal.
+- Use one flat color. Keep the seats thick, as thinner ones closed up at 16 px.
+
 ## Closing review, 2026-12-30
 
 | Problem | Change |
@@ -108,6 +120,15 @@ do I need, and where can I run it?
   the visitor had paused it.
 
 A test compares the explained modes and views with the ones in the code.
+
+Write this page the way you would explain it to someone next to you. The first
+version read like generated text. Its headings repeated one pattern ("Choose
+how they talk", "Choose how you follow it") and every card had the same "Use it
+for" label.
+
+- Name things in headings, or ask what the reader is asking.
+- Let sentences and cards differ. Don't fill a template.
+- Give the reason or the catch, such as the first speaker's influence.
 
 ## Proposed next
 

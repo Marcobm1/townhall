@@ -405,6 +405,19 @@ def test_provider_marks_resolve_and_guests_stay_neutral():
     assert not re.search(r"""(?:src|href)=["']https?://[^"']+\.(?:png|svg|ico|js|css)""", page)
 
 
+def test_logo_is_shared_by_the_demo_the_local_pages_and_the_favicon():
+    from townhall import server
+
+    page = server._playground()
+    logo = re.search(r'<symbol id="logo".*?<path d="([^"]+)"', page)[1]
+    favicon = re.search(r"<link rel=\"icon\" href=\"data:image/svg\+xml,.*? d='([^']+)'", page)[1]
+    assert favicon == logo
+    local = server._layout("Inicio", "").decode()
+    assert local.count('<symbol id="logo"') == 1
+    assert all('href=' + quote + '#logo' in doc for quote, doc in (('"', page), ("'", local)))
+    assert favicon in local.split("</head>")[0]
+
+
 def test_how_it_works_covers_every_mode_and_view():
     from typing import get_args
 
