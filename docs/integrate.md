@@ -212,8 +212,16 @@ turns and the same incomplete-review checks as other clients.
   accepts only `codex` (runs `codex debug models`), `gemini` (runs
   `agy models`) and `opencode` (runs `opencode models`). Each probe has
   a 20-second timeout. The response exposes only validated model IDs.
-  CLI tools may refresh their catalogs. Claude uses a short alias list.
-  You can enter an ID manually. Access, cost and quota depend on the provider.
+  CLI tools may refresh their catalogs. You can enter an ID manually.
+  Access, cost and quota depend on the provider.
+- **Claude Code** uses a built-in selection of releases and aliases. A version
+  such as **Claude Sonnet 5.5** passes `claude-sonnet-5-5` to the CLI.
+  The `sonnet` alias lets Claude Code resolve the version. The default omits
+  the model flag. Effort is independent. For example, the
+  [Claude planner](https://marcobm1.github.io/townhall/#plan/claude) can
+  produce `--claude-model claude-opus-5-6 --claude-effort high`.
+  The adapter forwards those values as `--model claude-opus-5-6 --effort high`.
+  Check access and effort support for the chosen model on your account.
 - A confirmed run keeps its model IDs. **Nuevo debate** prepares a new
   selection. The URL fragments `#forum`, `#studio` and `#plaza` only change
   the [reading view](room-design.md). The event stream and draft stay open.

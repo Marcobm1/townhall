@@ -21,7 +21,7 @@ from townhall import (
     render_markdown,
 )
 from townhall.cli import default_core_participants, main
-from townhall.server import TownHallRuntime, _render_session
+from townhall.server import TownHallRuntime, _picker_script, _render_session
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -155,6 +155,23 @@ def test_planner_reasoning_flags_are_checked_and_previewed(monkeypatch, capsys):
         main([*cmd[:-1], "codex,gemini", "--claude-effort", "high"])
     assert exc.value.code == 2
     assert "unselected participant" in capsys.readouterr().err
+
+
+def test_claude_picker_versions_reach_the_cli_preview(monkeypatch, capsys):
+    releases, _ = json.JSONDecoder().raw_decode(_picker_script().split("const claudeReleases = ", 1)[1])
+    assert {
+        "claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5",
+        "claude-fable-5-2", "claude-haiku-5-5", "claude-mythos-5-2", "claude-mythos-5-1",
+    } <= releases.keys()
+    monkeypatch.setattr("townhall.cli.discover_adapters",
+                        lambda: {"codex": sys.executable, "claude-code": sys.executable})
+    for model, label in releases.items():
+        _, family, major, minor = model.split("-")
+        assert label.endswith(f"{family.title()} {major}.{minor}")
+        assert main(["run", "Test", "--dry-run", "--json", "--participants", "codex,claude",
+                     "--claude-model", model, "--claude-effort", "high"]) == 0
+        claude = json.loads(capsys.readouterr().out)["participants"][1]
+        assert (claude["model"], claude["effort"]) == (model, "high")
 
 
 def test_playground_contains_real_engine_results():

@@ -85,7 +85,7 @@ button:active:not(:disabled) { transform:translateY(1px) }
   .mark.gemini,.mini.gemini { color:#bf9fff; background:#352b51 }
   .mark.opencode,.mini.opencode { color:#f8c56d; background:#403222 }
 }
-.modelPicker { min-width:0; display:grid; grid-template-columns:196px minmax(0,1fr) 156px; align-items:stretch;
+.modelPicker { min-width:0; display:grid; grid-template-columns:208px minmax(0,1fr) 156px; align-items:stretch;
   border:1px solid var(--line); border-radius:var(--r-card); background:var(--paper); overflow:hidden }
 .modelPicker > div { min-width:0; padding:var(--s2); display:flex; flex-direction:column; gap:var(--s1) }
 .modelPicker > div + div { border-left:1px solid var(--line) }
@@ -96,6 +96,8 @@ button:active:not(:disabled) { transform:translateY(1px) }
 .modelPicker .searchBar input { min-width:0; width:100%; border:0; font:var(--copy); color:var(--ink);
   padding:0; height:32px; border-radius:0; background:none; outline:none }
 .modelPicker .searchBar input::placeholder { color:var(--quiet) }
+.modelPicker .modelCount { font:var(--meta); font-variant-numeric:tabular-nums; color:var(--quiet) }
+.modelPicker .currentModel { display:none }
 .modelPicker .icon { width:16px; height:16px }
 .modelPicker .mini { width:18px; height:18px; background:none }
 .modelPicker .provider { display:flex; align-items:center; gap:var(--s1); padding-right:var(--s2);
@@ -107,7 +109,8 @@ button:active:not(:disabled) { transform:translateY(1px) }
 .modelPicker .providerTab { padding-right:0; flex:1; min-height:52px }
 .providerTab > span,.providerTab small { display:block; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .providerTab strong { font:var(--label) }
-.providerTab small,.modelPicker .manual input[aria-invalid=true] { border-color:var(--bad) }
+.providerTab small { font:var(--meta); color:var(--quiet) }
+.modelPicker .manual input[aria-invalid=true] { border-color:var(--bad) }
 .modelPicker p,.catalogHint { color:var(--quiet); font:var(--meta) }
 .modelPicker input.toggle { width:32px; height:18px }
 .modelPicker .toggle:before { width:14px; height:14px }
@@ -116,14 +119,21 @@ button:active:not(:disabled) { transform:translateY(1px) }
 .modelPicker .provider:hover,.modelPicker button:hover:enabled { background:var(--soft) }
 .modelPicker .providerTab:hover:enabled { background:transparent }
 .modelPicker .provider:has([aria-pressed=true]) { background:var(--wash); box-shadow:inset 2px 0 var(--action) }
-.modelPicker .modelOptions,.modelPicker .levelOptions { overflow:auto; max-height:272px; scrollbar-width:thin }
-.modelPicker .pickOption { width:100%; overflow-wrap:anywhere; line-height:20px }
-.modelPicker .levelOptions .pickOption { min-height:32px; padding-block:var(--s1) }
+.modelPicker .modelList { height:388px }
+.modelPicker .modelList > :not(.modelOptions) { flex:none }
+.modelPicker .modelOptions { flex:1; min-height:0 }
+.modelPicker .modelList.unloaded .modelOptions { flex:0 1 auto }
+.modelPicker .modelList.unloaded .customButton { margin-top:auto }
+.modelPicker .modelOptions,.modelPicker .levelOptions { position:relative; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--edge) transparent }
+.modelPicker .pickOption { width:100%; overflow-wrap:anywhere; line-height:20px; min-height:32px; padding-block:var(--s1) }
+.modelPicker .version { font-weight:600; font-variant-numeric:tabular-nums }
+.modelPicker .firstAlias { border-top:1px solid var(--line); margin-top:var(--s1) }
 .pickOption .icon:last-child { margin-left:auto; color:var(--accent); stroke-width:2.2 }
 .pickOption[aria-pressed=false] .icon:last-child { visibility:hidden }
 .modelPicker .pickOption[aria-pressed=true] { color:var(--accent); background:var(--highlight); font-weight:600 }
 .modelPicker .customButton,.modelPicker .catalogButton { font:var(--label); color:var(--accent) }
-.modelPicker .customButton { margin-top:auto }
+.modelPicker .customButton { border-top:1px solid var(--line); border-radius:0 }
 .modelPicker .manual input[type=text] { padding:var(--s2); font:var(--copy); width:100%; min-width:0;
   background:var(--soft); color:var(--ink); border:1px solid var(--edge); border-radius:var(--r-control) }
 .modelPicker p,.catalogHint { padding:var(--s2); margin:0 }
@@ -138,10 +148,12 @@ button:active:not(:disabled) { transform:translateY(1px) }
   .providerTab strong { font:var(--meta); font-weight:600 }
   .providerTab small { display:none }
   .modelPicker .provider:has([aria-pressed=true]) { box-shadow:inset 0 2px var(--action) }
-  .modelPicker .modelList { border:0 }
+  .modelPicker .modelList { border:0; height:376px }
+  .modelPicker .levelOptions { max-height:256px }
+  .modelPicker .currentModel { display:block; font:var(--meta); color:var(--quiet); margin:0 var(--s1);
+    padding:var(--s2) 0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-top:1px solid var(--line) }
   .modelPicker > div { padding:var(--s1) }
   .modelPicker .pickOption { font-size:12px; line-height:16px; padding:var(--s2); gap:var(--s1) }
-  .modelPicker .modelOptions,.modelPicker .levelOptions { max-height:216px }
   .modelPicker .manual input[type=text] { font:var(--body) }
 }
 @media(max-width:460px) {
@@ -149,6 +161,7 @@ button:active:not(:disabled) { transform:translateY(1px) }
   .modelPicker .pickOption .mini { display:none }
   .modelPicker .columnTitle,.modelPicker .searchBar input,.modelPicker .customButton,.modelPicker .catalogButton { font:var(--meta) }
   .modelPicker .searchBar { margin-inline:var(--s1); gap:var(--s1) }
+  .modelPicker .columnTitle { margin-inline:var(--s1) }
   .modelPicker .pickOption { padding-inline:var(--s1) }
   .modelPicker .pickOption .icon { width:12px; height:12px }
 }
@@ -156,6 +169,10 @@ button:active:not(:disabled) { transform:translateY(1px) }
   .modelPicker { grid-template-columns:minmax(0,1fr) 96px }
   .modelPicker .searchBar svg { display:none }
   .providerTab strong { letter-spacing:-.04em }
+}
+@media(max-width:680px) and (max-height:720px) {
+  .modelPicker .modelList { height:312px }
+  .modelPicker .levelOptions { max-height:216px }
 }
 /* End tokens */
 body.standalone { padding-inline:var(--s8) }
@@ -247,18 +264,18 @@ dialog textarea { font:var(--body); cursor:text; width:100%; border:1px solid va
 dialog .row { flex-wrap:wrap }
 dialog button[aria-label="Close"] { width:40px; height:40px; border-radius:var(--r-control) }
 dialog button[aria-label="Close"]:hover { background:var(--soft) }
-#planner { width:min(712px,calc(100% - var(--s6))); max-height:calc(100dvh - var(--s8)); padding:0 }
+#planner { width:min(744px,calc(100% - var(--s6))); max-height:calc(100dvh - var(--s8)); padding:0 }
 #planner[open] { display:flex; flex-direction:column; overflow:hidden }
 .planHeader,.planFooter,.planName,.reviewer label,#planTotal,.planLinks { display:flex; align-items:center; gap:var(--s3) }
-.planHeader,.planFooter { padding:var(--s4) var(--s6); justify-content:space-between; flex:none }
+.planHeader,.planFooter { padding:var(--s3) var(--s6); justify-content:space-between; flex:none }
 .planHeader { border-bottom:1px solid var(--line) }
 .planHeader h2 { font:var(--title); letter-spacing:-.03em }
 .planName > .icon { width:20px; height:20px; color:var(--accent) }
 #closePlan { background:var(--soft); border:1px solid var(--line); color:var(--quiet); width:36px; height:36px }
 #closePlan:hover { color:var(--ink); border-color:var(--edge) }
-.planBody { min-height:0; overflow:auto; overscroll-behavior:contain; padding:var(--s4) var(--s6) var(--s6) }
+.planBody { min-height:0; overflow:auto; overscroll-behavior:contain; padding:var(--s4) var(--s6) }
 .planBody > p { margin:0 0 var(--s4) }
-.planBody .dryHint { margin:var(--s3) 0 0; font:var(--meta) }
+.planLinks .dryHint { margin:0 0 0 auto; font:var(--meta) }
 #planner .options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s4); margin:var(--s4) 0 }
 #planner .caption { margin:0 0 var(--s2); color:var(--quiet); font:var(--meta); font-weight:600 }
 #rounds { display:flex; gap:var(--s1); padding:var(--s1); background:var(--soft); border-radius:var(--r-control) }
@@ -268,13 +285,17 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 #rounds label:hover { background:var(--highlight) }
 #rounds label:has(:checked) { color:var(--accent); background:var(--paper); box-shadow:inset 0 0 0 1px var(--line),var(--lift) }
 #rounds label:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:2px }
-#planTotal { font:var(--copy); padding:var(--s3) var(--s4); background:var(--wash); color:var(--deep);
+#planTotal { font:var(--copy); padding:var(--s2) var(--s3); background:var(--soft); color:var(--quiet);
   border-radius:var(--r-control); gap:var(--s2); flex-wrap:wrap }
-#planTotal strong { font:var(--label) }
+#planTotal strong { font:var(--label); color:var(--ink) }
 #planTotal span { margin-left:auto; font:var(--meta) }
 #planTotal.invalid { color:var(--amber); background:var(--wheat) }
 .planLinks { margin-top:var(--s3); flex-wrap:wrap; gap:var(--s2) var(--s4) }
-.planLinks summary { cursor:pointer; font:var(--meta); font-weight:600; color:var(--quiet); padding-block:var(--s1) }
+.planLinks summary { display:flex; align-items:center; gap:var(--s1); cursor:pointer; font:var(--meta);
+  font-weight:600; color:var(--quiet); padding-block:var(--s1) }
+.planLinks summary::-webkit-details-marker { display:none }
+.planLinks summary .icon { width:16px; height:16px; transform:rotate(-90deg) }
+.planLinks details[open] .icon { transform:none }
 .planLinks summary:hover { color:var(--accent) }
 .planLinks details[open] { width:100% }
 .planLinks details > :last-child { margin-bottom:0 }
@@ -284,6 +305,9 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
 .planFooter .icon { width:16px; height:16px }
 #copyCommand { min-width:168px }
 #planner .planFooter button,#planner .planFooter a { min-height:44px }
+@media(max-width:680px) {
+  .planLinks .dryHint { margin:0; width:100% }
+}
 @media(max-width:540px) {
   .planHeader,.planFooter { padding:var(--s3) var(--s4); gap:var(--s2) }
   .planBody { padding:var(--s3) }
@@ -395,14 +419,15 @@ dialog button[aria-label="Close"]:hover { background:var(--soft) }
   background:var(--paper); border:1px solid var(--line); padding:var(--s1) var(--s2); border-radius:var(--r-control) }
 #choices { display:grid; gap:var(--s2) }
 .modelRow { padding:var(--s3); border:1px solid transparent; border-radius:var(--r-card); min-width:0 }
-label.modelRow:hover { background:var(--highlight) }
-.modelRow:has(:checked),div.modelRow { background:var(--paper); border-color:var(--line) }
-.modelRow[data-state=speaking]:has(:checked),div.modelRow[data-state=speaking] {
+.modelRow:has(:checked),.modelRow.live { background:var(--paper); border-color:var(--line) }
+.modelRow[data-state=speaking]:is(:has(:checked),.live) {
   border-color:color-mix(in srgb,var(--accent) 45%,var(--line)); background:var(--highlight) }
-#choices label.modelRow:hover { border-color:var(--edge) }
-.modelRow:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:2px }
-.modelRow .toggle:focus-visible { outline:none }
-.modelRow > span { min-width:0 }
+.modelRow:has(.configureSeat) { padding:0 var(--s3) 0 0 }
+.modelRow:has(.configureSeat:hover) { border-color:var(--edge) }
+.modelRow .configureSeat { flex:1; padding:var(--s3) 0 var(--s3) var(--s3); min-width:0; text-align:left; justify-content:start }
+.modelRow .configureSeat .icon { width:16px; height:16px; margin-left:auto; color:var(--quiet); transform:rotate(-90deg) }
+.modelRow .configureSeat:hover :is(strong,.icon) { color:var(--accent) }
+.modelRow span { min-width:0 }
 .modelRow .mark { width:16px; height:16px; border-radius:var(--r-control) }
 .modelRow strong,.modelRow small { display:block; font:var(--label); overflow-wrap:anywhere }
 .modelRow small,#panelStats,#panelNote { font:var(--meta); color:var(--quiet) }
@@ -412,7 +437,7 @@ label.modelRow:hover { background:var(--highlight) }
 [data-view=forum] .historyHeading,[data-view=forum] #historyToggle { display:none }
 #panelStats { color:var(--quiet) }
 #panelStats.invalid { color:var(--amber) }
-#modelPanel button:not(#panelClose),#modelPanel a { flex:none }
+#modelPanel > button,#modelPanel a { flex:none }
 #modelPanel #editModels { justify-content:space-between; padding-inline:var(--s3) }
 #modelPanel #editModels .icon { width:16px; height:16px }
 #modelPanel #applySeats { gap:var(--s2) }
@@ -707,7 +732,7 @@ label.modelRow:hover { background:var(--highlight) }
    <button class="primary" id="applySeats" hidden><svg class="icon" aria-hidden="true"><use href="#again"/></svg>Apply &amp; replay</button>
    <button id="editModels" class="outline" aria-haspopup="dialog">Plan a run <svg class="icon"><use href="#arrow"/></svg></button>
    <a id="newRoom" class="outline" href="/" hidden>Nuevo debate <svg class="icon"><use href="#arrow"/></svg></a>
-   <p id="panelNote">Simulated voices. Run locally to use installed tools.</p>
+   <p id="panelNote">Select a name to plan a run. Switches change the simulated debate.</p>
   </aside>
   <section id="floor" aria-labelledby="roomTopic">
    <span id="phaseLabel"></span>
@@ -809,6 +834,43 @@ label.modelRow:hover { background:var(--highlight) }
  <button class="text" id="agent">Try your own question<svg class="icon"><use href="#arrow"/></svg></button>
 </footer>
 <script id="modelPicker">
+// Explicit IDs pin a release. The shorter Claude Code aliases follow the CLI's current choice.
+const claudeReleases = {
+  "claude-opus-5-6":"Claude Opus 5.6",
+  "claude-sonnet-5-6":"Claude Sonnet 5.6",
+  "claude-opus-5-5":"Claude Opus 5.5",
+  "claude-sonnet-5-5":"Claude Sonnet 5.5",
+  "claude-fable-5-2":"Claude Fable 5.2",
+  "claude-haiku-5-5":"Claude Haiku 5.5",
+  "claude-mythos-5-2":"Mythos 5.2",
+  "claude-mythos-5-1":"Mythos 5.1"
+};
+const claudeAliases = ["opus","sonnet","fable"];
+function modelTitle(provider,id,local=false) {
+  if(!id)return local?"Predeterminado":"CLI default";
+  if(provider==="claude") {
+    if(Object.hasOwn(claudeReleases,id))return claudeReleases[id];
+    if(claudeAliases.includes(id))return id[0].toUpperCase()+id.slice(1)+" · Alias";
+  }
+  if(provider==="codex" && /^gpt-\d[.\d]*-[a-z]+$/.test(id))return id.replace(/^gpt/,"GPT").replace(/-([a-z])/,(_,c)=>" "+c.toUpperCase());
+  if(provider==="gemini" && /^gemini-\d[.\d]*-[a-z]+-[a-z]+$/.test(id))return id.split("-").map(s=>s[0].toUpperCase()+s.slice(1)).join(" ");
+  return id;
+}
+function modelSubtitle(seat,local=false) {
+  if(!seat.model && seat.id==="opencode")return local?"Elige modelo":"Choose model";
+  const title=modelTitle(seat.id,seat.model,local);
+  return seat.id==="claude"?title.replace(/^Claude /,""):title;
+}
+function effortTitle(key,local=false) {
+  const labels={low:["Low","Bajo"],medium:["Medium","Medio"],high:["High","Alto"],xhigh:["Extra high","Muy alto"],
+    max:["Max","Máximo"],ultra:["Ultra","Ultra"],persistent:["Persistent","Persistente"],none:["None","Ninguno"]};
+  return (labels[key]||["Default","Por defecto"])[local?1:0];
+}
+function matchesModel(id,title,query) {
+  const compact=value=>value.toLowerCase().replace(/[-._\s]+/g,"");
+  const needle=compact(query);
+  return compact(title).includes(needle)||compact(id).includes(needle);
+}
 function validModel(id,model) {
   return (id!=="opencode" || /^[^/]+\/[^/]/.test(model)) &&
     (!model || /^[a-zA-Z0-9][a-zA-Z0-9._:/+-]{0,199}$/.test(model));
@@ -829,16 +891,12 @@ function selectionIssue(seats,local=false) {
 function modelPicker(root, seats, onChange, loadCatalog=null) {
   const local=document.documentElement.lang==="es";
   const t=(en,es)=>local?es:en;
-  const defaults=t("CLI default","Predeterminado");
   const examples={
     codex:["gpt-6.3-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-6-luna"],
-    claude:["sonnet","opus","fable"],
+    claude:[...Object.keys(claudeReleases),...claudeAliases],
     gemini:["gemini-4-neon-high","gemini-4-neon-medium","gemini-4-carbon-high","gemini-4-hydrogen-medium"],
     opencode:["opencode-go/deepseek-v4-pro","opencode-go/kimi-k3.1-pro","opencode-go/glm-5.3","opencode-go/gpt-6-luna"]
   };
-  const labels={low:t("Low","Bajo"),medium:t("Medium","Medio"),high:t("High","Alto"),
-    xhigh:t("Extra high","Muy alto"),max:t("Max","Máximo"),ultra:"Ultra",persistent:t("Persistent","Persistente"),
-    none:t("None","Ninguno")};
   const node=(tag,cls="",text="")=>{
     const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;
   };
@@ -853,9 +911,10 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
   }
   const rail=node("div","providerList"), middle=node("div","modelList"), right=node("div","effortList");
   const searchBar=node("div","searchBar"), search=node("input"), list=node("div","modelOptions");
-  search.type="search";search.autofocus=!matchMedia("(max-width:680px)").matches;search.placeholder=t("Search models…","Buscar modelos…");
-  search.setAttribute("aria-label",t("Search models","Buscar modelos"));search.autocomplete="off";
-  searchBar.append(glyph("magnify"),search);
+  search.type="search";search.autofocus=!matchMedia("(max-width:680px)").matches;
+  search.autocomplete="off";search.spellcheck=false;
+  const count=node("span","modelCount");
+  searchBar.append(glyph("magnify"),search,count);
   const manual=node("div","manual"), custom=node("input");
   custom.type="text";custom.spellcheck=false;custom.maxLength=200;custom.autocomplete="off";
   const edit=button("customButton","",()=>{
@@ -881,13 +940,15 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
     }
   });
   middle.append(searchBar,list,load,hint,edit,manual);
-  const levels=node("div","levelOptions");
-  right.append(node("strong","columnTitle",t("Reasoning","Razonamiento")),levels);
+  const levels=node("div","levelOptions"),currentModel=node("span","currentModel");
+  const reasoning=node("strong","columnTitle",t("Reasoning","Razonamiento"));
+  right.append(reasoning,levels,currentModel);
   rail.append(node("strong","columnTitle",t("Reviewers","Participantes")));
   root.classList.add("modelPicker");root.replaceChildren(rail,middle,right);
   let active;
   function refreshCatalog() {
     load.hidden=!loadCatalog || active.id==="claude";
+    middle.classList.toggle("unloaded",!load.hidden && !active.catalog);
     load.disabled=!!active.busy;
     load.textContent=active.busy?"Consultando…":active.catalog?"Actualizar modelos":"Cargar modelos de "+active.name;
     hint.textContent=active.note || ""; hint.hidden=!hint.textContent;
@@ -896,10 +957,14 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
     for(const seat of seats) {
       seat.tab.setAttribute("aria-pressed",String(seat===active));
       seat.box.checked=seat.enabled;
-      seat.info.textContent=seat.model || (seat.id==="opencode"?t("Choose model","Elige modelo"):defaults);
-      seat.info.title=seat.info.textContent;
-      seat.tab.title=seat.name+" · "+seat.info.textContent;
+      const subtitle=modelSubtitle(seat,local);
+      const effort=seat.effort?" · "+effortTitle(seat.effort,local):"";
+      seat.info.textContent=subtitle+effort;
+      seat.tab.title=seat.name+" · "+(seat.model||subtitle)+effort;
+      seat.tab.setAttribute("aria-label",seat.name+" · "+seat.info.textContent);
     }
+    currentModel.textContent=modelSubtitle(active,local);
+    currentModel.title=active.model;
   }
   function selected(group,value) {
     for(const option of group.querySelectorAll("button")) option.setAttribute("aria-pressed",String(option.value===value));
@@ -918,7 +983,7 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
     }
     if(!choices.includes(active.effort)) active.effort="";
     for(const key of choices) {
-      const item=button("pickOption",labels[key]||t("Default","Por defecto"),()=>{
+      const item=button("pickOption",effortTitle(key,local),()=>{
         active.enabled=true;active.effort=key;selected(levels,key);refreshSeats();onChange();
       });
       item.value=key;item.append(glyph("check"));levels.append(item);
@@ -930,13 +995,6 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
     active.model=value;
     selected(list,value);drawEffort();refreshSeats();onChange();
   }
-  function modelTitle(id) {
-    if(!id)return defaults;
-    if(/^gpt-\d[.\d]*-[a-z]+$/.test(id))return id.replace(/^gpt/,"GPT").replace(/-([a-z])/,(_,c)=>" "+c.toUpperCase());
-    if(/^gemini-\d[.\d]*-[a-z]+-[a-z]+$/.test(id))return id.split("-").map(s=>s[0].toUpperCase()+s.slice(1)).join(" ");
-    if(active.id==="claude"&&examples.claude.includes(id))return id[0].toUpperCase()+id.slice(1);
-    return id;
-  }
   function drawList() {
     const seat=active, query=search.value.trim().toLowerCase();
     const available=seat.catalog || (local && seat.id!=="claude" ? [] : examples[seat.id]);
@@ -945,35 +1003,64 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
     for(const id of available)options.add(id);
     list.replaceChildren();
     for(const id of options) {
-      const title=modelTitle(id);
-      if(!title.toLowerCase().includes(query)&&!id.toLowerCase().includes(query))continue;
+      const title=modelTitle(seat.id,id,local);
+      if(!matchesModel(id,title,query))continue;
       const item=button("pickOption","",()=>{
         manual.hidden=true;setModel(id);
       });
       item.value=id;item.title=id||title;
-      item.append(glyph("mark-"+seat.id,"icon mini "+seat.id),node("span","",title),glyph("check"));
+      if(seat.id==="claude" && id===claudeAliases[0] && list.childElementCount)item.classList.add("firstAlias");
+      const label=node("span","optionName",title);
+      if(seat.id==="claude" && Object.hasOwn(claudeReleases,id)) {
+        const split=title.lastIndexOf(" ")+1;
+        label.replaceChildren(document.createTextNode(title.slice(0,split)),node("strong","version",title.slice(split)));
+      }
+      item.append(glyph("mark-"+seat.id,"icon mini "+seat.id),label,glyph("check"));
       list.append(item);
     }
+    count.textContent=list.childElementCount;
     if(!list.childElementCount)list.append(node("p","",query?t("No matches","Sin resultados"):t("Choose a model","Carga la lista o escribe un ID.")));
     selected(list,seat.model);
   }
   function activate(seat) {
     active=seat;
     search.value="";
+    search.placeholder=t("Search "+seat.name+"…","Buscar en "+seat.name+"…");
+    search.setAttribute("aria-label",search.placeholder);
     custom.value=seat.model;custom.removeAttribute("aria-invalid");manual.hidden=true;
     custom.placeholder=seat.id==="opencode"?t("provider/model","proveedor/modelo"):t("Model ID","ID de modelo");
     custom.setAttribute("aria-label",seat.name+" · "+custom.placeholder);
-    refreshSeats();refreshCatalog();drawList();drawEffort();
+    refreshCatalog();drawList();drawEffort();refreshSeats();
     list.scrollTop=levels.scrollTop=0;
+    for(const group of [list,levels]) {
+      const chosen=group.querySelector('[aria-pressed=true]');
+      if(chosen)group.scrollTop=Math.max(0,chosen.offsetTop+chosen.offsetHeight-group.clientHeight);
+    }
   }
   search.oninput=()=>{drawList();list.scrollTop=0;};
   search.onkeydown=e=>{
-    if(e.key==="ArrowDown"||e.key==="Enter") {
+    if(e.isComposing)return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"||e.key==="Enter") {
       e.preventDefault();
-      const first=list.querySelector("button");
-      if(e.key==="Enter") first?.click();else first?.focus();
+      const first=list.querySelector("button"), last=list.querySelector("button:last-child");
+      if(e.key==="Enter") {
+        if(search.value.trim())first?.click();
+      }
+      else (e.key==="ArrowDown"?first:last)?.focus();
     }
   };
+  for(const group of [list,levels]) {
+    group.onkeydown=e=>{
+      if(e.target.tagName!=="BUTTON")return;
+      const destinations={ArrowDown:e.target.nextElementSibling,ArrowUp:e.target.previousElementSibling,
+        Home:group.firstElementChild,End:group.lastElementChild};
+      if(Object.hasOwn(destinations,e.key)) {
+        e.preventDefault();
+        const target=destinations[e.key] || (group===list&&e.key==="ArrowUp"?search:null);
+        target?.focus();
+      }
+    };
+  }
   custom.oninput=()=>{
     setModel(custom.value.trim());drawList();
     custom.setAttribute("aria-invalid",String(!validModel(active.id,active.model)));
@@ -996,7 +1083,10 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
     row.append(seat.tab,seat.box);rail.append(row);
   }
   activate(seats.find(s=>s.enabled)||seats[0]);
-  return id=>activate(seats.find(s=>s.id===id)||seats.find(s=>s.enabled)||seats[0]);
+  return id=>{
+    activate(seats.find(s=>s.id===id)||seats.find(s=>s.enabled)||seats[0]);
+    if(!search.autofocus)active.tab.focus({preventScroll:true});
+  };
 }
 </script>
 <dialog id="planner" class="box" aria-labelledby="planTitle" aria-describedby="planHelp">
@@ -1005,7 +1095,7 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
   <button id="closePlan" aria-label="Close"><svg class="icon"><use href="#dismiss"/></svg></button>
  </div>
  <div class="planBody">
-  <p id="planHelp">Choose two or more reviewers. Model names are examples. Check access locally.</p>
+  <p id="planHelp">Choose at least two reviewers. Check model access locally.</p>
   <div id="seats"></div>
   <div class="options">
    <div><label class="caption" for="moderator">Moderator</label>
@@ -1022,12 +1112,15 @@ function modelPicker(root, seats, onChange, loadCatalog=null) {
   </div>
   <output id="planTotal" aria-live="polite"></output>
   <div class="planLinks">
-   <details id="previewCommand"><summary>Preview command</summary><pre id="command" tabindex="0"></pre></details>
-   <details><summary>Review a GitHub repository</summary>
+   <details id="previewCommand"><summary><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Preview command</summary>
+    <p>The dry run checks local tools without calling models or saving a session.</p>
+    <pre id="command" tabindex="0"></pre>
+   </details>
+   <details><summary><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Review a GitHub repository</summary>
     <p>Run <code>python -m townhall.cli serve</code> locally with GitHub CLI signed in. Open <code>127.0.0.1:8765</code>, choose <strong>Cargar mis repositorios</strong> and review the commit and recipients before sending. This demo cannot access your account.</p>
    </details>
+   <p class="dryHint">Dry run only · No model calls</p>
   </div>
-  <p class="dryHint">The dry run checks local tools without calling models or saving a session.</p>
  </div>
  <div class="planFooter">
   <a class="outline" href="https://github.com/Marcobm1/townhall#try-it-offline" target="_blank" rel="noopener noreferrer">Get Town Hall <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
@@ -1770,7 +1863,11 @@ function updatePlan() {
   ].join(" ");
 }
 $("rounds").onchange=$("moderator").onchange=updatePlan;
-function openPlan() {
+function openPlan(providerId) {
+  if($("planner").open) {
+    if(providerId)showModels(providerId);
+    return;
+  }
   stop();
   resumeAfterPlan=!$("room").hidden&&!$("hold").hidden&&!paused;
   if(resumeAfterPlan)pauseReplay(true);
@@ -1782,13 +1879,19 @@ function openPlan() {
   if(lastSelection!==chosen.join()) {
     for(const seat of planSeats)seat.enabled=chosen.includes(seat.id);
     lastSelection=chosen.join();
-    showModels(planSeats.find(s=>s.id==="opencode"&&s.enabled&&!s.model)?.id);
+    providerId ??= planSeats.find(s=>s.id==="opencode"&&s.enabled&&!s.model)?.id || chosen[0];
   }
   updatePlan();$("planner").showModal();
+  if(providerId) showModels(providerId);
 }
-$("plan").onclick=openPlan;
+$("plan").onclick=()=>openPlan();
 $("closePlan").onclick=()=>$("planner").close();
-$("planner").onclose=()=>{if(resumeAfterPlan)pauseReplay(false);};
+$("planner").onclose=()=>{
+  if(location.hash.startsWith("#plan/")) {
+    try { window.history.replaceState(null,"","#"+document.body.dataset.view); } catch { /* Embedded preview. */ }
+  }
+  if(resumeAfterPlan)pauseReplay(false);
+};
 choose("complete");
 // The static page never connects to a server. A running local session supplies its own data.
 const room = JSON.parse($("roomData").textContent);
@@ -1853,20 +1956,39 @@ for(const [key,name] of Object.entries(views)) {
   };
   $("views").append(button);
 }
-window.addEventListener("hashchange",()=>showView(location.hash.slice(1)));
+window.addEventListener("hashchange",()=>{
+  if(!openLinkedPlan()) {
+    if($("planner").open)$("planner").close();
+    showView(location.hash.slice(1));
+  }
+});
+function openLinkedPlan() {
+  if(room || !location.hash.startsWith("#plan/"))return false;
+  const id=location.hash.slice(6);
+  if(!Object.hasOwn(providers,id))return false;
+  openPlan(id);
+  return true;
+}
 showView(location.hash.slice(1));
 function mark(id) {
   const style=Object.hasOwn(providers,id) ? id : "opencode";
   return icon("mark-"+style,"mark "+style);
 }
 function choice(id,name,hint) {
-  const row=elements(room?"div":"label","","modelRow"), copy=elements("span");
+  const row=elements("div","",room?"modelRow live":"modelRow"), copy=elements("span");
   copy.append(elements("strong",name),elements("small",hint));
   row.title=hint;
-  row.append(mark(id),copy);
-  if(!room) {
+  if(room)row.append(mark(id),copy);
+  else {
+    const config=elements("button","","configureSeat");
+    config.title="Choose "+name+" model";
+    config.setAttribute("aria-label",config.title);
+    config.setAttribute("aria-haspopup","dialog");
+    config.append(mark(id),copy,icon("down"));
+    config.onclick=()=>openPlan(id);
+    row.append(config);
     const box=elements("input");
-    box.type="checkbox"; box.className="toggle"; box.setAttribute("aria-label",name); box.value=id; box.checked=roster.includes(id);
+    box.type="checkbox"; box.className="toggle"; box.setAttribute("aria-label","Include "+name+" in demo"); box.value=id; box.checked=roster.includes(id);
     box.onchange=reviewRoster; row.append(box);
   }
   $("choices").append(row);
@@ -1900,7 +2022,7 @@ function setupModels() {
     else $("choices").querySelector(":checked").focus({preventScroll:true});
     beginReplay(replayTopic,"complete");
   };
-  $("editModels").onclick=openPlan;
+  $("editModels").onclick=()=>openPlan();
 }
 setupModels();
 function toBottom() { feed.scrollTop = feed.scrollHeight; $("latest").hidden = true; }
@@ -1946,8 +2068,10 @@ function seat(id,name,model) {
   latest.tabIndex=0;
   channel.append(head,latest); $("channels").append(channel);
   const effort=room?.participants.find(person=>person.id===id)?.effort;
-  const row=room ? choice(id,name,(model || (room.demo?"Simulado":"Predeterminado"))+(effort?" · "+effort:"")) :
+  const row=room ? choice(id,name,(!model && room.demo?"Simulado":modelSubtitle({id,model},true))+
+    (effort?" · "+effortTitle(effort,true):"")) :
     [...$("choices").children].find(item=>item.querySelector("input").value===id);
+  if(room && model) row.title=model+(effort?" · "+effort:"");
   if(room) $("modelCount").textContent=people.size+1;
   const node=elements("button","","seat"), figure=elements("span","","figure");
   const face=icon("pal-"+style,"pal");
@@ -2320,6 +2444,7 @@ else {
     for(const box of $("choices").querySelectorAll("input")) box.checked=roster.includes(box.value);
     reviewRoster();showLab(false);beginReplay($("topicSelect").selectedIndex,scenario); };
   beginReplay(0,"complete",true);
+  openLinkedPlan();
 }
 </script>
 </body>

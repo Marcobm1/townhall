@@ -41,6 +41,21 @@ supported catalogs on request. **Aplicar** updates the setup form, while
 and effort override. **Copy dry run** remains visible while scrolling
 through options. The planner pauses a playing demo and resumes it on close.
 
+The original Claude list exposed only family aliases. A review could change
+versions as the CLI updated its defaults. The demo and local form now share
+eight explicit releases from the T3 Code catalog seen on 2026-12-30. The
+Claude Code CLI accepts a full ID or an alias and a separate effort setting
+through `max`. The built-in list makes no account request. Keep aliases and
+manual IDs available for other installations.
+
+In the demo, clicking a name opens its settings. The adjacent switch still
+controls the scripted roster. A link such as [#plan/claude](https://marcobm1.github.io/townhall/#plan/claude)
+opens the planner without changing the roster. Search accepts a label or
+ID. Press Enter to select the first match, or use the arrow keys, Home and
+End to navigate. A stable list height keeps the actions in place as results
+change. On desktop, nine 32 px rows fit the default and eight releases.
+On phones the selected version appears below the effort choices.
+
 ## Implementation contract
 
 The [offline document](../townhall/playground.html) owns the CSS between
@@ -114,6 +129,14 @@ delivery acknowledgements. The revised picker passed 112 combinations at
 selection checks. On the test machine the CLI catalogs returned 9 Codex,
 17 Gemini and 44 OpenCode IDs. A simulated catalog error verified the
 manual fallback. No inference or account validation was performed.
+
+The Claude update was checked in both themes at 320, 360, 390, 540, 680,
+704, 768 and 1280 px. In both the public planner and local form, eight
+versions paired with six effort settings, including the default, gave 48
+combinations per picker. Checks covered the exact command or form fields,
+search, keyboard selection, manual IDs, cancellation and narrow layouts.
+The four sidebar buttons preserved the draft and roster across all three
+views. Tests also cover confirmation, synthesis and a fake CLI invocation.
 
 Run `python -m pytest -q` for the spacing, form and catalog guards. For a
 manual pass, type a draft, switch views, send it and check the names in the
