@@ -301,11 +301,12 @@ def test_opencode_catalog_requires_local_consent_and_filters_output(tmp_path, mo
     path = "/api/models/opencode"
     adapter = CallableAdapter(lambda _: pytest.fail("discovery cannot call a model"))
     with serve(tmp_path, adapter, demo=True) as (_, base, post):
-        assert "loadModels" not in urllib.request.urlopen(base).read().decode()
+        assert 'id="localPicker"' not in urllib.request.urlopen(base).read().decode()
         assert post(path)[0] == 403
     with serve(tmp_path, adapter) as (rt, base, post):
         home = urllib.request.urlopen(base).read().decode()
-        assert "loadModels" in home and "name='model_opencode'" in home and "ChatGPT" in home
+        assert 'id="localPicker"' in home and "name='model_opencode'" in home and "ChatGPT" in home
+        assert post("/api/models/arbitrary")[0] == 404
         assert post(path, csrf="wrong")[0] == 403
         rt.loopback_only = False
         assert post(path)[0] == 403 and not probes
@@ -315,7 +316,34 @@ def test_opencode_catalog_requires_local_consent_and_filters_output(tmp_path, mo
         assert probes == [([sys.executable, "models"], 20)]
         tools.pop("opencode")
         assert post(path)[0] == 400
-        assert "loadModels" not in urllib.request.urlopen(base).read().decode()
+        assert "name='model_opencode'" not in urllib.request.urlopen(base).read().decode()
+
+
+@pytest.mark.parametrize(("key", "arguments", "output", "expected"), [
+    ("codex", ["debug", "models"], json.dumps({"models": [
+        {"slug": "codex/a", "visibility": "list", "instructions": "private text"},
+        {"slug": "internal", "visibility": "hide"}, {"slug": "bad id", "visibility": "list"},
+        {"slug": "codex/a", "visibility": "list"}, None]}), ["codex/a"]),
+    ("codex", ["debug", "models"], "unparseable", []),
+    ("codex", ["debug", "models"], '{"models": null}', []),
+    ("gemini", ["models"], "gemini-a\tA\ngemini-b\tB\nwarning\ngemini-<unsafe>\n", ["gemini-a", "gemini-b"]),
+])
+def test_catalog_only_exposes_model_ids(tmp_path, monkeypatch, key, arguments, output, expected):
+    probes = []
+
+    def probe(command, *, timeout):
+        probes.append(command)
+        return subprocess.CompletedProcess(command, 0, output, "private text")
+
+    monkeypatch.setattr("townhall.server.discover_adapters", lambda: {key: sys.executable})
+    monkeypatch.setattr("townhall.server._probe", probe)
+    with serve(tmp_path, CallableAdapter(lambda _: pytest.fail("unexpected call"))) as (_, base, post):
+        urllib.request.urlopen(base).close()
+        path = "/api/models/" + key
+        assert post(path, csrf="wrong")[0] == 403 and not probes
+        code, data = post(path, arguments="ignored")
+        assert code == 200 and json.loads(data) == {"models": expected}
+        assert probes == [[sys.executable, *arguments]]
 
 
 @pytest.mark.parametrize("failure", [OSError(), subprocess.TimeoutExpired("models", 20), None])
@@ -329,7 +357,7 @@ def test_catalog_failure_leaves_manual_model_selection_available(monkeypatch, fa
 
     monkeypatch.setattr(server, "discover_adapters", lambda: {"opencode": sys.executable})
     monkeypatch.setattr(server, "_probe", broken)
-    assert server._opencode_models() == []
+    assert server._catalog_models("opencode") == []
 
 
 def test_selected_view_and_models_survive_review(tmp_path, monkeypatch):
@@ -345,6 +373,8 @@ def test_selected_view_and_models_survive_review(tmp_path, monkeypatch):
             assert f"name='view' value='{expected}'" in page
             assert "name='model_opencode' value='lab/test'" in page and "untrusted" not in page
         assert post("/sessions/preview", **{**form, "model_opencode": ""})[0] == 400
+        assert post("/sessions/preview", **form, effort_opencode="high")[0] == 400
+        assert post("/sessions/preview", **form, effort_codex="custom")[0] == 400
 
 
 def test_spacing_uses_the_shared_scale():

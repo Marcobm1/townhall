@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search models, select reasoning effort and preview a command in **Plan a run**. Use the same picker in local setup with optional Codex, Gemini and OpenCode catalogs. Refresh both themes, switches and buttons across all three views.
 - Switch between [Forum, Studio and Plaza](docs/room-design.md) during a debate. Choose demo participants or select detected tools in the local sidebar, with optional OpenCode model discovery.
 - Follow individual speakers in a [live room](README.md#join-a-live-debate), send comments during discussion and optionally reserve bounded follow-up calls. Persist interventions and report which prompts received them.
 - Select owned GitHub repositories in the live loopback UI and confirm the exact revision and recipients before reviewing a temporary copy.

@@ -12,8 +12,10 @@ scripted follow-ups, including questions about privacy, cost and testing.
 **Review a repo** loads a fictional checkout. **Examples** lets
 you remove a reviewer, lose a critique round or interrupt synthesis. Compare
 **Verdict** and **JSON**. **Try your own question** prepares text locally for
-your agent. It never submits that text. **Models → Plan a local run**
-copies the selected reviewers into a dry run builder. **Apply & replay**
+your agent. It never submits that text. **Models → Plan a run** opens the
+dry run builder with the current selection. Select a provider, search the
+examples or enter an ID, and choose a reasoning level. **Preview command**
+shows the exact options included in **Copy dry run**. **Apply & replay**
 starts a new simulation. Custom groups get scripted turns and follow-ups.
 The conclusion and failure scenarios belong to the three original reviewers.
 **Original example JSON** always opens the corresponding engine fixture.
@@ -149,6 +151,13 @@ participant can synthesize. Guests require an explicit `--guest-pool` with
 this selection. The local `townhall serve` form also previews a guest-free
 run and checks the tools and Git revision again on confirmation.
 
+Use `--codex-effort`, `--claude-effort` or `--gemini-effort` with a
+selected participant. For example, `--codex-effort high` requests a higher
+reasoning level. Leave it out to keep the CLI default. The dry run includes
+`effort` on participants with overrides. Run `townhall run --help` for the
+allowed CLI values. Support varies by model and the dry run cannot check
+it. The OpenCode adapter delegates this choice to the model.
+
 | Full run | Expected calls | Maximum calls |
 | --- | ---: | ---: |
 | Two selected speakers, zero critique rounds | 3 | 3 |
@@ -198,10 +207,12 @@ turns and the same incomplete-review checks as other clients.
 - The setup form detects executables locally. Codex uses the account configured
   in the Codex CLI, including an existing ChatGPT login. Selecting its seat
   does not add another ChatGPT participant. Claude Code and Gemini via
-  `agy` also accept an optional model ID. The local OpenCode picker sends
-  a CSRF-protected `POST /api/models/opencode` on demand. The server runs
-  the detected binary with the fixed argument `models` and a 20-second
-  timeout, then returns validated IDs. The CLI may refresh its catalog.
+  `agy` also accept an optional model ID. The local picker sends a
+  CSRF-protected `POST /api/models/{id}` on demand. The loopback server
+  accepts only `codex` (runs `codex debug models`), `gemini` (runs
+  `agy models`) and `opencode` (runs `opencode models`). Each probe has
+  a 20-second timeout. The response exposes only validated model IDs.
+  CLI tools may refresh their catalogs. Claude uses a short alias list.
   You can enter an ID manually. Access, cost and quota depend on the provider.
 - A confirmed run keeps its model IDs. **Nuevo debate** prepares a new
   selection. The URL fragments `#forum`, `#studio` and `#plaza` only change

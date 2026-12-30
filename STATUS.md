@@ -107,9 +107,9 @@ links:
 - 2026-12-01 (antigravity): HU-02 connects `WorkflowCoordinator` via versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient`, pausing on conflicts and separating enqueue from completion ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 
 ## Log
+- 2026-12-30 (codex): Updated the [demo](https://marcobm1.github.io/townhall/) and local model controls. Verified 112 plans at six widths, three CLI catalogs, Ruff, 341 tests and installed Python and Node consumers. No model calls.
 - 2026-12-30 (codex): Published three [room views](https://marcobm1.github.io/townhall/) and added a local model sidebar. Checked 11 rosters at three widths, the OpenCode catalog, Ruff, 336 tests and installed Python and Node consumers. No model calls.
 - 2026-12-30 (codex): Published the [new room](https://marcobm1.github.io/townhall/) and added GitHub selection. Verified matching Pages HTML, 48 views, 112 planner combinations, a public snapshot with five simulated turns, Ruff, 330 tests and wheel consumers on Windows. No live model calls.
 - 2026-12-29 (codex): Published the [playground](https://marcobm1.github.io/townhall/) and added model selection, previews and stdin. Verified HTTP 200, matching HTML, 112 planner commands, Ruff, 311 tests and installed Python and Node examples on Windows. No live calls.
 - 2026-12-29 (codex): Added the [playground](townhall/playground.html), [agent integrations](docs/integrate.md), stricter result display and workspace isolation checks. Verified 32 views, Python and Node from the wheel, Ruff and 280 tests on Windows. No live calls.
 - 2026-12-29 (codex): Drafted the [agent integration plan](docs/agent-integration-plan.md). Verified the public archive, wheel, offline demo, partial results and a temporary Node consumer. Ruff and 257 tests passed. No live calls.
-- 2026-12-28 (codex): Documented [on-demand integration](README.md#integrate-town-hall) and aligned the package and GitHub descriptions. Verified the example with two simulated models and a missing reply. Ruff and all 257 tests passed.

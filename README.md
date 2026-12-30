@@ -22,7 +22,9 @@ discussion keeps running.
 Select two to four voices under **Models** and click **Apply & replay**. Try
 **Review a repo** to debate a double-click bug in the fictional
 `sample/cart` checkout. **Examples** shows the original three-reviewer
-results and JSON. **Plan a local run** counts calls and builds a local check.
+results and JSON. **Plan a run** lets you search example models, select a
+reasoning level, pick a moderator and copy a dry run command. Planning
+preserves the current conversation and draft.
 The [offline HTML](townhall/playground.html) and GitHub Pages both use
 scripted replies. Your text stays in the page.
 
@@ -36,9 +38,11 @@ python -m townhall.cli serve
 
 1. Open <http://127.0.0.1:8765>, enter your question and choose two or more
    installed reviewers under **Modelos**. The local interface is in Spanish.
-   Codex, Claude Code and Gemini via `agy` can use their CLI defaults or
-   an explicit model ID. For OpenCode, choose **Cargar modelos de OpenCode**
-   or enter `provider/model`. Detection does not verify account access or quota.
+   Click a model in the sidebar to adjust the selection. **Cargar modelos**
+   queries the selected Codex, Gemini (`agy`) or OpenCode CLI. Claude Code
+   offers aliases. You can also enter an ID. OpenCode requires `provider/model`.
+   Check **Razonamiento** and click **Aplicar**. Tool detection and catalogs
+   do not verify account access or quota.
 2. Optionally select a folder or click **Cargar mis repositorios de GitHub**.
    The latter uses an existing GitHub CLI login on your machine. Check the
    default branch, exact commit and visibility before sharing any code.

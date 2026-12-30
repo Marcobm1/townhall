@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import sys
 import threading
 from dataclasses import replace
 from importlib.resources import files
@@ -141,6 +142,19 @@ def test_cli_compact_output_round_trips_and_keeps_progress_separate(tmp_path, ca
     monkeypatch.setattr("townhall.cli.build_default_adapters", lambda: CallableAdapter(lambda _: None))
     assert main([*db, "run", "Test", "--no-guest", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["status"] == "failed"
+
+
+def test_planner_reasoning_flags_are_checked_and_previewed(monkeypatch, capsys):
+    monkeypatch.setattr("townhall.cli.discover_adapters",
+                        lambda: {key: sys.executable for key in ("codex", "claude-code", "gemini")})
+    cmd = ["run", "Your question", "--dry-run", "--json", "--participants", "codex,claude,gemini"]
+    assert main([*cmd, "--codex-effort", "high", "--claude-effort", "low", "--gemini-effort", "none"]) == 0
+    participants = json.loads(capsys.readouterr().out)["participants"]
+    assert [row["effort"] for row in participants] == ["high", "low", "none"]
+    with pytest.raises(SystemExit) as exc:
+        main([*cmd[:-1], "codex,gemini", "--claude-effort", "high"])
+    assert exc.value.code == 2
+    assert "unselected participant" in capsys.readouterr().err
 
 
 def test_playground_contains_real_engine_results():

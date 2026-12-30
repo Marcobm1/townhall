@@ -25,11 +25,28 @@ maps to a visible model field, and a delivery receipt maps to an actual prompt.
 Krug's recognition principle guides the three text labels alongside their
 icons. A visitor can try every layout without first reading this guide.
 
+## Model selection
+
+The original dialog required exact model IDs and mixed platform checkbox
+styles. The new picker separates three decisions. The switch includes a
+reviewer, the center list chooses a model and the last column sets its
+reasoning level. Selecting a model also enables that reviewer. On narrow
+screens the providers move above the two lists. A check identifies each
+choice alongside the blue accent. The selected speaker has a separate
+activity indicator in the debate.
+
+The offline builder offers examples and manual entry. Local setup loads
+supported catalogs on request. **Aplicar** updates the setup form, while
+**Cancelar** discards the edits. The live preview names each recipient
+and effort override. **Copy dry run** remains visible while scrolling
+through options. The planner pauses a playing demo and resumes it on close.
+
 ## Implementation contract
 
 The [offline document](../townhall/playground.html) owns the CSS between
 `/* Town Hall tokens */` and `/* End tokens */`. The [local renderer](../townhall/server.py)
-reuses those rules and the SVG definitions. The static distribution remains
+reuses those rules, the SVG definitions and the `modelPicker` script.
+The static distribution remains
 a single HTML file with no font, icon, tracking or script requests.
 
 ### Spacing and shape
@@ -41,7 +58,8 @@ a single HTML file with no font, icon, tracking or script requests.
 | `--s6`, `--s8`, `--s12` | 24, 32, 48 px | Sections, text alignment and wide reading gutters |
 | `--r-control`, `--r-card`, `--r-dialog` | 8, 12, 16 px | Fields and buttons, grouped rows, outer surfaces |
 | `--line`, `--edge` | 1 px | Quiet divisions and stronger editable boundaries |
-| `--shadow` | 0 8px 32px #1129211f, 0 2px 8px #1129210d | Floating panels and dialogs only |
+| `--lift` | 0 1px 2px | Buttons and raised selection |
+| `--shadow` | 0 16px 48px, 0 4px 12px | Drawers and dialogs |
 
 Use zero or automatic alignment where needed. Keep margin, padding and gap
 on the seven spacing tokens. Icon geometry, borders, the circular status dot
@@ -56,7 +74,7 @@ and the stage silhouette have their own dimensions.
 | Reply and composer | 16 / 24 | 400 |
 | Section title | 20 / 28 | 600 |
 | Compact question, dialog heading | 24 / 32 | 600 |
-| Reading question | 32 / 40 | 400 Georgia |
+| Reading question | 28 / 36 | 600 |
 | Code samples | 14 / 20 | System monospace |
 
 Use Segoe UI with a system sans fallback for interface text. Icons use a
@@ -69,11 +87,11 @@ buttons and visible text on view selectors.
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| Canvas / surface / subtle | #f4f4ef / #fffefa / #f4f5ef | #101816 / #192320 / #202f2b |
-| Text / secondary | #192d28 / #536760 | #f3f5ef / #b0c1ba |
-| Divider / input edge | #dce1d8 / #919f97 | #35453f / #738780 |
-| Action / hover / selected surface | #11644e / #0a4b39 / #e3f2e9 | #8bdfb8 / #b0f3d4 / #244238 |
-| Focus / warning / danger | #2876bd / #894210 / #ac3629 | #83bdff / #ffce96 / #ffa69e |
+| Canvas / surface / subtle | #f4f6fb / #fff / #f7f8fc | #101113 / #1b1c20 / #16171b |
+| Text / secondary | #151d32 / #58647b | #f1f2f5 / #a9adb9 |
+| Divider / input edge | #e1e5ef / #b5bed0 | #303238 / #474b54 |
+| Action / hover / selected surface | #395ae2 / #2849cd / #edf1ff | #3665e6 / #4169dd / #242f49 |
+| Focus / warning / danger | #456deb / #874615 / #bc3047 | #99baff / #ffc788 / #ff9eae |
 
 - Primary actions use a solid fill. Secondary actions use an outline.
   Utilities use text or a named icon. Pressing a button offsets it by 1 px.
@@ -91,8 +109,11 @@ valid demo rosters, three topics, three views and two states per combination.
 Checks covered draft retention, transcript access, intervention delivery and
 overflow. The original viewer covered 48 fixture states and 112 planner
 combinations. A simulated live stream exercised overlapping replies and
-delivery acknowledgements. The local OpenCode catalog returned 44 valid IDs
-on the test machine. No paid inference or account validation was performed.
+delivery acknowledgements. The revised picker passed 112 combinations at
+320, 360, 390, 680, 728 and 1200 px, including invalid input, search and
+selection checks. On the test machine the CLI catalogs returned 9 Codex,
+17 Gemini and 44 OpenCode IDs. A simulated catalog error verified the
+manual fallback. No inference or account validation was performed.
 
 Run `python -m pytest -q` for the spacing, form and catalog guards. For a
 manual pass, type a draft, switch views, send it and check the names in the

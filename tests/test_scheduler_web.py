@@ -140,7 +140,8 @@ def test_live_form_previews_without_dispatch_and_rechecks_at_confirmation(tmp_pa
         assert "No detectado" in home and "name='model_gemini'" not in home
         url = f"{base}/sessions/preview"
         data = {"csrf": runtime.csrf_token, "topic": "Should we <test> 'this'?", "rounds": "1",
-                "seat_codex": "on", "seat_claude": "on", "model_codex": "example", "moderator": "claude"}
+                "seat_codex": "on", "seat_claude": "on", "model_codex": "example", "moderator": "claude",
+                "effort_codex": "high", "effort_claude": "medium"}
         assert _http_post_form(url, {**data, "csrf": "wrong"})[0] == 403
         for invalid in ({"moderator": "gemini"}, {"seat_codex": ""}, {"rounds": "bad"}):
             assert _http_post_form(url, {**data, **invalid})[0] == 400
@@ -149,6 +150,7 @@ def test_live_form_previews_without_dispatch_and_rechecks_at_confirmation(tmp_pa
         assert "<test>" not in page and "&lt;test&gt;" in page and "/sessions/start" in page
         confirmation = {k: html.unescape(v) for k, v in re.findall("name='([^']+)' value='([^']*)'", page)}
         assert confirmation["topic"] == data["topic"]
+        assert confirmation["effort_codex"] == "high" and "razonamiento medium" in page
         start = f"{base}/sessions/start"
         tools.pop("codex")
         assert _http_post_form(start, confirmation)[0] == 400
@@ -176,6 +178,7 @@ def test_live_form_previews_without_dispatch_and_rechecks_at_confirmation(tmp_pa
         assert runtime.get_active(record.id).events[-1]["type"] == "session_completed"
         assert record.topic == data["topic"] and record.review_result()["review_complete"]
         assert len(calls) == 5 and calls[-1].participant.id == "claude"
+        assert all(turn.participant.effort == data["effort_" + turn.participant.id] for turn in calls)
         assert calls[0].participant.model == "example" or calls[1].participant.model == "example"
     finally:
         runtime.stop()
