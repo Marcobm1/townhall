@@ -87,7 +87,29 @@ identify the tool that replies.
 | A finished local debate still said that it was preparing the report. | The message clears when the report link appears. |
 | The local report printed `independent` and `completed` in a Spanish page. | Phases, modes and states have Spanish labels and each turn shows its mark. |
 
-### Proposed next
+## How it works page
+
+[How it works](https://marcobm1.github.io/townhall/#how-it-works) answers
+three questions from a new visitor. What happens to my question, which mode
+do I need, and where can I run it?
+
+- Each step sits beside what the reviewers said in the scripted example. The
+  text comes from the same engine output as the replay, so they cannot drift.
+- A small diagram shows who reads whom. A council and an open floor differ in
+  that, and it is hard to picture from a sentence. Each mode and view says
+  what to use it for.
+- The page says which parts need the local app, and that shared code can reach
+  the chosen providers.
+- **Debate**, **How it works** and **Examples** are links. Before, one button
+  changed its own label, which gets confusing with three pages. On a phone the
+  link to the current page is hidden to leave room for the others.
+- **Plan a run** moved from the header to this page. It is still in the model
+  sidebar. Leaving the room pauses the replay and returning resumes it, unless
+  the visitor had paused it.
+
+A test compares the explained modes and views with the ones in the code.
+
+## Proposed next
 
 These are suggestions, not scheduled work.
 
@@ -187,7 +209,9 @@ views. Tests also cover confirmation, synthesis and a fake CLI invocation.
 The closing review was checked at 320, 360, 390, 540, 680, 768, 1024 and
 1280 px in both themes with four participants. The 286 checks cover overflow,
 toolbar alignment, draft retention, text contrast of at least 4.5:1, symbol
-references, the planned model and a follow-up.
+references, the planned model and a follow-up. Another 480 checks cover the
+three demo pages at twelve widths from 320 to 1280 px in both themes, the
+Back button, direct links and the paused replay.
 
 Run `python -m pytest -q` for the spacing, form and catalog guards. For a
 manual pass, type a draft, switch views, send it and check the names in the

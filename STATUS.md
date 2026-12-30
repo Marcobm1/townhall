@@ -107,9 +107,9 @@ links:
 - 2026-12-01 (antigravity): HU-02 connects `WorkflowCoordinator` via versioned `HostRunnerAdapter` and duck-typed `HuoBridgeClient`, pausing on conflicts and separating enqueue from completion ([journal](docs/orchestration-journal.md#hu-02-host-runner-adapter-and-result-reconciliation)).
 
 ## Log
+- 2026-12-30 (claude-code): Added [How it works](https://marcobm1.github.io/townhall/#how-it-works) and linkable demo pages. Verified 766 browser checks, Ruff and 344 tests. No model calls.
 - 2026-12-30 (claude-code): Added [provider marks](docs/room-design.md#provider-marks) and fixed the hidden conclusion, 320 px toolbar and report labels. Verified 286 layout and behavior checks, Ruff and 343 tests. No model calls.
 - 2026-12-30 (codex): Added eight [Claude versions](https://marcobm1.github.io/townhall/#plan/claude) and keyboard selection. Verified 48 version and effort combinations in each picker, 342 tests, Ruff and installed Python and Node consumers. No model calls.
 - 2026-12-30 (codex): Updated the [demo](https://marcobm1.github.io/townhall/) and local model controls. Verified 112 plans at six widths, three CLI catalogs, Ruff, 341 tests and installed Python and Node consumers. No model calls.
 - 2026-12-30 (codex): Published three [room views](https://marcobm1.github.io/townhall/) and added a local model sidebar. Checked 11 rosters at three widths, the OpenCode catalog, Ruff, 336 tests and installed Python and Node consumers. No model calls.
 - 2026-12-30 (codex): Published the [new room](https://marcobm1.github.io/townhall/) and added GitHub selection. Verified matching Pages HTML, 48 views, 112 planner combinations, a public snapshot with five simulated turns, Ruff, 330 tests and wheel consumers on Windows. No live model calls.
-- 2026-12-29 (codex): Published the [playground](https://marcobm1.github.io/townhall/) and added model selection, previews and stdin. Verified HTTP 200, matching HTML, 112 planner commands, Ruff, 311 tests and installed Python and Node examples on Windows. No live calls.
